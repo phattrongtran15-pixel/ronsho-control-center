@@ -1,0 +1,66 @@
+{
+  "version": "0.1-candidate",
+  "baselineReference": "RS-DESIGN-0.4.1",
+  "acceptance": "PENDING",
+  "colors": {
+    "dark": {
+      "obsidianBlack": "#080A09",
+      "surface": "#101211",
+      "elevatedSurface": "#1A1C1A",
+      "subtleSurface": "#141715",
+      "ivoryPaperText": "#F3EEDF",
+      "secondaryText": "#A8ACA3",
+      "mutedText": "#82877D",
+      "signalOrange": "#FF790F",
+      "forestGreen": "#164E3F",
+      "softMint": "#87C9AB",
+      "borderHairline": "#30332E",
+      "borderStrong": "#464B43"
+    },
+    "light": {
+      "ivoryPaperCanvas": "#F3EEDF",
+      "surface": "#FAF7EE",
+      "elevatedSurface": "#FFFFFF",
+      "subtleSurface": "#EAE4D2",
+      "obsidianText": "#080A09",
+      "secondaryText": "#494E45",
+      "mutedText": "#666B61",
+      "signalOrangeContrast": "#D95F02",
+      "forestGreen": "#164E3F",
+      "borderHairline": "#D4CEBE",
+      "borderStrong": "#B5AE9B"
+    }
+  },
+  "typography": {
+    "families": {
+      "display": "Barlow Condensed, Plus Jakarta Sans, system-ui, sans-serif",
+      "sans": "Plus Jakarta Sans, system-ui, sans-serif",
+      "mono": "JetBrains Mono, ui-monospace, monospace"
+    },
+    "scalePx": {
+      "heroEditorial": "36px–68px (clamp(2.25rem, 4.2vw, 4.25rem))",
+      "pageTitle": "24px–32px",
+      "sectionTitle": "20px–24px",
+      "cardTitle": "15px–18px",
+      "body": "14px–16px",
+      "dataGrid": "13px–14px",
+      "navigation": "13px–14px",
+      "inspector": "13px–14px",
+      "metadata": "12px–13px",
+      "kpi": "32px–46px",
+      "technicalIdHash": "12px–13px"
+    },
+    "lineHeightBody": 1.5,
+    "tabularNumerals": true
+  },
+  "spacingPx": [4, 8, 12, 16, 20, 24, 32, 48],
+  "density": {
+    "compact": { "panelPx": 12, "cardPx": 12, "gapPx": 10, "rowHeightPx": 36 },
+    "comfortable": { "panelPx": 20, "cardPx": 16, "gapPx": 16, "rowHeightPx": 44 },
+    "presentation": { "panelPx": 28, "cardPx": 24, "gapPx": 24, "rowHeightPx": 52 }
+  },
+  "printA4": {
+    "size": "210mm x 297mm (A4 portrait)",
+    "marginMm": 14
+  }
+}

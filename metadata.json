@@ -1,0 +1,6 @@
+{
+  "name": "RON-SHO System Control Center",
+  "description": "Sovereign Human Operating Interface for monitoring, orchestrating, verifying, and governing the RON AIOS multi-agent operating system.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

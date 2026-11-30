@@ -1,0 +1,71 @@
+{
+  "version": "0.1-candidate",
+  "components": [
+    {
+      "name": "BrandLogo",
+      "file": "src/components/BrandLogo.tsx",
+      "variants": ["default", "compact"],
+      "accessibility": "Decorative SVG aria-hidden + crisp text wordmark"
+    },
+    {
+      "name": "CommandBar",
+      "file": "src/components/shell/CommandBar.tsx",
+      "heightPx": 56,
+      "behaviors": ["Ctrl+K search trigger", "Source modal trigger", "Refresh snapshot", "Density select", "Theme toggle", "Focus/Presentation toggle", "Inspector toggle"]
+    },
+    {
+      "name": "SidebarNav",
+      "file": "src/components/shell/SidebarNav.tsx",
+      "variants": ["expanded (228-244px)", "collapsed (56px)", "mobile-drawer (290px)"],
+      "behaviors": ["Grouped modules", "Favorites pinning", "Active aria-current=page"]
+    },
+    {
+      "name": "InspectorPanel",
+      "file": "src/components/shell/InspectorPanel.tsx",
+      "variants": ["docked-panel (>=1536px, 304/360/440px)", "drawer-overlay (<1536px)"],
+      "behaviors": ["Expected vs Actual", "Cross-module jump preserving entity ID", "Authority & Evidence list"]
+    },
+    {
+      "name": "StatusBar",
+      "file": "src/components/shell/StatusBar.tsx",
+      "heightPx": 32,
+      "behaviors": ["Snapshot time", "Data mode", "Git HEAD", "Baseline", "Freshness/Error indicator"]
+    },
+    {
+      "name": "CommandPaletteModal",
+      "file": "src/components/shell/CommandPaletteModal.tsx",
+      "behaviors": ["Ctrl+K open", "Escape close", "Cross-domain entity & module search"]
+    },
+    {
+      "name": "SnapshotImportModal",
+      "file": "src/components/shell/SnapshotImportModal.tsx",
+      "behaviors": ["Demo Fixture restore", "Local JSON upload/paste", "Connected Mode :8814 GET /report.json"]
+    },
+    {
+      "name": "StatusIndicator",
+      "file": "src/components/ui/Primitives.tsx",
+      "variants": ["nominal", "warning", "critical", "accent", "unknown"],
+      "accessibility": "Always combines icon + semantic color + explicit text label"
+    },
+    {
+      "name": "KpiTile",
+      "file": "src/components/ui/Primitives.tsx",
+      "behaviors": ["Tabular numerals", "Explicit provenance caption", "Interactive click drill-down"]
+    },
+    {
+      "name": "HashChip",
+      "file": "src/components/ui/Primitives.tsx",
+      "behaviors": ["Truncated monospace display", "Click-to-copy full SHA-256", "Honest UNKNOWN fallback"]
+    },
+    {
+      "name": "AuthorityGateBanner",
+      "file": "src/components/ui/Primitives.tsx",
+      "behaviors": ["Explicit fail-closed read-only disclosure", "Contract route reference"]
+    },
+    {
+      "name": "StaleBanner / EmptyState / LoadingState",
+      "file": "src/components/ui/Primitives.tsx",
+      "behaviors": ["Retains last-good data labeled STALE on error", "Honest 0-lock caution in EmptyState"]
+    }
+  ]
+}

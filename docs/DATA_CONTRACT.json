@@ -1,0 +1,40 @@
+{
+  "version": "0.1-candidate",
+  "architectureLayers": [
+    "Presentation",
+    "Workspace",
+    "Component",
+    "State",
+    "Domain Model",
+    "Data Adapter",
+    "Existing Source"
+  ],
+  "modes": {
+    "DEMO": "Audited fixture grounded strictly in PHYSICAL_AUDIT.json, WORKFLOW_CONTRACTS.json, and Master Blueprint v0.1-candidate.",
+    "IMPORTED": "Client-side parsed JSON uploaded or pasted by operator (/report.json or PHYSICAL_AUDIT.json).",
+    "CONNECTED": "Read-only HTTP fetch against existing Sandbox 8814 (GET /report.json, GET /health)."
+  },
+  "existingEndpointsReadOnly": [
+    { "source": "sandbox:8814", "method": "GET", "path": "/report.json" },
+    { "source": "sandbox:8814", "method": "GET", "path": "/health" },
+    { "source": "bridge:8001", "method": "GET", "path": "/health/pulse" },
+    { "source": "bridge:8001", "method": "GET", "path": "/health/dashboard" },
+    { "source": "bridge:8001", "method": "GET", "path": "/health/shift-board" },
+    { "source": "hub:5174", "method": "GET", "path": "/artifacts_hub/index.html" }
+  ],
+  "protectedMutationsDisabledInFrontend": [
+    "POST /control-tower/work/sovereign-action",
+    "POST /control-tower/verifier-queue/action",
+    "POST /health/file-lock/acquire",
+    "POST /health/file-lock/release",
+    "POST /health/kill-switch",
+    "POST /api/mutation/rollback"
+  ],
+  "invariants": [
+    "Never coerce null, missing, or UNKNOWN into 0.",
+    "Never add open_verifier_queue (50) into canonical totalWorks (170).",
+    "Never auto-promote DONE -> VERIFIED -> ACCEPTED.",
+    "Never treat HTTP 200 as semantic health when pulse reports DEGRADED.",
+    "Retain last-good snapshot labeled STALE on refresh error."
+  ]
+}

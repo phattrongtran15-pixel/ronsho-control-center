@@ -1,0 +1,36 @@
+{
+  "version": "0.1-candidate",
+  "testedViewportsPx": [390, 768, 1024, 1280, 1440, 1680, 1920, 2560],
+  "browserZoomTargets": ["100%", "125%", "150%"],
+  "layoutContract": [
+    {
+      "rangePx": ">= 1536 (2xl, 1680, 1920, 2560)",
+      "sidebarPx": "228–244 (collapsible to 56)",
+      "inspectorPx": "304 / 360 / 440 (docked right, toggleable)",
+      "workspace": "Full 3-pane adaptive grid, max-w-[1680px]"
+    },
+    {
+      "rangePx": "1024–1535 (lg–xl, 1280, 1440)",
+      "sidebarPx": "228 (collapsible to 56)",
+      "inspectorPx": "Slide-over Drawer (380px) to maximize workspace width",
+      "workspace": "Prioritized workspace with horizontal scroll confined inside table containers"
+    },
+    {
+      "rangePx": "768–1023 (md Tablet)",
+      "sidebarPx": "Slide-over Mobile/Tablet Drawer (290px)",
+      "inspectorPx": "Overlay Drawer (380px)",
+      "workspace": "2-column responsive cards and scrollable data tables"
+    },
+    {
+      "rangePx": "< 768 (Mobile 390px)",
+      "sidebarPx": "Overlay Drawer (290px max 85vw)",
+      "inspectorPx": "Full-width overlay Drawer (max 92vw)",
+      "workspace": "Single-column stack, zero page-level horizontal overflow"
+    }
+  ],
+  "rules": [
+    "Zero CSS transform scale() on root application.",
+    "Minimum readable font floor: 12px metadata/technical IDs, 13px tables/nav, 14–16px body.",
+    "Wide data tables scroll inside isolated overflow-x-auto containers."
+  ]
+}

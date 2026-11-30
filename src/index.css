@@ -1,0 +1,514 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ============================================================================
+   RON-SHO SYSTEM CONTROL CENTER — SWISS HIGH-CONTRAST EDITORIAL TECH SYSTEM
+   Strict 0px Architectural Geometry · 5 Curated Palettes · Dark & Light Paper
+   ============================================================================ */
+
+:root {
+  /* Light Theme — Swiss Editorial Paper (High Contrast, Never Washed Out) */
+  --bg-canvas: #F6F6F2;
+  --bg-surface: #FFFFFF;
+  --bg-hover: #FAFAFA;
+  --bg-elevated: #ECECE6;
+  --bg-subtle: #EAEAE4;
+  --bg-charcoal: #19191F;
+
+  --text-primary: #111114;
+  --text-secondary: #3F3F46;
+  --text-muted: #63636D;
+
+  --border-hairline: #D4D4CE;
+  --border-strong: #A6A69E;
+  --hover-border: rgba(17, 17, 20, 0.24);
+  --hover-spotlight: rgba(17, 17, 20, 0.04);
+  --hover-rim: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --hover-shadow: 0 10px 26px -10px rgba(17, 17, 20, 0.16);
+  --hud-bracket: rgba(17, 17, 20, 0.55);
+  --watermark-color: rgba(17, 17, 20, 0.045);
+
+  /* Accent & Bento Palette Defaults (Obsidian Signal) */
+  --accent-primary: #F97316;
+  --accent-primary-ink: #08080A;
+  --accent-kicker: #EA580C;
+  --accent-orange: #F97316;
+  --accent-orange-bright: #FB923C;
+  --bento-ivory-bg: #111114;
+  --bento-ivory-ink: #FAFAF8;
+  --bento-charcoal-bg: #FFFFFF;
+  --bento-charcoal-ink: #111114;
+  --bento-charcoal-border: #A6A69E;
+  --filter-active-bg: #111114;
+  --filter-active-ink: #FAFAF8;
+
+  /* Semantic Data Colors (Strictly Charts & 7px Status Dots) */
+  --data-emerald: #10B981;
+  --data-cyan: #0284C7;
+  --data-volt: #CA8A04;
+  --data-coral: #DC2626;
+
+  --status-ok: #059669;
+  --status-ok-bg: rgba(5, 150, 105, 0.1);
+  --status-warn: #D97706;
+  --status-warn-bg: rgba(217, 119, 6, 0.11);
+  --status-danger: #DC2626;
+  --status-danger-bg: rgba(220, 38, 38, 0.1);
+  --status-unknown: #52525B;
+  --status-unknown-bg: rgba(82, 82, 91, 0.1);
+
+  /* Typography */
+  --font-display: "Be Vietnam Pro", "Segoe UI", "Inter", system-ui, sans-serif;
+  --font-sans: "Be Vietnam Pro", "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "Consolas", ui-monospace, monospace;
+  --ui-font-size: 14.5px;
+
+  /* Density Spacing */
+  --space-panel: 24px;
+  --space-card: 18px;
+  --space-gap: 16px;
+  --row-height: 44px;
+}
+
+.dark {
+  /* Dark Theme — Pure Deep Obsidian (#08080A) */
+  --bg-canvas: #08080A;
+  --bg-surface: #111115;
+  --bg-hover: #161820;
+  --bg-elevated: #19191F;
+  --bg-subtle: #14141A;
+  --bg-charcoal: #19191F;
+
+  --text-primary: #FAFAF8;
+  --text-secondary: #D0D0C8;
+  --text-muted: #9A9A92;
+
+  --border-hairline: #26262E;
+  --border-strong: #3E3E4A;
+  --hover-border: rgba(255, 255, 255, 0.24);
+  --hover-spotlight: rgba(255, 255, 255, 0.055);
+  --hover-rim: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --hover-shadow: 0 14px 32px -12px rgba(0, 0, 0, 0.72);
+  --hud-bracket: rgba(255, 255, 255, 0.78);
+  --watermark-color: rgba(255, 255, 255, 0.035);
+
+  /* Signature Color-Blocked Bento Tokens */
+  --accent-primary: #F97316;
+  --accent-primary-ink: #08080A;
+  --accent-kicker: #FB923C;
+  --accent-orange: #F97316;
+  --accent-orange-bright: #FB923C;
+  --bento-ivory-bg: #F4F4EF;
+  --bento-ivory-ink: #08080A;
+  --bento-charcoal-bg: #19191F;
+  --bento-charcoal-ink: #FAFAF8;
+  --bento-charcoal-border: #3E3E4A;
+  --filter-active-bg: #F4F4EF;
+  --filter-active-ink: #08080A;
+
+  /* Semantic Data Colors */
+  --data-emerald: #34D399;
+  --data-cyan: #38BDF8;
+  --data-volt: #EAE936;
+  --data-coral: #F87171;
+
+  --status-ok: #34D399;
+  --status-ok-bg: rgba(52, 211, 153, 0.12);
+  --status-warn: #FBBF24;
+  --status-warn-bg: rgba(251, 191, 36, 0.13);
+  --status-danger: #F87171;
+  --status-danger-bg: rgba(248, 113, 113, 0.14);
+  --status-unknown: #9A9A92;
+  --status-unknown-bg: rgba(154, 154, 146, 0.12);
+}
+
+/* ============================================================================
+   5 CURATED COLOR PALETTE PRESETS
+   ============================================================================ */
+
+/* 1. Obsidian Signal (Default) */
+[data-palette="obsidian-signal"] {
+  --accent-primary: #F97316;
+  --accent-primary-ink: #08080A;
+  --accent-kicker: #FB923C;
+  --accent-orange: #F97316;
+}
+:root:not(.dark)[data-palette="obsidian-signal"] {
+  --accent-kicker: #EA580C;
+}
+
+/* 2. Swiss Monochrome (Pure Black/White + Graphite + Minimal Crimson) */
+[data-palette="swiss-monochrome"] {
+  --accent-primary: #DC2626;
+  --accent-primary-ink: #FAFAF8;
+  --accent-kicker: #F87171;
+  --accent-orange: #DC2626;
+}
+:root:not(.dark)[data-palette="swiss-monochrome"] {
+  --accent-kicker: #B91C1C;
+}
+
+/* 3. Emerald Terminal (Obsidian + Matrix Emerald + Slate) */
+[data-palette="emerald-terminal"] {
+  --accent-primary: #10B981;
+  --accent-primary-ink: #04120C;
+  --accent-kicker: #34D399;
+  --accent-orange: #10B981;
+}
+:root:not(.dark)[data-palette="emerald-terminal"] {
+  --accent-kicker: #047857;
+}
+
+/* 4. Arctic Cobalt (Deep Navy-Black + Ice Cyan + Crisp White) */
+.dark[data-palette="arctic-cobalt"] {
+  --bg-canvas: #060912;
+  --bg-surface: #0C111E;
+  --bg-hover: #121A2C;
+  --bg-elevated: #141D31;
+  --bg-charcoal: #141D31;
+  --border-hairline: #1F2B44;
+  --border-strong: #324468;
+}
+[data-palette="arctic-cobalt"] {
+  --accent-primary: #38BDF8;
+  --accent-primary-ink: #060912;
+  --accent-kicker: #7DD3FC;
+  --accent-orange: #38BDF8;
+}
+:root:not(.dark)[data-palette="arctic-cobalt"] {
+  --accent-primary: #0284C7;
+  --accent-primary-ink: #FFFFFF;
+  --accent-kicker: #0369A1;
+  --accent-orange: #0284C7;
+}
+
+/* 5. Warm Editorial (Charcoal Espresso + Amber Gold + Sand Ivory) */
+.dark[data-palette="warm-editorial"] {
+  --bg-canvas: #0C0A08;
+  --bg-surface: #15120E;
+  --bg-hover: #1D1813;
+  --bg-elevated: #211C16;
+  --bg-charcoal: #211C16;
+  --border-hairline: #302921;
+  --border-strong: #4A3F33;
+}
+[data-palette="warm-editorial"] {
+  --accent-primary: #F59E0B;
+  --accent-primary-ink: #0C0A08;
+  --accent-kicker: #FBBF24;
+  --accent-orange: #F59E0B;
+}
+:root:not(.dark)[data-palette="warm-editorial"] {
+  --accent-kicker: #B45309;
+}
+
+/* ============================================================================
+   TYPOGRAPHY PRESETS & DENSITY SCALES
+   ============================================================================ */
+
+[data-font="be-vietnam-pro"] {
+  --font-display: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+}
+
+[data-font="inter"] {
+  --font-display: "Inter", "Be Vietnam Pro", system-ui, sans-serif;
+  --font-sans: "Inter", "Be Vietnam Pro", system-ui, sans-serif;
+}
+
+[data-font="jetbrains-mono"] {
+  --font-display: "JetBrains Mono", "Cascadia Code", monospace;
+  --font-sans: "JetBrains Mono", "Cascadia Code", monospace;
+}
+
+[data-font="system-ui"] {
+  --font-display: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+[data-density="compact"] {
+  --space-panel: 14px;
+  --space-card: 12px;
+  --space-gap: 10px;
+  --row-height: 36px;
+}
+
+[data-density="comfortable"] {
+  --space-panel: 24px;
+  --space-card: 18px;
+  --space-gap: 16px;
+  --row-height: 44px;
+}
+
+[data-density="spacious"],
+[data-density="presentation"] {
+  --space-panel: 30px;
+  --space-card: 24px;
+  --space-gap: 22px;
+  --row-height: 52px;
+}
+
+/* ============================================================================
+   BASE STYLES & STRICT 0px ARCHITECTURAL GEOMETRY
+   ============================================================================ */
+
+html {
+  font-size: var(--ui-font-size);
+}
+
+html,
+body {
+  font-family: var(--font-sans);
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  line-height: 1.5;
+  overflow-x: clip;
+}
+
+.dark body {
+  letter-spacing: 0.006em;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent-primary) 28%, transparent);
+  color: var(--text-primary);
+}
+
+.font-display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.font-mono-tech {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+/* ============================================================================
+   TACTILE HOVER ELEVATION · WHITE-SILVER SPOTLIGHT · 12px HUD CORNER BRACKETS
+   Zero muddy orange/brown hover tint on dark cards
+   ============================================================================ */
+
+.editorial-card {
+  position: relative;
+  border-radius: 0px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease;
+}
+
+[data-hover-effects="on"] .editorial-card:hover {
+  transform: translateY(-2px);
+  background-color: var(--bg-hover);
+  border-color: var(--hover-border);
+  box-shadow: var(--hover-shadow), var(--hover-rim);
+}
+
+/* Subtle white-silver mouse-following spotlight */
+[data-hover-effects="on"] .editorial-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 50%),
+    var(--hover-spotlight),
+    transparent 62%
+  );
+  transition: opacity 180ms ease;
+  z-index: 1;
+}
+
+[data-hover-effects="on"] .editorial-card:hover::before {
+  opacity: 1;
+}
+
+/* Sharp 12px white HUD corner brackets at top-left and bottom-right */
+[data-hover-effects="on"] .editorial-card::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms ease;
+  z-index: 2;
+  background:
+    linear-gradient(to right, var(--hud-bracket) 12px, transparent 12px) 0 0 / 12px 1.5px no-repeat,
+    linear-gradient(to bottom, var(--hud-bracket) 12px, transparent 12px) 0 0 / 1.5px 12px no-repeat,
+    linear-gradient(to left, var(--hud-bracket) 12px, transparent 12px) 100% 100% / 12px 1.5px no-repeat,
+    linear-gradient(to top, var(--hud-bracket) 12px, transparent 12px) 100% 100% / 1.5px 12px no-repeat;
+}
+
+[data-hover-effects="on"] .editorial-card:hover::after {
+  opacity: 1;
+}
+
+.editorial-card > * {
+  position: relative;
+  z-index: 3;
+}
+
+/* Bento tile tactile lift (no color tint override) */
+.bento-tile {
+  position: relative;
+  border-radius: 0px;
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms ease,
+    border-color 180ms ease;
+}
+
+[data-hover-effects="on"] .bento-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--hover-shadow);
+}
+
+/* 7px glowing semantic status dot (strictly for real telemetry/status indicators) */
+.status-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.status-dot-nominal {
+  background-color: var(--data-emerald);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--data-emerald) 65%, transparent);
+}
+
+.status-dot-info {
+  background-color: var(--data-cyan);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--data-cyan) 65%, transparent);
+}
+
+.status-dot-warning {
+  background-color: var(--accent-primary);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent-primary) 65%, transparent);
+}
+
+.status-dot-critical {
+  background-color: var(--data-coral);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--data-coral) 70%, transparent);
+}
+
+.status-dot-unknown {
+  background-color: var(--text-muted);
+}
+
+/* Mobile horizontal snap rail utility (no ugly scrollbar on touch) */
+.snap-rail {
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.snap-rail::-webkit-scrollbar {
+  display: none;
+}
+
+/* Focus rings for WCAG AA keyboard accessibility */
+:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+/* Sharp Swiss scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-hairline);
+  border-radius: 0px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
+}
+
+/* ============================================================================
+   PRINT STYLESHEET (EXPORT ACTIVE REPORT CLEANLY TO PDF/A4)
+   ============================================================================ */
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #FFFFFF !important;
+    color: #08080A !important;
+    font-size: 12px !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .editorial-card,
+  .bento-tile {
+    box-shadow: none !important;
+    transform: none !important;
+    break-inside: avoid;
+  }
+
+  .editorial-card::before,
+  .editorial-card::after {
+    display: none !important;
+  }
+
+  .print-only-root {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+}
+
+/* ============================================================================
+   REDUCED MOTION COMPLIANCE
+   ============================================================================ */
+
+[data-reduced-motion="on"] *,
+[data-reduced-motion="on"] *::before,
+[data-reduced-motion="on"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
