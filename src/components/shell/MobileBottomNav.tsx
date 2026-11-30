@@ -158,14 +158,11 @@ export const MobileBottomNav: React.FC = () => {
                           {item.icon}
                         </span>
                         <span className="truncate text-[14px]">
-                          <span className="font-mono-tech text-[11.5px] text-[var(--text-muted)] mr-2">
+                          <span className="font-mono-tech text-[12px] text-[var(--text-muted)] mr-2">
                             {meta.code}
                           </span>
                           {t(`mod.${item.id}.short`)}
                         </span>
-                      </span>
-                      <span className="font-mono-tech text-[10.5px] text-[var(--text-muted)] shrink-0">
-                        {meta.reportCode}
                       </span>
                     </button>
                   );
@@ -254,7 +251,7 @@ export const MobileBottomNav: React.FC = () => {
                 />
               )}
               <span className={tab.active ? 'text-[var(--accent-primary)]' : ''}>{tab.icon}</span>
-              <span className="font-mono-tech text-[10px] font-semibold tracking-[0.04em] uppercase truncate max-w-full">
+              <span className="text-[11.5px] font-medium truncate max-w-full">
                 {tab.label}
               </span>
             </button>

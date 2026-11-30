@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, ArrowRight, ChevronRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronRight, Minimize2 } from 'lucide-react';
 import { I18nProvider, useI18n } from './i18n/I18nContext';
 import { SettingsProvider } from './state/SettingsContext';
 import { ControlCenterProvider, getModuleMeta, useControlCenter } from './state/ControlCenterContext';
@@ -31,6 +31,7 @@ const ControlCenterShell: React.FC = () => {
     activeModule,
     selection,
     focusMode,
+    deepFocusMode,
     presentationMode,
     isRefreshing,
     canGoBack,
@@ -38,6 +39,7 @@ const ControlCenterShell: React.FC = () => {
     goBack,
     goForward,
     navigate,
+    setDeepFocusMode,
     refreshSnapshot,
     switchToDemoMode,
   } = useControlCenter();
@@ -72,108 +74,154 @@ const ControlCenterShell: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] overflow-x-hidden">
-      {/* Zone A: Global Command Bar (52px compact on mobile, full utility bar on desktop) */}
-      <CommandBar />
+    <div
+      data-deep-focus={deepFocusMode ? 'on' : 'off'}
+      className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] overflow-x-hidden"
+    >
+      {/* Deep Focus Isolation Strip (Alt+Z) */}
+      {deepFocusMode && (
+        <div
+          data-testid="deep-focus-bar"
+          className="no-print sticky top-0 z-30 h-9 bg-[var(--bg-surface)] border-b border-[var(--border-strong)] px-4 sm:px-6 flex items-center justify-between gap-3"
+          style={{ borderLeft: '3px solid var(--accent-primary)' }}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="font-mono-tech text-[10px] font-bold tracking-[0.12em] uppercase px-1.5 py-0.5 border border-[var(--accent-primary)] text-[var(--accent-kicker)] shrink-0">
+              {t('deepFocus.badge')}
+            </span>
+            <span className="font-mono-tech text-[11px] font-bold text-[var(--text-primary)] truncate">
+              {currentMeta.code} · {t(`mod.${activeModule}.title`)}
+            </span>
+            <span className="hidden md:inline text-[12.5px] text-[var(--text-muted)] truncate">
+              · {t('deepFocus.isolated')}
+            </span>
+          </div>
 
-      {/* Middle 3-Zone Workspace Container */}
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="hidden sm:inline font-mono-tech text-[10px] text-[var(--text-muted)] uppercase tracking-[0.08em]">
+              ALT+Z / ESC
+            </span>
+            <button
+              type="button"
+              onClick={() => setDeepFocusMode(false)}
+              aria-label={t('deepFocus.exit')}
+              className="h-6 px-2.5 bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] font-mono-tech text-[10px] font-bold uppercase tracking-[0.08em] inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Minimize2 className="w-3 h-3" />
+              <span>{t('deepFocus.exit')}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Standard SaaS 2-Column Global Shell: Full-Height Left Sidebar Rail + Right Workspace Column */}
       <div className="flex-1 flex min-w-0">
-        {/* Zone B: Sidebar Navigation (md+ only; hidden in Focus/Presentation mode) */}
-        {!focusMode && !presentationMode && <SidebarNav />}
+        {/* Zone A: Full-height Sidebar Rail (Unified Brand Header + Navigation + Bottom-Left Settings Container) */}
+        {!deepFocusMode && !focusMode && !presentationMode && <SidebarNav />}
 
-        {/* Zone C: Main Workspace */}
-        <main className="flex-1 min-w-0 flex flex-col">
-          {/* Desktop Breadcrumb Sub-bar (strictly hidden on mobile < md) */}
-          <div className="no-print hidden md:flex border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-6 py-2 items-center justify-between gap-3">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="flex items-center border border-[var(--border-hairline)] bg-[var(--bg-surface)] shrink-0">
-                <button
-                  type="button"
-                  onClick={goBack}
-                  disabled={!canGoBack}
-                  aria-label={t('nav.back')}
-                  title={t('nav.back')}
-                  className="p-1.5 text-[var(--text-primary)] disabled:opacity-35 hover:bg-[var(--bg-hover)] transition-colors"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={goForward}
-                  disabled={!canGoForward}
-                  aria-label={t('nav.forward')}
-                  title={t('nav.forward')}
-                  className="p-1.5 border-l border-[var(--border-hairline)] text-[var(--text-primary)] disabled:opacity-35 hover:bg-[var(--bg-hover)] transition-colors"
-                >
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
+        {/* Zone B: Workspace Column (Top Command Bar + Breadcrumb + Main Workspace + Inspector + Status Bar) */}
+        <div className="flex-1 flex flex-col min-w-0">
+          {!deepFocusMode && <CommandBar />}
 
-              <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[12.5px] min-w-0 truncate">
-                <button
-                  type="button"
-                  onClick={() => navigate('M01_EXECUTIVE')}
-                  className="font-mono-tech text-[11.5px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] whitespace-nowrap"
-                >
-                  RON-SHO
-                </button>
-                <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
-                <span className="text-[var(--text-secondary)] hidden lg:inline whitespace-nowrap">
-                  {t(currentMeta.groupKey)}
-                </span>
-                <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] hidden lg:inline shrink-0" />
-                <span className="font-semibold text-[var(--text-primary)] truncate">
-                  {currentMeta.code}. {t(`mod.${activeModule}.short`)}
-                </span>
-                {selection && (
-                  <>
-                    <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
-                    <span className="font-mono-tech text-[11.5px] text-[var(--accent-kicker)] truncate">
-                      {selection.id}
-                    </span>
-                  </>
+          <div className="flex-1 flex min-w-0">
+            {/* Main Workspace (expands to full-screen width in Deep Focus mode) */}
+            <main className="flex-1 min-w-0 flex flex-col">
+              {/* Desktop Breadcrumb Sub-bar (strictly hidden on mobile < md and in Deep Focus mode) */}
+              {!deepFocusMode && (
+                <div className="no-print hidden md:flex border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-6 py-2 items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex items-center border border-[var(--border-hairline)] bg-[var(--bg-surface)] shrink-0">
+                      <button
+                        type="button"
+                        onClick={goBack}
+                        disabled={!canGoBack}
+                        aria-label={t('nav.back')}
+                        title={t('nav.back')}
+                        className="p-1.5 text-[var(--text-primary)] disabled:opacity-35 hover:bg-[var(--bg-hover)] transition-colors cursor-pointer disabled:cursor-default"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={goForward}
+                        disabled={!canGoForward}
+                        aria-label={t('nav.forward')}
+                        title={t('nav.forward')}
+                        className="p-1.5 border-l border-[var(--border-hairline)] text-[var(--text-primary)] disabled:opacity-35 hover:bg-[var(--bg-hover)] transition-colors cursor-pointer disabled:cursor-default"
+                      >
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[12.5px] min-w-0 truncate">
+                      <button
+                        type="button"
+                        onClick={() => navigate('M01_EXECUTIVE')}
+                        className="font-mono-tech text-[11.5px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] whitespace-nowrap cursor-pointer"
+                      >
+                        RON-SHO
+                      </button>
+                      <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                      <span className="text-[var(--text-secondary)] hidden lg:inline whitespace-nowrap">
+                        {t(currentMeta.groupKey)}
+                      </span>
+                      <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] hidden lg:inline shrink-0" />
+                      <span className="font-semibold text-[var(--text-primary)] truncate">
+                        {currentMeta.code}. {t(`mod.${activeModule}.short`)}
+                      </span>
+                      {selection && (
+                        <>
+                          <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                          <span className="font-mono-tech text-[11.5px] text-[var(--accent-kicker)] truncate">
+                            {selection.id}
+                          </span>
+                        </>
+                      )}
+                    </nav>
+                  </div>
+
+                  <div className="text-[12.5px] text-[var(--text-muted)] hidden lg:block truncate max-w-[320px]">
+                    {snapshot.meta.dataMode === 'DEMO'
+                      ? t('shell.demoBreadcrumb')
+                      : snapshot.meta.dataMode === 'IMPORTED'
+                        ? t('shell.importedBreadcrumb')
+                        : t('shell.connectedBreadcrumb')}
+                  </div>
+                </div>
+              )}
+
+              {/* Workspace Scrollable Body (full-screen width in Deep Focus mode; pb-24 on mobile to clear Bottom Nav Bar) */}
+              <div
+                className={`flex-1 w-full mx-auto min-w-0 ${
+                  deepFocusMode ? 'max-w-none pb-10' : 'max-w-[1600px] pb-24 md:pb-8'
+                }`}
+                style={{ paddingLeft: 'var(--space-panel)', paddingRight: 'var(--space-panel)', paddingTop: 'var(--space-panel)' }}
+              >
+                {snapshot.meta.lastError && (
+                  <div className="mb-5">
+                    <StaleBanner
+                      message={snapshot.meta.lastError}
+                      onRetry={() => void refreshSnapshot()}
+                      onReturnDemo={switchToDemoMode}
+                    />
+                  </div>
                 )}
-              </nav>
-            </div>
 
-            <div className="font-mono-tech text-[11px] text-[var(--text-muted)] hidden lg:block truncate">
-              {snapshot.meta.dataMode === 'DEMO'
-                ? bi(
-                    'DEMO FIXTURE (Audited v0.1-candidate — Không phải live localhost)',
-                    'DEMO FIXTURE (Audited v0.1-candidate — Not live localhost)'
-                  )
-                : snapshot.meta.scopeNote}
-            </div>
-          </div>
-
-          {/* Workspace Scrollable Body (pb-24 on mobile to clear fixed Bottom Nav Bar) */}
-          <div
-            className="flex-1 w-full max-w-[1600px] mx-auto pb-24 md:pb-8 min-w-0"
-            style={{ paddingLeft: 'var(--space-panel)', paddingRight: 'var(--space-panel)', paddingTop: 'var(--space-panel)' }}
-          >
-            {snapshot.meta.lastError && (
-              <div className="mb-5">
-                <StaleBanner
-                  message={snapshot.meta.lastError}
-                  onRetry={() => void refreshSnapshot()}
-                  onReturnDemo={switchToDemoMode}
-                />
+                {isRefreshing ? <LoadingState /> : renderWorkspace()}
               </div>
-            )}
+            </main>
 
-            {isRefreshing ? <LoadingState /> : renderWorkspace()}
+            {/* Zone C: Contextual Inspector (Docked >=1536px, Drawer on tablet, Slide-up sheet on mobile) */}
+            <InspectorPanel />
           </div>
-        </main>
 
-        {/* Zone D: Contextual Inspector (Docked >=1536px, Drawer on tablet, Slide-up sheet on mobile) */}
-        <InspectorPanel />
+          {/* Zone D: Workspace Bottom Status Bar (hidden on mobile and in Deep Focus mode) */}
+          {!deepFocusMode && <StatusBar />}
+        </div>
       </div>
 
-      {/* Zone E: Desktop Bottom Status Bar (hidden on mobile) */}
-      <StatusBar />
-
-      {/* Mobile Fixed 5-Slot Bottom Navigation Bar + More Sheet */}
-      <MobileBottomNav />
+      {/* Mobile Fixed 5-Slot Bottom Navigation Bar + More Sheet (hidden in Deep Focus mode) */}
+      {!deepFocusMode && <MobileBottomNav />}
 
       {/* Global Overlays */}
       <SettingsWorkspace />

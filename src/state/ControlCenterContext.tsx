@@ -151,6 +151,7 @@ interface ControlCenterContextValue {
   density: DensityMode;
   presentationMode: boolean;
   focusMode: boolean;
+  deepFocusMode: boolean;
   favorites: ModuleId[];
   commandPaletteOpen: boolean;
   importModalOpen: boolean;
@@ -169,6 +170,8 @@ interface ControlCenterContextValue {
   setDensity: (density: DensityMode) => void;
   togglePresentationMode: () => void;
   toggleFocusMode: () => void;
+  toggleDeepFocusMode: () => void;
+  setDeepFocusMode: (enabled: boolean) => void;
   toggleFavorite: (moduleId: ModuleId) => void;
   setCommandPaletteOpen: (open: boolean) => void;
   setImportModalOpen: (open: boolean) => void;
@@ -183,7 +186,7 @@ const ControlCenterContext = createContext<ControlCenterContextValue | null>(nul
 const STORAGE_KEYS = {
   sidebar: 'ronsho_cc_sidebar_collapsed',
   inspectorWidth: 'ronsho_cc_inspector_width',
-  favorites: 'ronsho_cc_favorites',
+  favorites: 'ronsho_cc_favorites_v2',
 };
 
 function readStorage<T>(key: string, fallback: T): T {
@@ -201,8 +204,11 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
     settings,
     resolvedTheme,
     settingsOpen,
+    shortcutsOverlayOpen,
     openSettings,
     closeSettings,
+    openShortcutsOverlay,
+    closeShortcutsOverlay,
     updateSettings,
     toggleDarkLight,
   } = useSettings();
@@ -222,8 +228,9 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [presentationMode, setPresentationMode] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
+  const [deepFocusMode, setDeepFocusMode] = useState(false);
   const [favorites, setFavorites] = useState<ModuleId[]>(() =>
-    readStorage<ModuleId[]>(STORAGE_KEYS.favorites, ['M01_EXECUTIVE', 'M02_DECISIONS', 'M06_RUNTIME_OPS'])
+    readStorage<ModuleId[]>(STORAGE_KEYS.favorites, [])
   );
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
@@ -280,7 +287,7 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
     [history, historyIndex, selection]
   );
 
-  // Global keyboard shortcuts: Ctrl+K (Command Palette), Ctrl+, (Settings), G then 1..9 (Jump module), Escape
+  // Global keyboard shortcuts: Ctrl+K, Ctrl+,, Shift+?, Esc stack, G->1..9/0/R, Alt+Arrows, [, ], Shift+T, Shift+F
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -304,19 +311,82 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
         return;
       }
 
+      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key.toLowerCase() === 'z' || e.code === 'KeyZ')) {
+        e.preventDefault();
+        setDeepFocusMode((prev) => {
+          const next = !prev;
+          if (next) setInspectorOpen(false);
+          return next;
+        });
+        return;
+      }
+
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setHistoryIndex((idx) => Math.max(0, idx - 1));
+        return;
+      }
+
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key === 'ArrowRight') {
+        e.preventDefault();
+        setHistoryIndex((idx) => Math.min(history.length - 1, idx + 1));
+        return;
+      }
+
       if (e.key === 'Escape') {
-        if (settingsOpen) closeSettings();
+        if (shortcutsOverlayOpen) closeShortcutsOverlay();
+        else if (settingsOpen) closeSettings();
         else if (commandPaletteOpen) setCommandPaletteOpen(false);
         else if (importModalOpen) setImportModalOpen(false);
         else if (mobileNavOpen) setMobileNavOpen(false);
         else if (inspectorOpen) setInspectorOpen(false);
+        else if (deepFocusMode) setDeepFocusMode(false);
         else if (presentationMode) setPresentationMode(false);
         return;
       }
 
       if (isInputFocused || e.ctrlKey || e.metaKey || e.altKey) return;
 
-      if (e.key.toLowerCase() === 'g' && !gChordActiveRef.current) {
+      if (e.key === '?') {
+        e.preventDefault();
+        if (shortcutsOverlayOpen) closeShortcutsOverlay();
+        else openShortcutsOverlay();
+        return;
+      }
+
+      if (e.key === '[') {
+        e.preventDefault();
+        setSidebarCollapsedState((prev) => {
+          const next = !prev;
+          try {
+            window.localStorage.setItem(STORAGE_KEYS.sidebar, JSON.stringify(next));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+        return;
+      }
+
+      if (e.key === ']') {
+        e.preventDefault();
+        setInspectorOpen((prev) => !prev);
+        return;
+      }
+
+      if (e.shiftKey && e.key.toLowerCase() === 't') {
+        e.preventDefault();
+        toggleDarkLight();
+        return;
+      }
+
+      if (e.shiftKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        setFocusMode((prev) => !prev);
+        return;
+      }
+
+      if (!e.shiftKey && e.key.toLowerCase() === 'g' && !gChordActiveRef.current) {
         gChordActiveRef.current = true;
         if (gChordTimerRef.current) window.clearTimeout(gChordTimerRef.current);
         gChordTimerRef.current = window.setTimeout(() => {
@@ -325,13 +395,28 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
         return;
       }
 
-      if (gChordActiveRef.current && /^[1-9]$/.test(e.key)) {
-        gChordActiveRef.current = false;
-        const idx = Number(e.key) - 1;
-        const targetMod = MODULE_CATALOG[idx];
-        if (targetMod) {
+      if (gChordActiveRef.current) {
+        if (/^[1-9]$/.test(e.key)) {
+          gChordActiveRef.current = false;
+          const idx = Number(e.key) - 1;
+          const targetMod = MODULE_CATALOG[idx];
+          if (targetMod) {
+            e.preventDefault();
+            navigate(targetMod.id);
+          }
+          return;
+        }
+        if (e.key === '0') {
+          gChordActiveRef.current = false;
           e.preventDefault();
-          navigate(targetMod.id);
+          navigate('M10_KNOWLEDGE');
+          return;
+        }
+        if (e.key.toLowerCase() === 'r') {
+          gChordActiveRef.current = false;
+          e.preventDefault();
+          navigate('M11_REPORTS');
+          return;
         }
       }
     };
@@ -339,15 +424,25 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     settingsOpen,
+    shortcutsOverlayOpen,
     openSettings,
     closeSettings,
+    openShortcutsOverlay,
+    closeShortcutsOverlay,
     commandPaletteOpen,
     importModalOpen,
     mobileNavOpen,
     inspectorOpen,
+    deepFocusMode,
     presentationMode,
+    history.length,
+    toggleDarkLight,
     navigate,
   ]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-deep-focus', deepFocusMode ? 'on' : 'off');
+  }, [deepFocusMode]);
 
   const selectEntity = useCallback(
     (sel: InspectorSelection | null, openInspector = true) => {
@@ -411,6 +506,14 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const toggleFocusMode = useCallback(() => {
     setFocusMode((prev) => !prev);
+  }, []);
+
+  const toggleDeepFocusMode = useCallback(() => {
+    setDeepFocusMode((prev) => {
+      const next = !prev;
+      if (next) setInspectorOpen(false);
+      return next;
+    });
   }, []);
 
   const toggleFavorite = useCallback((moduleId: ModuleId) => {
@@ -545,6 +648,7 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
       density,
       presentationMode,
       focusMode,
+      deepFocusMode,
       favorites,
       commandPaletteOpen,
       importModalOpen,
@@ -563,6 +667,8 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
       setDensity,
       togglePresentationMode,
       toggleFocusMode,
+      toggleDeepFocusMode,
+      setDeepFocusMode,
       toggleFavorite,
       setCommandPaletteOpen,
       setImportModalOpen,
@@ -583,6 +689,7 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
       density,
       presentationMode,
       focusMode,
+      deepFocusMode,
       favorites,
       commandPaletteOpen,
       importModalOpen,
@@ -599,6 +706,7 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
       setDensity,
       togglePresentationMode,
       toggleFocusMode,
+      toggleDeepFocusMode,
       toggleFavorite,
       refreshSnapshot,
       importSnapshotJson,

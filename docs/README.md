@@ -2,7 +2,7 @@
 
 **Trạng thái:** `CANDIDATE_ONLY` · **Human Acceptance:** `PENDING (Quyền nghiệm thu cuối cùng thuộc về Ron)`
 **Baseline tham chiếu:** `RS-DESIGN-0.4.1` (không ghi đè baseline cũ; chưa truy cập được thư mục Google Drive trong sandbox)
-**Git HEAD nguồn kiểm toán:** `60225319440cd734d618d390b85dcdd747f61791` (`LAPTOP-RON-SPACE`)
+**Git HEAD nguồn kiểm toán:** `60225319440cd734d618d390b85dcdd747f61791` (`RON-LOCAL-NODE`)
 
 ## 1. Tổng quan
 RON-SHO System Control Center là Human Operating Interface hợp nhất để nhận thức, quản lý, giám sát, kiểm định và điều phối toàn bộ nền tảng **RON AIOS** thông qua 11 phân khu chuyên biệt (`M01`–`M11`), bộ máy liên kết xuyên đối tượng (Shared Selection + Contextual Inspector + History) và lớp Data Adapter đọc-chỉ tách biệt hoàn toàn `DEMO MODE`, `IMPORTED JSON`, và `CONNECTED MODE (:8814)`.

@@ -127,7 +127,7 @@ export const SnapshotImportModal: React.FC = () => {
               <span>Giới hạn môi trường trình duyệt (Không giả lập nguồn sống)</span>
             </div>
             <p className="text-[var(--text-secondary)] leading-relaxed">
-              Môi trường Google AI Studio không truy cập được các cổng localhost (8001, 5174, 8814, 8798, 8788) hoặc thư mục Google Drive riêng tư. Khi chạy trực tiếp tại máy <span className="font-mono-tech">LAPTOP-RON-SPACE</span>, chuyển sang <strong>Connected Mode</strong> hoặc nhập tệp <span className="font-mono-tech">/report.json</span> / <span className="font-mono-tech">PHYSICAL_AUDIT.json</span>.
+              Môi trường Google AI Studio không truy cập được các cổng localhost (8001, 5174, 8814, 8798, 8788) hoặc thư mục Google Drive riêng tư. Khi chạy trực tiếp tại máy <span className="font-mono-tech">RON-LOCAL-NODE</span>, chuyển sang <strong>Connected Mode</strong> hoặc nhập tệp <span className="font-mono-tech">/report.json</span> / <span className="font-mono-tech">PHYSICAL_AUDIT.json</span>.
             </p>
           </div>
 
@@ -137,7 +137,7 @@ export const SnapshotImportModal: React.FC = () => {
                 Fixture DEMO hiện tại được xây dựng trung thực từ 3 tệp nguồn kiểm toán đính kèm (<span className="font-mono-tech">PHYSICAL_AUDIT.json</span>, <span className="font-mono-tech">WORKFLOW_CONTRACTS.json</span>, <span className="font-mono-tech">Master Blueprint v0.1-candidate</span>) tại Git HEAD <span className="font-mono-tech">6022531944</span>.
               </p>
               <ul className="space-y-1 text-[13px] text-[var(--text-secondary)] list-disc pl-5">
-                <li>170 Work (54 DONE, 2 VERIFIED, 93 ACCEPTED, 21 HOLD/PENDING) — 50 verifier queue tách riêng</li>
+                <li>170 Work (54 DONE, 2 VERIFIED, 93 ACCEPTED, 21 HOLD/PENDING), tách riêng 50 mục hàng đợi kiểm định</li>
                 <li>9 needs_ron · 9 AI sessions · 0 active locks · Pulse DEGRADED (in_flight=3, stuck=0)</li>
                 <li>10 Core Blocks (4 MATCH_PREFIX, 4 DRIFT, 2 NO_EXPLICIT_PREFIX_FOUND), 8 Hub assets, 24 OW contracts</li>
               </ul>

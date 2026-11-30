@@ -8,12 +8,13 @@ export type ColorPaletteId =
   | 'emerald-terminal'
   | 'arctic-cobalt'
   | 'warm-editorial';
-export type FontFamilyId = 'be-vietnam-pro' | 'inter' | 'jetbrains-mono' | 'system-ui';
+export type FontFamilyId = 'plus-jakarta-sans' | 'jetbrains-mono' | 'system-ui';
 export type FontSizeScaleId = 'small' | 'default' | 'large' | 'xl';
 export type LayoutDensityId = 'compact' | 'comfortable' | 'spacious';
 export type TimezoneFormatId = 'LOCAL_ICT' | 'UTC';
 export type SettingsSectionId =
   | 'profile'
+  | 'ai-providers'
   | 'general'
   | 'appearance'
   | 'data'
@@ -47,6 +48,7 @@ export interface ControlCenterSettings {
   layoutDensity: LayoutDensityId;
   hoverEffects: boolean;
   reducedMotion: boolean;
+  highContrastFocus: boolean;
   endpoints: LocalServiceEndpoint[];
 }
 
@@ -124,11 +126,12 @@ export const DEFAULT_SETTINGS: ControlCenterSettings = {
   timezoneFormat: 'LOCAL_ICT',
   themePreference: 'dark',
   palette: 'obsidian-signal',
-  fontFamily: 'be-vietnam-pro',
+  fontFamily: 'plus-jakarta-sans',
   fontSizeScale: 'default',
   layoutDensity: 'comfortable',
   hoverEffects: true,
   reducedMotion: false,
+  highContrastFocus: false,
   endpoints: DEFAULT_ENDPOINTS,
 };
 
@@ -138,10 +141,15 @@ function loadSettings(): ControlCenterSettings {
   try {
     const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
     if (!raw) return DEFAULT_SETTINGS;
-    const parsed = JSON.parse(raw) as Partial<ControlCenterSettings>;
+    const parsed = JSON.parse(raw) as Partial<ControlCenterSettings> & { fontFamily?: string };
+    const normalizedFont: FontFamilyId =
+      parsed.fontFamily === 'jetbrains-mono' || parsed.fontFamily === 'system-ui'
+        ? parsed.fontFamily
+        : 'plus-jakarta-sans';
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
+      fontFamily: normalizedFont,
       profile: {
         ...DEFAULT_SETTINGS.profile,
         ...(parsed.profile || {}),
@@ -161,8 +169,11 @@ interface SettingsContextValue {
   resolvedTheme: 'dark' | 'light';
   settingsOpen: boolean;
   settingsSection: SettingsSectionId;
+  shortcutsOverlayOpen: boolean;
   openSettings: (section?: SettingsSectionId) => void;
   closeSettings: () => void;
+  openShortcutsOverlay: () => void;
+  closeShortcutsOverlay: () => void;
   setSettingsSection: (section: SettingsSectionId) => void;
   updateSettings: (patch: Partial<ControlCenterSettings>) => void;
   updateProfile: (patch: Partial<UserProfileSettings>) => void;
@@ -179,6 +190,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [settings, setSettings] = useState<ControlCenterSettings>(() => loadSettings());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSectionId>('appearance');
+  const [shortcutsOverlayOpen, setShortcutsOverlayOpen] = useState(false);
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
     if (typeof window === 'undefined') return true;
     return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? true;
@@ -212,6 +224,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     root.setAttribute('data-density', settings.layoutDensity);
     root.setAttribute('data-hover-effects', settings.hoverEffects && !settings.reducedMotion ? 'on' : 'off');
     root.setAttribute('data-reduced-motion', settings.reducedMotion ? 'on' : 'off');
+    root.setAttribute('data-high-contrast-focus', settings.highContrastFocus ? 'on' : 'off');
     root.style.setProperty('--ui-font-size', FONT_SIZE_PX[settings.fontSizeScale]);
 
     try {
@@ -227,7 +240,17 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, []);
 
   const closeSettings = useCallback(() => {
+    setShortcutsOverlayOpen(false);
     setSettingsOpen(false);
+  }, []);
+
+  const openShortcutsOverlay = useCallback(() => {
+    setSettingsOpen(true);
+    setShortcutsOverlayOpen(true);
+  }, []);
+
+  const closeShortcutsOverlay = useCallback(() => {
+    setShortcutsOverlayOpen(false);
   }, []);
 
   const updateSettings = useCallback((patch: Partial<ControlCenterSettings>) => {
@@ -304,8 +327,11 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       resolvedTheme,
       settingsOpen,
       settingsSection,
+      shortcutsOverlayOpen,
       openSettings,
       closeSettings,
+      openShortcutsOverlay,
+      closeShortcutsOverlay,
       setSettingsSection,
       updateSettings,
       updateProfile,
@@ -320,8 +346,11 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       resolvedTheme,
       settingsOpen,
       settingsSection,
+      shortcutsOverlayOpen,
       openSettings,
       closeSettings,
+      openShortcutsOverlay,
+      closeShortcutsOverlay,
       updateSettings,
       updateProfile,
       updateEndpointUrl,

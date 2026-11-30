@@ -14,7 +14,7 @@ npm run lint
 npm run build
 ```
 
-## 3. Triển khai vào Sandbox :8814 trên LAPTOP-RON-SPACE
+## 3. Triển khai vào Sandbox :8814 trên RON-LOCAL-NODE
 1. Chạy `npm run build` để sinh gói tĩnh `dist/`.
 2. Phục vụ `dist/` bằng máy chủ hiện hữu của cổng `8814` (không sửa backend `8001` và không đụng `AIOS.db`).
 3. Trên thanh Command Bar, nhấn nút **DEMO FIXTURE** → chọn tab **3. Connected Mode (:8814)** → nhập `http://127.0.0.1:8814` → nhấn **Kết nối đọc-chỉ (GET /report.json)**.

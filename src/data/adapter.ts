@@ -18,7 +18,7 @@ export type ReportMode =
   | 'EVOLUTION';
 
 /**
- * Strictly preserves null / undefined as "UNKNOWN" — never coerces missing data into 0.
+ * Strictly preserves null / undefined as "UNKNOWN". Never coerces missing data into 0.
  */
 export function formatNullableMetric(value: number | null | undefined, suffix = ''): string {
   if (value === null || value === undefined || Number.isNaN(value)) {
@@ -41,6 +41,58 @@ export function shortHash(hash: string | null | undefined, len = 12): string {
   return hash.length > len ? `${hash.slice(0, len)}…` : hash;
 }
 
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * Formats an ISO-8601 UTC timestamp deterministically into Vietnam time (UTC+7):
+ * "DD/MM/YYYY · HH:mm (+07)"
+ */
+export function formatVietnamTime(raw: string | null | undefined): string {
+  if (!raw || raw.trim() === '') return 'UNKNOWN';
+  const trimmed = raw.trim();
+  if (trimmed.includes('(+07)')) return trimmed;
+
+  const isoMatch = trimmed.match(/(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2}))/);
+  if (!isoMatch) return trimmed;
+
+  const parsed = new Date(isoMatch[1]);
+  if (Number.isNaN(parsed.getTime())) return trimmed;
+
+  const vn = new Date(parsed.getTime() + 7 * 60 * 60 * 1000);
+  const dd = pad2(vn.getUTCDate());
+  const mm = pad2(vn.getUTCMonth() + 1);
+  const yyyy = vn.getUTCFullYear();
+  const hh = pad2(vn.getUTCHours());
+  const min = pad2(vn.getUTCMinutes());
+  return `${dd}/${mm}/${yyyy} · ${hh}:${min} (+07)`;
+}
+
+/**
+ * Formats a UTC audit window such as "2026-11-28T12:31Z–12:34Z" into:
+ * "28/11/2026 · 19:31–19:34 (+07)"
+ */
+export function formatAuditWindowVN(raw: string | null | undefined): string {
+  if (!raw || raw.trim() === '') return 'UNKNOWN';
+  const trimmed = raw.trim();
+  if (trimmed.includes('(+07)')) return trimmed;
+
+  const winMatch = trimmed.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})Z\s*[–-]\s*(\d{2}):(\d{2})Z$/);
+  if (winMatch) {
+    const [, datePart, sh, sm, eh, em] = winMatch;
+    const startUtc = new Date(`${datePart}T${sh}:${sm}:00Z`);
+    const endUtc = new Date(`${datePart}T${eh}:${em}:00Z`);
+    if (!Number.isNaN(startUtc.getTime()) && !Number.isNaN(endUtc.getTime())) {
+      const sVn = new Date(startUtc.getTime() + 7 * 60 * 60 * 1000);
+      const eVn = new Date(endUtc.getTime() + 7 * 60 * 60 * 1000);
+      const dd = pad2(sVn.getUTCDate());
+      const mm = pad2(sVn.getUTCMonth() + 1);
+      const yyyy = sVn.getUTCFullYear();
+      return `${dd}/${mm}/${yyyy} · ${pad2(sVn.getUTCHours())}:${pad2(sVn.getUTCMinutes())}–${pad2(eVn.getUTCHours())}:${pad2(eVn.getUTCMinutes())} (+07)`;
+    }
+  }
+  return formatVietnamTime(trimmed);
+}
+
 /**
  * Validates that canonical work states sum properly and are NEVER inflated by verifier queue items.
  */
@@ -52,10 +104,10 @@ export function computeWorkStateMatrix(counts: ControlCenterCounts) {
     reconciled: accounted === counts.totalWorks,
     verifierQueueSeparate: counts.openVerifierQueue,
     rows: [
-      { key: 'ACCEPTED' as const, label: 'ACCEPTED (Nguồn báo)', count: counts.accepted, note: 'Trạng thái lịch sử nguồn báo — không tự suy diễn E5 mới' },
+      { key: 'ACCEPTED' as const, label: 'ACCEPTED (Nguồn báo)', count: counts.accepted, note: 'Trạng thái lịch sử nguồn báo, không tự suy diễn E5 mới' },
       { key: 'DONE' as const, label: 'DONE (Chờ kiểm định)', count: counts.done, note: 'Đã báo hoàn tất thi công, chưa qua GP-07 độc lập' },
       { key: 'HOLD_PENDING' as const, label: 'HOLD / PENDING', count: counts.holdPending, note: 'Đang tạm giữ, chờ quyết định hoặc gỡ điểm nghẽn' },
-      { key: 'VERIFIED' as const, label: 'VERIFIED (GP-07)', count: counts.verified, note: 'Đã kiểm định độc lập — khác ACCEPTED, chờ Ron ký' },
+      { key: 'VERIFIED' as const, label: 'VERIFIED (GP-07)', count: counts.verified, note: 'Đã kiểm định độc lập, tách biệt ACCEPTED và chờ Ron ký' },
     ],
   };
 }
@@ -444,13 +496,13 @@ export function resolveInspectorDetail(
         expected: d.expected,
         actual: d.actual,
         owner: d.authorityRequired,
-        authority: `${d.authorityRequired} (Verified: ${d.authorityVerified ? 'YES' : 'NO — Fail-Closed'})`,
+        authority: `${d.authorityRequired} (Verified: ${d.authorityVerified ? 'YES' : 'NO · Fail-Closed'})`,
         blocker: d.impactSummary,
         dependencies: d.relatedGapId ? [d.relatedGapId, d.workId] : [d.workId],
         evidence: d.evidenceRefs,
-        history: 'UNKNOWN — Chưa có lịch sử biên nhận quyết định trong snapshot chỉ đọc.',
+        history: 'UNKNOWN: Chưa có lịch sử biên nhận quyết định trong snapshot chỉ đọc.',
         nextAction: d.nextAction,
-        provenance: `${d.sourceRef} · ${d.capturedAt}`,
+        provenance: `${d.sourceRef} · ${formatVietnamTime(d.capturedAt)}`,
         crossLinks,
       };
     }
@@ -510,7 +562,7 @@ export function resolveInspectorDetail(
         expected: b.expectedPrefix ? `Tiền tố SHA-256 khớp Master: ${b.expectedPrefix}` : 'Chưa tìm thấy tiền tố facade công bố trong bảng Master (không gọi là mismatch).',
         actual: `SHA-256 vật lý: ${b.sha256} · Test kỳ này: ${b.testThisAudit}`,
         owner: `Core Engine (${b.layer})`,
-        authority: 'Facade chỉ đọc qua Control Center — không sửa source canonical',
+        authority: 'Facade chỉ đọc qua Control Center, không sửa source canonical',
         blocker: b.comparison === 'DRIFT' ? 'GAP03: Lệch mã băm so với Master, cần đối soát trước qualification' : 'Chưa chạy unit/E2E test mới trong kỳ kiểm toán',
         dependencies: b.dependsOn.length ? b.dependsOn : ['Tầng gốc T1 (không phụ thuộc Block khác)'],
         evidence: [b.facade, `BOX_CONTRACT: ${b.boxContractPresent ? 'PRESENT' : 'MISSING'}`, `Dossier 6+1: ${b.dossierFiles.length}/7 files`],
@@ -550,7 +602,7 @@ export function resolveInspectorDetail(
         blocker: `Chặn trực tiếp: ${g.affectedWorkflows.join(', ')}`,
         dependencies: [...g.affectedBlocks, ...g.affectedWorkflows],
         evidence: [g.sourceRef],
-        history: `Ghi nhận trong cửa sổ kiểm toán ${snapshot.meta.auditWindowUtc}`,
+        history: `Ghi nhận trong cửa sổ kiểm toán ${formatAuditWindowVN(snapshot.meta.auditWindowUtc)}`,
         nextAction: g.requiredAction,
         provenance: `PHYSICAL_AUDIT.json → gaps[]`,
         crossLinks,
@@ -632,7 +684,7 @@ export function resolveInspectorDetail(
         dependencies: ow.dependencies.length ? ow.dependencies : ['Không có phụ thuộc OW khác'],
         evidence: [ow.requiredEvidence, `Negative test: ${ow.negativeTest}`, `Recovery: ${ow.recovery}`],
         history: `E2E kỳ này: ${ow.e2eThisAudit} · Acceptance: ${ow.acceptance} (Nhãn catalog ứng viên, không phải Work ID)`,
-        nextAction: ow.inFirstSlice ? 'Thuộc First Slice — chuẩn bị chạy cô lập ngay sau Q0.' : 'Giữ trong mẫu số 24 OW chờ Ron phê duyệt.',
+        nextAction: ow.inFirstSlice ? 'Thuộc First Slice, chuẩn bị chạy cô lập ngay sau Q0.' : 'Giữ trong mẫu số 24 OW chờ Ron phê duyệt.',
         provenance: `WORKFLOW_CONTRACTS.json · v${snapshot.meta.version}`,
         crossLinks: [
           { label: 'Mở Knowledge & OW Catalog', moduleId: 'M10_KNOWLEDGE', selection: { type: 'WORKFLOW', id: ow.workflowId } },
@@ -664,7 +716,7 @@ export function resolveInspectorDetail(
         blocker: svc.semanticStatus === 'DEGRADED' || svc.semanticStatus === 'ERROR_404' ? svc.notes : 'Không có sự cố nghiêm trọng',
         dependencies: [svc.url],
         evidence: [`Response SHA-256: ${svc.responseSha256 || 'UNKNOWN'}`, `Version: ${svc.runtimeVersion || 'UNKNOWN'}`],
-        history: `Quan sát trong cửa sổ ${snapshot.meta.auditWindowUtc}`,
+        history: `Quan sát trong cửa sổ ${formatAuditWindowVN(snapshot.meta.auditWindowUtc)}`,
         nextAction: svc.semanticStatus === 'DEGRADED' ? 'Mở INC-001 và đối soát wire-log trên máy cục bộ.' : 'Giám sát định kỳ qua /health.',
         provenance: `PHYSICAL_AUDIT.json → runtime`,
         crossLinks: [{ label: 'Mở Runtime Operations', moduleId: 'M06_RUNTIME_OPS', selection: { type: 'SERVICE', id: svc.id } }],
@@ -877,12 +929,12 @@ export function buildReportHtml(snapshot: ControlCenterSnapshot, mode: ReportMod
 <html lang="vi">
 <head>
 <meta charset="utf-8" />
-<title>RON-SHO Control Center — ${esc(mode)}</title>
+<title>RON-SHO Control Center · ${esc(mode)}</title>
 <style>
-  body { font-family: "Plus Jakarta Sans", system-ui, sans-serif; color: #080A09; background: #FAF7EE; margin: 32px; line-height: 1.5; }
+  body { font-family: "Be Vietnam Pro", system-ui, sans-serif; color: #080A09; background: #FAF7EE; margin: 32px; line-height: 1.5; }
   h1 { font-size: 28px; margin: 0 0 8px; }
   h2 { font-size: 18px; margin: 28px 0 10px; border-bottom: 1px solid #D4CEBE; padding-bottom: 6px; }
-  .meta { font-family: monospace; font-size: 12px; color: #494E45; margin-bottom: 20px; }
+  .meta { font-family: "JetBrains Mono", monospace; font-size: 12px; color: #494E45; margin-bottom: 20px; }
   .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0; }
   .card { background: #FFFFFF; border: 1px solid #D4CEBE; padding: 14px; }
   .kpi { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -892,9 +944,9 @@ export function buildReportHtml(snapshot: ControlCenterSnapshot, mode: ReportMod
 </style>
 </head>
 <body>
-  <h1>RON-SHO System Control Center — ${esc(mode)}</h1>
+  <h1>RON-SHO System Control Center · ${esc(mode)}</h1>
   <div class="meta">
-    Mode: ${esc(snapshot.meta.dataMode)} · Freshness: ${esc(snapshot.meta.freshness)} · Capture: ${esc(snapshot.meta.captureAt)} · Git HEAD: ${esc(snapshot.meta.gitHead)} · E2E Coverage: ${esc(snapshot.meta.globalE2ECoverage)}
+    Mode: ${esc(snapshot.meta.dataMode)} · Freshness: ${esc(snapshot.meta.freshness)} · Capture: ${esc(formatVietnamTime(snapshot.meta.captureAt))} · Git HEAD: ${esc(snapshot.meta.gitHead)} · E2E Coverage: ${esc(snapshot.meta.globalE2ECoverage)}
   </div>
   <div class="grid">
     <div class="card"><div>Total Works</div><div class="kpi">${workMatrix.totalWorks}</div></div>

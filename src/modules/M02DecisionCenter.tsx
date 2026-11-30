@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowUpRight, CheckCircle2, Lock, Scale, ShieldAlert } from 'lucide-react';
+import { formatVietnamTime } from '../data/adapter';
 import { useControlCenter } from '../state/ControlCenterContext';
 import { useI18n } from '../i18n/I18nContext';
 import {
@@ -10,6 +11,8 @@ import {
   ReportMasthead,
   VerdictHero,
 } from '../components/editorial/EditorialKit';
+import { buildModuleSparkline24h } from '../components/editorial/sparkline';
+import { MiniSparkline } from '../components/ui/Charts';
 import { AuthorityGateBanner, StatusIndicator } from '../components/ui/Primitives';
 import type { DecisionPacket } from '../types/controlCenter';
 
@@ -24,9 +27,9 @@ export const M02DecisionCenter: React.FC = () => {
   });
 
   const groupLabels: Record<DecisionPacket['group'], string> = {
-    P0_GOVERNANCE_CONFLICT: bi('Xung đột Luật & Kiến trúc (P0)', 'Governance & Architecture Conflict (P0)'),
-    SOVEREIGN_ACCEPTANCE: bi('Nghiệm thu Chủ quyền (T4)', 'Sovereign Acceptance (T4)'),
-    OPERATIONAL_ESCALATION: bi('Leo thang Vận hành & Dữ liệu', 'Operational Escalation'),
+    P0_GOVERNANCE_CONFLICT: bi('Xung đột luật & kiến trúc (P0)', 'Governance & architecture conflict (P0)'),
+    SOVEREIGN_ACCEPTANCE: bi('Nghiệm thu chủ quyền (T4)', 'Sovereign acceptance (T4)'),
+    OPERATIONAL_ESCALATION: bi('Leo thang vận hành & dữ liệu', 'Operational escalation'),
   };
 
   const activeDecision = useMemo(() => {
@@ -48,11 +51,16 @@ export const M02DecisionCenter: React.FC = () => {
     selectEntity({ type: 'DECISION', id: dec.id }, false);
   };
 
+  const isDemo = snapshot.meta.dataMode === 'DEMO';
   const p0Count = snapshot.decisions.filter((d) => d.priority === 'P0').length;
   const p1Count = snapshot.decisions.filter((d) => d.priority === 'P1').length;
   const govCount = snapshot.decisions.filter((d) => d.group === 'P0_GOVERNANCE_CONFLICT').length;
   const accCount = snapshot.decisions.filter((d) => d.group === 'SOVEREIGN_ACCEPTANCE').length;
   const opsCount = snapshot.decisions.filter((d) => d.group === 'OPERATIONAL_ESCALATION').length;
+  const ronQueueTrend24h = useMemo(
+    () => buildModuleSparkline24h('ron_approval_queue', snapshot.counts.needsRon, snapshot.meta.captureAt),
+    [snapshot.counts.needsRon, snapshot.meta.captureAt]
+  );
 
   const relatedWork = activeDecision
     ? snapshot.works.find((w) => w.id === activeDecision.workId) || null
@@ -62,60 +70,83 @@ export const M02DecisionCenter: React.FC = () => {
     : null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* LAYER 1 · REPORT MASTHEAD */}
       <ReportMasthead
-        code="RPT-02"
-        category={bi('CHỦ QUYỀN CON NGƯỜI · T4 DECISION DESK', 'HUMAN SOVEREIGNTY · T4 DECISION DESK')}
         title={t('mod.M02_DECISIONS.title')}
         scope={bi(
-          `Hộp thư ưu tiên quyết định tối cao dành riêng cho Ron (${snapshot.counts.needsRon} hồ sơ needs_ron). Đối soát Expected vs Actual và phương án có ranh giới thẩm quyền T4.`,
-          `Priority executive decision inbox exclusively for Ron (${snapshot.counts.needsRon} needs_ron items). Compares Expected vs Actual with fail-closed T4 authority gates.`
+          `Hộp thư quyết định T4 dành riêng cho Ron (${snapshot.counts.needsRon} hồ sơ), đối chiếu Kỳ vọng và Thực tế.`,
+          `Priority T4 decision inbox for Ron (${snapshot.counts.needsRon} dossiers) comparing Expected vs Actual.`
         )}
-        summaryText={`RON-SHO RPT-02 Decisions · Needs Ron: ${snapshot.counts.needsRon} · P0 Conflicts: ${p0Count} · P1: ${p1Count} · Posture: FAIL-CLOSED`}
+        summaryText={`RON-SHO Decisions · Needs Ron: ${snapshot.counts.needsRon} · P0 Conflicts: ${p0Count} · P1: ${p1Count} · Posture: FAIL-CLOSED`}
+        primaryCta={{
+          label: bi('Mở hồ sơ Q0 (DEC-001)', 'Open Q0 Dossier (DEC-001)'),
+          onClick: () => {
+            setSelectedDecisionId('DEC-001');
+            selectEntity({ type: 'DECISION', id: 'DEC-001' }, true);
+          },
+        }}
       />
 
       {/* LAYER 2 · EXECUTIVE VERDICT HERO */}
       <VerdictHero
         watermark="Q0"
         verdictTitle={bi(
-          'Mọi thao tác ký nghiệm thu bị khóa fail-closed cho tới khi xác thực thẩm quyền T4 và giải quyết GAP01.',
-          'All acceptance mutations remain fail-closed until T4 identity is verified and GAP01 conflict is resolved.'
+          'Mọi thao tác ký nghiệm thu bị khóa Fail-Closed cho tới khi xác thực thẩm quyền T4 và xử lý GAP01.',
+          'All acceptance mutations stay Fail-Closed until T4 identity is verified and GAP01 conflict is resolved.'
         )}
         verdictBody={bi(
-          'Control Center tuyệt đối không tự duyệt (ACCEPT), không tự bịa phương án hoặc kết quả. Mỗi hồ sơ hiển thị đầy đủ Expected vs Actual, mức độ đảo ngược và bằng chứng gốc.',
+          'Control Center tuyệt đối không tự duyệt (ACCEPT) hoặc suy đoán kết quả. Mỗi hồ sơ đối chiếu đầy đủ Kỳ vọng, Thực tế, khả năng đảo ngược và bằng chứng gốc.',
           'Control Center never auto-accepts or fabricates trade-offs. Every dossier binds Expected vs Actual, reversibility, and physical evidence references.'
         )}
         metaItems={[
-          { label: 'AUTHORITY', value: 'T4 HUMAN SOVEREIGN' },
-          { label: 'GATE ENDPOINT', value: 'POST /control-tower/work/sovereign-action' },
-          { label: 'SNAPSHOT', value: snapshot.meta.captureAt },
+          { label: bi('Thẩm quyền', 'Authority'), value: bi('Chủ quyền con người T4', 'T4 Human Sovereign') },
+          { label: bi('Cổng ghi sổ', 'Gate endpoint'), value: 'POST /control-tower/work/sovereign-action', mono: true },
+          { label: bi('Bản chụp', 'Snapshot'), value: formatVietnamTime(snapshot.meta.captureAt) },
         ]}
         primaryTile={{
-          kicker: bi('CHỜ QUYẾT ĐỊNH RON', 'NEEDS RON APPROVAL'),
+          kicker: bi('Chờ quyết định Ron', 'Needs Ron approval'),
           value: snapshot.counts.needsRon,
+          tone: 'accent',
+          chart: (
+            <MiniSparkline
+              data={ronQueueTrend24h}
+              label={bi('Duyệt', 'Approvals')}
+              isFixture={isDemo}
+              metricLabel={bi('Chờ Ron', 'Pending')}
+              valueUnit={bi('hồ sơ', 'dossiers')}
+              tone="accent"
+              ariaLabel={bi(
+                `Xu hướng 24 giờ hồ sơ chờ Ron duyệt, hiện có ${snapshot.counts.needsRon} hồ sơ`,
+                `Last 24 hours Ron approval dossier trend, currently ${snapshot.counts.needsRon}`
+              )}
+            />
+          ),
           subtext: bi(`${p0Count} hồ sơ P0 nghiêm trọng · ${p1Count} hồ sơ P1`, `${p0Count} critical P0 · ${p1Count} P1 dossiers`),
+          onClick: () => setGroupFilter('ALL'),
         }}
         secondaryTile={{
-          kicker: bi('XUNG ĐỘT LUẬT P0', 'P0 CONFLICTS'),
+          kicker: bi('Xung đột luật P0', 'P0 governance conflicts'),
           value: govCount,
+          tone: 'alert',
           subtext: bi('Master C1 vs AGENTS.md · B10 · Drift', 'Master C1 vs AGENTS.md · B10 · Drift'),
           onClick: () => setGroupFilter('P0_GOVERNANCE_CONFLICT'),
         }}
         tertiaryTile={{
-          kicker: bi('TRẠNG THÁI GHI SỔ', 'MUTATION POSTURE'),
+          kicker: bi('Trạng thái ghi sổ', 'Mutation posture'),
           value: 'FAIL-CLOSED',
-          subtext: bi('Chế độ đọc-chỉ bảo vệ chủ quyền T4', 'Read-only safeguard for T4 sovereignty'),
+          tone: 'neutral',
+          subtext: bi('Chế độ chỉ đọc bảo vệ chủ quyền T4', 'Read-only safeguard for T4 sovereignty'),
         }}
       />
 
       {/* LAYER 3 · VISUAL STORY */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 min-w-0">
         <EditorialDonutCard
-          title={bi('PHÂN NHÓM HỒ SƠ CHỜ QUYẾT ĐỊNH', 'DECISION DOSSIERS BY CATEGORY')}
+          title={bi('Phân nhóm hồ sơ chờ quyết định', 'Decision dossiers by category')}
           subtitle={bi('Phân loại theo xung đột luật P0, nghiệm thu chủ quyền T4 và leo thang vận hành.', 'Grouped by P0 governance conflicts, T4 acceptance, and operational escalations.')}
           centerValue={snapshot.decisions.length}
-          centerLabel="DOSSIERS"
+          centerLabel={bi('Hồ sơ', 'Dossiers')}
           slices={[
             { label: groupLabels.P0_GOVERNANCE_CONFLICT, value: govCount, color: 'var(--data-coral)' },
             { label: groupLabels.SOVEREIGN_ACCEPTANCE, value: accCount, color: 'var(--accent-primary)' },
@@ -124,7 +155,7 @@ export const M02DecisionCenter: React.FC = () => {
         />
 
         <EditorialHorizontalBarsCard
-          title={bi('PHÂN BỔ MỨC ĐỘ ƯU TIÊN & BẰNG CHỨNG', 'PRIORITY & EVIDENCE WEIGHT')}
+          title={bi('Phân bổ mức độ ưu tiên & bằng chứng', 'Priority & evidence weight')}
           subtitle={bi('Số lượng hồ sơ theo cấp ưu tiên và số phương án đối soát đang mở.', 'Decision dossier counts by priority tier and open option matrices.')}
           items={[
             {
@@ -143,7 +174,7 @@ export const M02DecisionCenter: React.FC = () => {
             },
             {
               id: 'verified-auth',
-              label: bi('Hồ sơ đã ký xác thực T4 thật', 'Verified T4 Signed Dossiers'),
+              label: bi('Hồ sơ đã ký xác thực T4 thật', 'Verified T4 signed dossiers'),
               value: snapshot.decisions.filter((d) => d.authorityVerified).length,
               maxValue: Math.max(1, snapshot.decisions.length),
               color: 'var(--data-emerald)',
@@ -153,23 +184,23 @@ export const M02DecisionCenter: React.FC = () => {
       </section>
 
       <AuthorityGateBanner
-        title={bi('Chế độ Đọc-Chỉ có Khóa Thẩm Quyền (Fail-Closed)', 'Read-Only Mode with Authority Gate (Fail-Closed)')}
+        title={bi('Chế độ Chỉ đọc có Khóa thẩm quyền (Fail-Closed)', 'Read-only mode with authority gate (Fail-Closed)')}
         detail={bi(
-          'Control Center không tự ý duyệt (ACCEPT), không bịa phương án hoặc kết quả quyết định. Mọi hành động ghi sổ phải xác thực danh tính Ron và gửi qua backend có thẩm quyền.',
+          'Control Center không tự ý duyệt (ACCEPT), không bịa phương án hoặc kết quả quyết định. Mọi hành động ghi sổ phải xác thực danh tính Ron qua backend có thẩm quyền.',
           'Control Center never auto-approves or fabricates outcomes. Write mutations require authenticated Ron identity via the authorized backend contract.'
         )}
         endpoint="POST /control-tower/work/sovereign-action"
       />
 
-      {/* LAYER 4 · EVIDENCE LEDGER (Master-Detail Decision Inbox + Full Dossier) */}
+      {/* LAYER 4 · EVIDENCE LEDGER */}
       <EvidenceLedgerCard
-        title={bi('HỘP THƯ & HỒ SƠ QUYẾT ĐỊNH CHỦ QUYỀN', 'SOVEREIGN DECISION INBOX & DOSSIER')}
-        subtitle={bi('Chọn hồ sơ bên trái để đối chiếu Expected vs Actual, phương án và bằng chứng đính kèm.', 'Select a packet to compare Expected vs Actual, trade-off options, and linked evidence.')}
+        title={bi('Hộp thư & hồ sơ quyết định chủ quyền', 'Sovereign decision inbox & dossier')}
+        subtitle={bi('Chọn hồ sơ bên trái để đối chiếu Kỳ vọng, Thực tế, phương án và bằng chứng đính kèm.', 'Select a packet to compare Expected vs Actual, trade-off options, and linked evidence.')}
         filters={[
           { id: 'ALL', label: `${t('report.all')} (${snapshot.decisions.length})` },
           { id: 'P0_GOVERNANCE_CONFLICT', label: `P0 (${govCount})` },
           { id: 'SOVEREIGN_ACCEPTANCE', label: `T4 (${accCount})` },
-          { id: 'OPERATIONAL_ESCALATION', label: `OPS (${opsCount})` },
+          { id: 'OPERATIONAL_ESCALATION', label: `${bi('Vận hành', 'Ops')} (${opsCount})` },
         ]}
         activeFilter={groupFilter}
         onFilterChange={(id) => setGroupFilter(id as 'ALL' | DecisionPacket['group'])}
@@ -186,7 +217,7 @@ export const M02DecisionCenter: React.FC = () => {
                   key={dec.id}
                   type="button"
                   onClick={() => handleSelectDecision(dec)}
-                  className={`w-full text-left p-4 border transition-colors space-y-2 min-h-[76px] ${
+                  className={`w-full text-left p-4 border transition-colors space-y-2 min-h-[76px] cursor-pointer ${
                     isSelected
                       ? 'bg-[var(--bg-elevated)] border-[var(--accent-primary)]'
                       : 'bg-[var(--bg-canvas)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
@@ -194,7 +225,7 @@ export const M02DecisionCenter: React.FC = () => {
                   style={isSelected ? { borderLeft: '3px solid var(--accent-primary)' } : undefined}
                 >
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="font-mono-tech text-[11.5px] text-[var(--text-secondary)]">
+                    <span className="font-mono-tech text-[12px] text-[var(--text-secondary)]">
                       <strong className="text-[var(--text-primary)]">{dec.id}</strong> · {dec.workId}
                     </span>
                     <StatusIndicator
@@ -205,12 +236,12 @@ export const M02DecisionCenter: React.FC = () => {
                   <div className="text-[14.5px] font-bold text-[var(--text-primary)] leading-snug">
                     {dec.mission}
                   </div>
-                  <p className="text-[12.5px] text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
+                  <p className="text-[13px] text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
                     {dec.problem}
                   </p>
-                  <div className="pt-2 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2 font-mono-tech text-[11px] text-[var(--text-muted)]">
+                  <div className="pt-2 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2 text-[12.5px] text-[var(--text-muted)]">
                     <span className="truncate">{groupLabels[dec.group]}</span>
-                    <span className="shrink-0">{dec.options.length} {bi('phương án', 'options')}</span>
+                    <span className="shrink-0 tabular-nums">{dec.options.length} {bi('phương án', 'options')}</span>
                   </div>
                 </button>
               );
@@ -227,14 +258,18 @@ export const M02DecisionCenter: React.FC = () => {
               <>
                 <div className="space-y-2 pb-4 border-b border-[var(--border-hairline)]">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2 font-mono-tech text-[11.5px]">
+                    <div className="flex items-center gap-2 font-mono-tech text-[12.5px]">
                       <Scale className="w-4 h-4 text-[var(--accent-primary)]" />
                       <span className="font-bold text-[var(--accent-kicker)]">{activeDecision.id}</span>
                       <span aria-hidden="true">·</span>
                       <span className="text-[var(--text-secondary)]">{activeDecision.workId}</span>
                     </div>
                     <StatusIndicator
-                      label={activeDecision.authorityVerified ? 'READY TO SIGN' : 'AUTHORITY PENDING (READ-ONLY)'}
+                      label={
+                        activeDecision.authorityVerified
+                          ? bi('Sẵn sàng ký', 'Ready to sign')
+                          : bi('Chờ xác thực quyền (Chỉ đọc)', 'Authority pending (Read-only)')
+                      }
                       level={activeDecision.priority === 'P0' ? 'critical' : 'warning'}
                     />
                   </div>
@@ -248,22 +283,22 @@ export const M02DecisionCenter: React.FC = () => {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                   <div className="p-4 bg-[var(--bg-surface)] border border-[var(--border-hairline)] space-y-1.5">
-                    <div className="font-mono-tech text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--data-emerald)] flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> EXPECTED
+                    <div className="text-[13px] font-semibold text-[var(--data-emerald)] flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> {bi('Kỳ vọng (Expected)', 'Expected')}
                     </div>
                     <p className="text-[13.5px] text-[var(--text-primary)] leading-relaxed">{activeDecision.expected}</p>
                   </div>
                   <div className="p-4 bg-[var(--bg-surface)] border border-[var(--border-hairline)] space-y-1.5">
-                    <div className="font-mono-tech text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--data-coral)] flex items-center gap-1.5">
-                      <ShieldAlert className="w-3.5 h-3.5" /> ACTUAL
+                    <div className="text-[13px] font-semibold text-[var(--data-coral)] flex items-center gap-1.5">
+                      <ShieldAlert className="w-3.5 h-3.5" /> {bi('Thực tế (Actual)', 'Actual')}
                     </div>
                     <p className="text-[13.5px] text-[var(--text-primary)] leading-relaxed">{activeDecision.actual}</p>
                   </div>
                 </div>
 
                 <div className="space-y-2.5">
-                  <div className="font-mono-tech text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--text-muted)]">
-                    {bi('PHƯƠNG ÁN & TÁC ĐỘNG', 'OPTIONS & TRADE-OFFS')}
+                  <div className="text-[13px] font-semibold text-[var(--text-muted)]">
+                    {bi('Phương án & tác động', 'Options & trade-offs')}
                   </div>
                   <div className="space-y-2.5">
                     {activeDecision.options.map((opt) => (
@@ -272,15 +307,15 @@ export const M02DecisionCenter: React.FC = () => {
                         className="p-3.5 bg-[var(--bg-surface)] border border-[var(--border-hairline)] space-y-1.5"
                       >
                         <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <span className="font-mono-tech text-[11.5px] text-[var(--accent-kicker)] font-bold">
+                          <span className="font-mono-tech text-[12px] text-[var(--accent-kicker)] font-bold">
                             {opt.id}
                           </span>
-                          <span className="font-mono-tech text-[11px] text-[var(--text-muted)]">
-                            {bi('Đảo ngược:', 'Reversible:')} {opt.reversible}
+                          <span className="text-[12.5px] text-[var(--text-muted)]">
+                            {bi('Khả năng đảo ngược:', 'Reversible:')} {opt.reversible}
                           </span>
                         </div>
                         <div className="text-[14px] font-bold text-[var(--text-primary)]">{opt.label}</div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-[12.5px]">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-[13px]">
                           <div>
                             <span className="text-[var(--text-muted)]">{bi('Tác động: ', 'Impact: ')}</span>
                             <span className="text-[var(--text-secondary)]">{opt.impact}</span>
@@ -297,13 +332,13 @@ export const M02DecisionCenter: React.FC = () => {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-[var(--border-hairline)] text-[13px]">
                   <div className="space-y-1.5">
-                    <div className="font-mono-tech text-[11px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
-                      {bi('BẰNG CHỨNG ĐÍNH KÈM', 'ATTACHED EVIDENCE')}
+                    <div className="text-[13px] font-semibold text-[var(--text-muted)]">
+                      {bi('Bằng chứng đính kèm', 'Attached evidence')}
                     </div>
                     {activeDecision.evidenceRefs.map((ref) => (
                       <div
                         key={ref}
-                        className="font-mono-tech text-[11.5px] text-[var(--text-primary)] bg-[var(--bg-surface)] px-2.5 py-1.5 border border-[var(--border-hairline)] break-all"
+                        className="font-mono-tech text-[12px] text-[var(--text-primary)] bg-[var(--bg-surface)] px-2.5 py-1.5 border border-[var(--border-hairline)] break-all"
                       >
                         {ref}
                       </div>
@@ -311,16 +346,16 @@ export const M02DecisionCenter: React.FC = () => {
                   </div>
                   <div className="space-y-2">
                     <div>
-                      <div className="font-mono-tech text-[11px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
-                        {bi('THẨM QUYỀN YÊU CẦU', 'REQUIRED AUTHORITY')}
+                      <div className="text-[13px] font-semibold text-[var(--text-muted)]">
+                        {bi('Thẩm quyền yêu cầu', 'Required authority')}
                       </div>
                       <div className="text-[var(--text-primary)] font-semibold mt-0.5">
                         {activeDecision.authorityRequired}
                       </div>
                     </div>
                     <div>
-                      <div className="font-mono-tech text-[11px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
-                        NEXT ACTION
+                      <div className="text-[13px] font-semibold text-[var(--text-muted)]">
+                        {bi('Hành động tiếp theo', 'Next action')}
                       </div>
                       <div className="text-[var(--text-secondary)] mt-0.5">{activeDecision.nextAction}</div>
                     </div>
@@ -333,9 +368,9 @@ export const M02DecisionCenter: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => navigate('M03_WORK', { type: 'WORK', id: relatedWork.id }, true)}
-                        className="h-9 px-3 inline-flex items-center gap-1.5 font-mono-tech text-[11px] uppercase border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)]"
+                        className="h-9 px-3 inline-flex items-center gap-1.5 text-[13px] font-medium border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] cursor-pointer"
                       >
-                        <span>Work {relatedWork.id}</span>
+                        <span className="font-mono-tech text-[12px]">{relatedWork.id}</span>
                         <ArrowUpRight className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
                       </button>
                     )}
@@ -343,7 +378,7 @@ export const M02DecisionCenter: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => navigate('M04_AI_FLEET', { type: 'SESSION', id: relatedSession.id }, true)}
-                        className="h-9 px-3 inline-flex items-center gap-1.5 font-mono-tech text-[11px] uppercase border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)]"
+                        className="h-9 px-3 inline-flex items-center gap-1.5 text-[13px] font-medium border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] cursor-pointer"
                       >
                         <span>AI: {relatedSession.aiHome}</span>
                         <ArrowUpRight className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
@@ -352,7 +387,7 @@ export const M02DecisionCenter: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => selectEntity({ type: 'DECISION', id: activeDecision.id }, true)}
-                      className="h-9 px-3 font-mono-tech text-[11px] uppercase border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      className="h-9 px-3 text-[13px] font-medium border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                     >
                       {t('report.openInspector')}
                     </button>
@@ -361,10 +396,10 @@ export const M02DecisionCenter: React.FC = () => {
                   <button
                     type="button"
                     disabled
-                    className="h-10 px-4 inline-flex items-center justify-center gap-2 font-mono-tech text-[11px] uppercase bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-muted)] cursor-not-allowed whitespace-nowrap"
+                    className="h-9 px-4 inline-flex items-center justify-center gap-2 text-[13px] font-medium bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-muted)] cursor-not-allowed whitespace-nowrap"
                   >
                     <Lock className="w-3.5 h-3.5" />
-                    <span>{bi('APPROVE / HOLD (KHÓA QUYỀN T4)', 'APPROVE / HOLD (T4 LOCKED)')}</span>
+                    <span>{bi('Ký duyệt / Tạm giữ (Khóa quyền T4)', 'Approve / Hold (T4 locked)')}</span>
                   </button>
                 </div>
               </>
@@ -380,7 +415,7 @@ export const M02DecisionCenter: React.FC = () => {
           'Rule on GAP01 conflict (Master C1 vs AGENTS.md §III) to unlock Q0 Gate'
         )}
         detail={bi(
-          'Giữ nguyên nguyên tắc chủ quyền con người (fail-closed) trên Master C1 và cập nhật lại điều khoản tự nghiệm thu trong AGENTS.md.',
+          'Giữ nguyên nguyên tắc chủ quyền con người (Fail-Closed) trên Master C1 và cập nhật điều khoản tự nghiệm thu trong AGENTS.md.',
           'Preserve fail-closed human sovereignty under Master C1 and amend the auto-accept clause in AGENTS.md.'
         )}
         primaryAction={{
@@ -388,7 +423,7 @@ export const M02DecisionCenter: React.FC = () => {
           onClick: () => navigate('M03_WORK', { type: 'WORK', id: 'WRK-Q0-AUTH-001' }, true),
         }}
         secondaryAction={{
-          label: bi('Xem An ninh & Chính sách B03', 'Review B03 Safety Policies'),
+          label: bi('Xem An ninh & Chính sách B03', 'Review B03 safety policies'),
           onClick: () => navigate('M05_SAFETY_LOCKS'),
         }}
       />

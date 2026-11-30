@@ -26,8 +26,8 @@ export const StatusIndicator: React.FC<StatusIndicatorProps> = ({ label, level, 
   const cfg = map[level];
   return (
     <span
-      className={`inline-flex items-center gap-2 font-mono-tech uppercase tracking-[0.08em] whitespace-nowrap shrink-0 font-semibold ${cfg.text} ${
-        size === 'sm' ? 'text-[11px]' : 'text-[12px]'
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 font-semibold ${cfg.text} ${
+        size === 'sm' ? 'text-[12.5px]' : 'text-[13px]'
       }`}
     >
       <span className={`status-dot ${cfg.dot}`} aria-hidden="true" />
@@ -73,7 +73,7 @@ export const KpiTile: React.FC<KpiTileProps> = ({
       } ${onClick ? 'cursor-pointer text-left' : ''}`}
       style={{ padding: 'var(--space-card)' }}
     >
-      <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.09em] text-[var(--text-muted)] leading-snug">
+      <div className="text-[13px] font-semibold text-[var(--text-muted)] leading-snug">
         {label}
       </div>
       <div
@@ -83,8 +83,8 @@ export const KpiTile: React.FC<KpiTileProps> = ({
         {value}
       </div>
       <div className="mt-3 pt-2.5 border-t border-[var(--border-hairline)] space-y-1 min-w-0">
-        <p className="text-[12.5px] text-[var(--text-primary)] leading-snug">{subtext}</p>
-        <p className="font-mono-tech text-[11px] text-[var(--text-muted)] truncate" title={provenance}>
+        <p className="text-[13px] text-[var(--text-primary)] leading-snug">{subtext}</p>
+        <p className="text-[12.5px] text-[var(--text-muted)] truncate" title={provenance}>
           {provenance}
         </p>
       </div>
@@ -111,12 +111,12 @@ interface SectionHeaderProps {
 export const SectionHeader: React.FC<SectionHeaderProps> = ({ title, subtitle, provenance, actions }) => (
   <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-3 border-b border-[var(--border-hairline)] min-w-0">
     <div className="min-w-0">
-      <h2 className="font-mono-tech text-[12px] font-bold tracking-[0.1em] uppercase text-[var(--text-primary)] leading-tight">
+      <h2 className="font-display text-[15px] font-bold text-[var(--text-primary)] leading-tight">
         {title}
       </h2>
       {subtitle && <p className="text-[13px] text-[var(--text-secondary)] mt-1">{subtitle}</p>}
       {provenance && (
-        <p className="font-mono-tech text-[11px] text-[var(--text-muted)] mt-1 break-words">{provenance}</p>
+        <p className="text-[12.5px] text-[var(--text-muted)] mt-1 break-words">{provenance}</p>
       )}
     </div>
     {actions && <div className="flex items-center gap-2 shrink-0 flex-wrap">{actions}</div>}

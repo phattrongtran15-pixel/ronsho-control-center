@@ -6,6 +6,7 @@ import {
   Download,
   Globe,
   Keyboard,
+  Maximize2,
   Palette,
   RefreshCw,
   RotateCcw,
@@ -17,6 +18,7 @@ import {
   User,
   X,
 } from 'lucide-react';
+import { AccessibilityShortcutsOverlay, ShortcutTwoColumnGrid } from './AccessibilityShortcutsOverlay';
 import { useI18n } from '../../i18n/I18nContext';
 import {
   PALETTE_PRESETS,
@@ -37,10 +39,9 @@ interface PingState {
 }
 
 const FONT_OPTIONS: { id: FontFamilyId; label: string; sample: string }[] = [
-  { id: 'be-vietnam-pro', label: 'Be Vietnam Pro', sample: 'Điều hành RON AIOS · Tối ưu dấu Tiếng Việt' },
-  { id: 'inter', label: 'Inter Geometric', sample: 'Swiss Editorial High-Contrast Telemetry' },
-  { id: 'jetbrains-mono', label: 'JetBrains Mono', sample: 'TABULAR_NUMS · 0123456789 · B01–B10' },
-  { id: 'system-ui', label: 'System UI Native', sample: 'Native OS sans-serif rendering' },
+  { id: 'plus-jakarta-sans', label: 'Plus Jakarta Sans', sample: 'Điều hành RON AIOS · Tối ưu dấu Tiếng Việt' },
+  { id: 'jetbrains-mono', label: 'JetBrains Mono', sample: '0123456789 · SHA-256 · B01–B10' },
+  { id: 'system-ui', label: 'System UI Native', sample: 'Phông chữ mặc định của hệ điều hành' },
 ];
 
 export const SettingsWorkspace: React.FC = () => {
@@ -50,6 +51,7 @@ export const SettingsWorkspace: React.FC = () => {
     settingsOpen,
     settingsSection,
     closeSettings,
+    openShortcutsOverlay,
     setSettingsSection,
     updateSettings,
     updateProfile,
@@ -58,7 +60,15 @@ export const SettingsWorkspace: React.FC = () => {
     exportConfigJson,
     clearLocalCache,
   } = useSettings();
-  const { snapshot, setImportModalOpen, switchToDemoMode } = useControlCenter();
+  const {
+    snapshot,
+    deepFocusMode,
+    isRefreshing,
+    setImportModalOpen,
+    switchToDemoMode,
+    refreshSnapshot,
+    toggleDeepFocusMode,
+  } = useControlCenter();
 
   const [query, setQuery] = useState('');
   const [pingMap, setPingMap] = useState<Record<string, PingState>>({});
@@ -108,7 +118,7 @@ export const SettingsWorkspace: React.FC = () => {
             id: 'shortcuts',
             label: t('settings.section.shortcuts'),
             icon: <Keyboard className="w-4 h-4 shrink-0" />,
-            keywords: 'keyboard shortcuts hotkeys ctrl k comma esc phím tắt',
+            keywords: 'accessibility keyboard shortcuts hotkeys a11y ctrl k comma esc focus motion trợ năng phím tắt',
           },
         ],
       },
@@ -318,6 +328,19 @@ export const SettingsWorkspace: React.FC = () => {
                   <Check className="w-3.5 h-3.5" /> {feedback}
                 </span>
               )}
+              <button
+                type="button"
+                onClick={openShortcutsOverlay}
+                aria-label={t('settings.a11y.overlayTitle')}
+                title={`${t('settings.a11y.overlayTitle')} (?)`}
+                className="h-10 px-2.5 sm:px-3 border border-[var(--border-strong)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-hover)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] inline-flex items-center gap-2 font-mono-tech text-[11px] font-semibold uppercase tracking-[0.06em] transition-colors"
+              >
+                <Keyboard className="w-3.5 h-3.5 text-[var(--accent-kicker)] shrink-0" />
+                <span className="hidden sm:inline">{t('settings.a11y.overlayTitle')}</span>
+                <kbd className="px-1.5 py-0.5 border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[10px] text-[var(--accent-kicker)]">
+                  ?
+                </kbd>
+              </button>
               <button
                 type="button"
                 onClick={closeSettings}
@@ -568,6 +591,32 @@ export const SettingsWorkspace: React.FC = () => {
                           </button>
                         ))}
                       </div>
+                    </div>
+                    {/* Deep Focus Mode */}
+                    <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <div className="text-[14px] font-semibold text-[var(--text-primary)]">
+                          {t('deepFocus.title')}
+                        </div>
+                        <div className="text-[12.5px] text-[var(--text-muted)]">
+                          {t('deepFocus.isolated')} (Alt+Z)
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          toggleDeepFocusMode();
+                          closeSettings();
+                        }}
+                        className={`h-10 px-3.5 font-mono-tech text-[11px] font-semibold uppercase border inline-flex items-center gap-1.5 shrink-0 cursor-pointer ${
+                          deepFocusMode
+                            ? 'bg-[var(--filter-active-bg)] text-[var(--filter-active-ink)] border-[var(--filter-active-bg)]'
+                            : 'bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
+                        }`}
+                      >
+                        <Maximize2 className="w-3.5 h-3.5" />
+                        <span>{deepFocusMode ? t('deepFocus.exit') : t('deepFocus.badge')}</span>
+                      </button>
                     </div>
                   </div>
                 </>
@@ -858,10 +907,22 @@ export const SettingsWorkspace: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => {
+                            void refreshSnapshot();
+                            flash(bi('Đã làm mới snapshot', 'Snapshot refreshed'));
+                          }}
+                          disabled={isRefreshing}
+                          className="h-10 px-3 font-mono-tech text-[11px] font-semibold uppercase border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+                          <span>{bi('Làm mới', 'Refresh')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
                             closeSettings();
                             setImportModalOpen(true);
                           }}
-                          className="h-10 px-3.5 font-mono-tech text-[11px] font-bold uppercase bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] inline-flex items-center gap-1.5"
+                          className="h-10 px-3.5 font-mono-tech text-[11px] font-bold uppercase bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] inline-flex items-center gap-1.5 cursor-pointer"
                         >
                           <Upload className="w-3.5 h-3.5" />
                           <span>{t('common.import')}</span>
@@ -873,7 +934,7 @@ export const SettingsWorkspace: React.FC = () => {
                               switchToDemoMode();
                               flash('DEMO_SNAPSHOT');
                             }}
-                            className="h-10 px-3 font-mono-tech text-[11px] uppercase border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
+                            className="h-10 px-3 font-mono-tech text-[11px] uppercase border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] cursor-pointer"
                           >
                             DEMO
                           </button>
@@ -1054,54 +1115,90 @@ export const SettingsWorkspace: React.FC = () => {
                 </>
               )}
 
-              {/* SECTION 6: KEYBOARD SHORTCUTS */}
+              {/* SECTION 6: ACCESSIBILITY & SHORTCUTS */}
               {settingsSection === 'shortcuts' && (
                 <>
-                  <div className="pb-4 border-b border-[var(--border-hairline)]">
-                    <h4 className="font-display text-[22px] font-bold text-[var(--text-primary)]">
-                      {t('settings.section.shortcuts')}
-                    </h4>
-                    <p className="text-[13.5px] text-[var(--text-secondary)] mt-1">
-                      {t('settings.shortcuts.desc')}
-                    </p>
+                  <div className="pb-4 border-b border-[var(--border-hairline)] flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                    <div>
+                      <h4 className="font-display text-[22px] font-bold text-[var(--text-primary)]">
+                        {t('settings.section.shortcuts')}
+                      </h4>
+                      <p className="text-[13.5px] text-[var(--text-secondary)] mt-1">
+                        {t('settings.shortcuts.desc')}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={openShortcutsOverlay}
+                      className="h-10 px-3.5 font-mono-tech text-[11px] font-bold uppercase tracking-[0.08em] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] inline-flex items-center gap-2 shrink-0"
+                    >
+                      <Maximize2 className="w-3.5 h-3.5" />
+                      <span>{t('settings.shortcuts.openOverlay')}</span>
+                      <kbd className="px-1.5 py-0.5 bg-black/20 text-[10px]">?</kbd>
+                    </button>
                   </div>
 
-                  <div className="divide-y divide-[var(--border-hairline)] border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-                    {[
-                      {
-                        keys: 'Ctrl + K',
-                        desc: bi('Mở Command Palette & tìm kiếm toàn cục', 'Open Global Command Palette & Search'),
-                      },
-                      {
-                        keys: 'Ctrl + ,',
-                        desc: bi('Mở / Đóng không gian Cài đặt Hệ thống', 'Toggle System Settings Workspace'),
-                      },
-                      {
-                        keys: 'G → 1 .. 9',
-                        desc: bi('Nhảy nhanh tới phân khu M01 đến M09', 'Jump directly to operational modules M01–M09'),
-                      },
-                      {
-                        keys: 'Esc',
-                        desc: bi('Đóng Settings, Command Palette, Import hoặc Inspector', 'Close active Settings, Palette, Modal or Inspector'),
-                      },
-                      {
-                        keys: 'Ctrl + P',
-                        desc: bi('Xuất báo cáo trang hiện tại sang Print A4 / PDF', 'Print current 5-layer editorial report to A4 / PDF'),
-                      },
-                    ].map((row) => (
-                      <div key={row.keys} className="px-4 py-3 flex items-center justify-between gap-4">
-                        <span className="text-[13.5px] text-[var(--text-primary)]">{row.desc}</span>
-                        <kbd className="font-mono-tech text-[11.5px] font-semibold px-2.5 py-1 bg-[var(--bg-canvas)] border border-[var(--border-strong)] text-[var(--accent-kicker)] whitespace-nowrap shrink-0">
-                          {row.keys}
-                        </kbd>
+                  {/* Quick Accessibility Switches */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="p-3.5 bg-[var(--bg-surface)] border border-[var(--border-hairline)] flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="font-mono-tech text-[11.5px] font-bold uppercase text-[var(--text-primary)]">
+                          {t('settings.a11y.highContrastFocus')}
+                        </div>
+                        <div className="text-[12px] text-[var(--text-muted)] mt-0.5">
+                          {bi('Viền tiêu điểm 2px sắc nét khi nhấn Tab', 'High-visibility 2px focus outline on Tab')}
+                        </div>
                       </div>
-                    ))}
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={settings.highContrastFocus}
+                        onClick={() => updateSettings({ highContrastFocus: !settings.highContrastFocus })}
+                        className={`h-9 px-3.5 font-mono-tech text-[11px] font-bold uppercase border shrink-0 ${
+                          settings.highContrastFocus
+                            ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
+                            : 'bg-[var(--bg-canvas)] text-[var(--text-muted)] border-[var(--border-strong)]'
+                        }`}
+                      >
+                        {settings.highContrastFocus ? 'ON' : 'OFF'}
+                      </button>
+                    </div>
+
+                    <div className="p-3.5 bg-[var(--bg-surface)] border border-[var(--border-hairline)] flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="font-mono-tech text-[11.5px] font-bold uppercase text-[var(--text-primary)]">
+                          {t('settings.appearance.reducedMotion')}
+                        </div>
+                        <div className="text-[12px] text-[var(--text-muted)] mt-0.5">
+                          {bi('Tối giản chuyển cảnh và hiệu ứng di chuột', 'Minimize transitions and motion globally')}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={settings.reducedMotion}
+                        onClick={() => updateSettings({ reducedMotion: !settings.reducedMotion })}
+                        className={`h-9 px-3.5 font-mono-tech text-[11px] font-bold uppercase border shrink-0 ${
+                          settings.reducedMotion
+                            ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
+                            : 'bg-[var(--bg-canvas)] text-[var(--text-muted)] border-[var(--border-strong)]'
+                        }`}
+                      >
+                        {settings.reducedMotion ? 'ON' : 'OFF'}
+                      </button>
+                    </div>
                   </div>
+
+                  {/* Sharp 2-Column Action | Key Combo Grid */}
+                  <ShortcutTwoColumnGrid compact />
                 </>
               )}
             </div>
           </div>
         </div>
+
+        {/* Dedicated Full-Frame Accessibility & Shortcuts Overlay inside Settings Workspace */}
+        <AccessibilityShortcutsOverlay />
       </div>
     </div>
   );

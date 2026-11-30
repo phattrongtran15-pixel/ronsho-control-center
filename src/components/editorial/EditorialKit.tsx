@@ -1,10 +1,15 @@
-import React, { useCallback, useState } from 'react';
-import { Check, Copy, Printer } from 'lucide-react';
+import React, { useCallback, useId, useMemo, useState } from 'react';
+import { ArrowRight, Check, Copy, Printer } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
+import {
+  computeSparklineGeometry,
+  getSparklineTooltipAlignment,
+  type SparklinePoint,
+} from './sparkline';
 
 /**
- * Mouse-tracking spotlight container with crisp 12px white HUD corner brackets
- * and zero muddy orange/brown hover tint.
+ * Mouse-tracking spotlight container with crisp 12px HUD corner brackets
+ * and zero muddy hover tint.
  */
 export const SpotlightCard: React.FC<{
   children: React.ReactNode;
@@ -32,25 +37,26 @@ export const SpotlightCard: React.FC<{
 
 /* ============================================================================
    LAYER 1 · REPORT MASTHEAD
-   Orange-bordered monospace badge, uppercase category kicker, bold headline,
-   1-line scope description, right-aligned COPY TÓM TẮT + solid IN PDF CTA
+   Zero decorative eyebrow chrome. Opens directly with bold H1 + 1-line scope.
+   At most ONE Signal Orange primary CTA at top; Copy & Print PDF are subtle
+   thin-bordered secondary buttons.
    ============================================================================ */
 
 export interface ReportMastheadProps {
-  code: string;
-  category: string;
+  code?: string;
+  category?: string;
   title: string;
   scope: string;
   summaryText: string;
+  primaryCta?: { label: string; onClick: () => void };
   extraActions?: React.ReactNode;
 }
 
 export const ReportMasthead: React.FC<ReportMastheadProps> = ({
-  code,
-  category,
   title,
   scope,
   summaryText,
+  primaryCta,
   extraActions,
 }) => {
   const { t } = useI18n();
@@ -63,20 +69,12 @@ export const ReportMasthead: React.FC<ReportMastheadProps> = ({
   };
 
   return (
-    <header className="pb-5 border-b border-[var(--border-hairline)] flex flex-col lg:flex-row lg:items-end justify-between gap-4 min-w-0">
-      <div className="space-y-2 min-w-0">
-        <div className="flex items-center flex-wrap gap-2.5 min-w-0">
-          <span className="font-mono-tech text-[11px] font-semibold tracking-[0.12em] uppercase px-2 py-0.5 border border-[var(--accent-primary)] text-[var(--accent-kicker)] bg-[var(--bg-surface)] shrink-0">
-            {code}
-          </span>
-          <span className="font-mono-tech text-[11px] font-medium tracking-[0.11em] uppercase text-[var(--text-muted)] truncate">
-            {category}
-          </span>
-        </div>
-        <h1 className="font-display text-[clamp(1.6rem,3vw,2.6rem)] font-bold leading-[1.08] text-[var(--text-primary)] text-balance break-words">
+    <header className="pb-4 border-b border-[var(--border-hairline)] flex flex-col lg:flex-row lg:items-end justify-between gap-4 min-w-0">
+      <div className="space-y-1.5 min-w-0">
+        <h1 className="font-display text-[clamp(1.5rem,2.7vw,2.25rem)] font-bold leading-[1.12] text-[var(--text-primary)] text-balance break-words">
           {title}
         </h1>
-        <p className="text-[14px] text-[var(--text-secondary)] max-w-3xl leading-relaxed">
+        <p className="text-[14px] text-[var(--text-secondary)] max-w-3xl leading-snug">
           {scope}
         </p>
       </div>
@@ -86,40 +84,63 @@ export const ReportMasthead: React.FC<ReportMastheadProps> = ({
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-1.5 h-10 px-3.5 font-mono-tech text-[11px] font-semibold tracking-[0.1em] uppercase border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] transition-colors whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 h-9 px-3 text-[13px] font-medium border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] hover:border-[var(--border-strong)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-[background-color,border-color,color] duration-150 whitespace-nowrap cursor-pointer"
         >
           {copied ? (
             <Check className="w-3.5 h-3.5 text-[var(--data-emerald)]" />
           ) : (
-            <Copy className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
+            <Copy className="w-3.5 h-3.5 text-[var(--text-muted)]" />
           )}
           <span>{copied ? t('report.copied') : t('report.copyBrief')}</span>
         </button>
         <button
           type="button"
           onClick={() => window.print()}
-          className="inline-flex items-center gap-1.5 h-10 px-4 font-mono-tech text-[11px] font-bold tracking-[0.1em] uppercase bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] hover:opacity-90 transition-opacity whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 h-9 px-3 text-[13px] font-medium border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] hover:border-[var(--border-strong)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-[background-color,border-color,color] duration-150 whitespace-nowrap cursor-pointer"
         >
-          <Printer className="w-3.5 h-3.5" />
+          <Printer className="w-3.5 h-3.5 text-[var(--text-muted)]" />
           <span>{t('report.printPdf')}</span>
         </button>
+        {primaryCta && (
+          <button
+            type="button"
+            onClick={primaryCta.onClick}
+            className="inline-flex items-center gap-1.5 h-9 px-4 text-[13px] font-bold bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] hover:opacity-90 transition-opacity duration-150 whitespace-nowrap cursor-pointer"
+          >
+            <span>{primaryCta.label}</span>
+            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+          </button>
+        )}
       </div>
     </header>
   );
 };
 
 /* ============================================================================
-   LAYER 2 · EXECUTIVE VERDICT HERO + 3-TILE COLOR-BLOCKED BENTO KPI GRID
-   Left (1.35fr): 3px solid accent left bar, orange tag, 2-line decisive summary,
-                  huge subtle watermark (E4, Q0, GP7...), hairline meta strip.
-   Right (1fr):   Primary tall Signal Orange tile (spans 2 rows),
-                  Secondary Warm Ivory top-right, Tertiary Deep Charcoal bottom-right.
+   LAYER 2 · EXECUTIVE VERDICT HERO + 3-TILE SWISS BENTO KPI GRID (95/5 RULE)
+   Neutral KPI tiles use calm surface + hairline border + tabular-nums.
+   Signal Orange ('accent') is reserved strictly for NEEDS_RON / Ron action.
+   Alert Coral Red ('alert') is reserved strictly for P0 Fail-Closed / DEGRADED.
    ============================================================================ */
+
+export type BentoTone = 'neutral' | 'accent' | 'alert';
+
+export interface BentoSparklineSpec {
+  points: SparklinePoint[];
+  caption: string;
+  ariaLabel: string;
+  metricLabel?: string;
+  valueUnit?: string;
+  accentColor?: string;
+}
 
 export interface BentoKpiSpec {
   kicker: string;
   value: string | number;
   subtext: string;
+  tone?: BentoTone;
+  sparkline?: BentoSparklineSpec;
+  chart?: React.ReactNode;
   onClick?: () => void;
 }
 
@@ -127,11 +148,340 @@ export interface VerdictHeroProps {
   verdictTitle: string;
   verdictBody: string;
   watermark: string;
-  metaItems: { label: string; value: string; copyable?: string }[];
+  metaItems: { label: string; value: string; copyable?: string; mono?: boolean }[];
   primaryTile: BentoKpiSpec;
   secondaryTile: BentoKpiSpec;
   tertiaryTile: BentoKpiSpec;
 }
+
+function getBentoToneVisuals(tone: BentoTone, isPrimary: boolean): {
+  style: React.CSSProperties;
+  kickerClass: string;
+  valueClass: string;
+  subtextClass: string;
+  dividerClass: string;
+} {
+  if (tone === 'accent') {
+    return {
+      style: {
+        backgroundColor: 'var(--accent-primary)',
+        color: 'var(--accent-primary-ink)',
+        border: '1px solid var(--accent-primary)',
+      },
+      kickerClass: 'opacity-85',
+      valueClass: '',
+      subtextClass: 'opacity-90',
+      dividerClass: 'border-black/15',
+    };
+  }
+  if (tone === 'alert') {
+    return {
+      style: {
+        backgroundColor: 'var(--bg-surface)',
+        color: 'var(--text-primary)',
+        border: '1px solid var(--data-coral)',
+        borderLeft: '3px solid var(--data-coral)',
+      },
+      kickerClass: 'text-[var(--data-coral)]',
+      valueClass: 'text-[var(--data-coral)]',
+      subtextClass: 'text-[var(--text-secondary)]',
+      dividerClass: 'border-[var(--border-hairline)]',
+    };
+  }
+  return {
+    style: {
+      backgroundColor: 'var(--bg-surface)',
+      color: 'var(--text-primary)',
+      border: isPrimary ? '1px solid var(--border-strong)' : '1px solid var(--border-hairline)',
+    },
+    kickerClass: 'text-[var(--text-muted)]',
+    valueClass: 'text-[var(--text-primary)]',
+    subtextClass: 'text-[var(--text-secondary)]',
+    dividerClass: 'border-[var(--border-hairline)]',
+  };
+}
+
+function classifyBentoValue(val: string | number): 'short-num' | 'medium-num' | 'status-text' {
+  if (typeof val === 'number') return 'short-num';
+  const s = val.trim();
+  if (/^[0-9]{1,4}(\.[0-9]+)?%?$/.test(s)) return 'short-num';
+  if (/^[0-9]{1,3}\s*\/\s*[0-9]{1,3}$/.test(s)) return s.length <= 5 ? 'short-num' : 'medium-num';
+  if (/^[0-9]+(\.[0-9]+)?\s*(KB|MB|GB|B|ms|s|%)$/i.test(s)) return 'medium-num';
+  return 'status-text';
+}
+
+function getBentoValueStyle(
+  slot: 'primary' | 'secondary' | 'tertiary',
+  val: string | number
+): React.CSSProperties {
+  const kind = classifyBentoValue(val);
+  const strLen = String(val).trim().length;
+  if (slot === 'primary') {
+    if (kind === 'short-num') {
+      return {
+        fontSize: 'clamp(3.25rem, 5.5vw, 4.75rem)',
+        lineHeight: 0.95,
+        letterSpacing: '-0.04em',
+      };
+    }
+    if (kind === 'medium-num') {
+      return {
+        fontSize: 'clamp(2.5rem, 4.2vw, 3.5rem)',
+        lineHeight: 1.0,
+        letterSpacing: '-0.03em',
+      };
+    }
+    return {
+      fontSize: strLen <= 8 ? 'clamp(1.25rem, 12cqi, 2.25rem)' : 'clamp(1rem, 8.8cqi, 1.85rem)',
+      lineHeight: 1.05,
+      letterSpacing: '-0.02em',
+      whiteSpace: 'nowrap',
+    };
+  }
+
+  if (slot === 'secondary') {
+    if (kind === 'short-num') {
+      return {
+        fontSize: 'clamp(2.5rem, 4.2vw, 3.5rem)',
+        lineHeight: 0.95,
+        letterSpacing: '-0.03em',
+      };
+    }
+    if (kind === 'medium-num') {
+      return {
+        fontSize: 'clamp(2rem, 3.2vw, 2.75rem)',
+        lineHeight: 1.0,
+        letterSpacing: '-0.025em',
+      };
+    }
+    return {
+      fontSize: strLen <= 8 ? 'clamp(1.1rem, 11.5cqi, 1.9rem)' : 'clamp(0.95rem, 8.2cqi, 1.5rem)',
+      lineHeight: 1.05,
+      letterSpacing: '-0.02em',
+      whiteSpace: 'nowrap',
+    };
+  }
+
+  // Tertiary slot
+  if (kind === 'short-num') {
+    return {
+      fontSize: 'clamp(2.25rem, 3.5vw, 3rem)',
+      lineHeight: 0.95,
+      letterSpacing: '-0.03em',
+    };
+  }
+  if (kind === 'medium-num') {
+    return {
+      fontSize: 'clamp(1.85rem, 2.9vw, 2.5rem)',
+      lineHeight: 1.0,
+      letterSpacing: '-0.025em',
+    };
+  }
+  return {
+    fontSize: strLen <= 8 ? 'clamp(1.1rem, 11.5cqi, 1.9rem)' : 'clamp(0.95rem, 8.2cqi, 1.5rem)',
+    lineHeight: 1.05,
+    letterSpacing: '-0.02em',
+    whiteSpace: 'nowrap',
+  };
+}
+
+export const MiniBentoSparkline: React.FC<{
+  spec: BentoSparklineSpec;
+  tone: BentoTone;
+}> = ({ spec, tone }) => {
+  const gradId = useId();
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const viewW = 220;
+  const viewH = 40;
+
+  const geom = useMemo(
+    () => computeSparklineGeometry(spec.points, viewW, viewH, 3, 5),
+    [spec.points]
+  );
+
+  if (geom.coords.length < 2) return null;
+
+  const isNegative = geom.delta < 0;
+  const strokeColor =
+    spec.accentColor ??
+    (tone === 'accent'
+      ? 'var(--accent-primary-ink)'
+      : tone === 'alert'
+        ? 'var(--data-coral)'
+        : isNegative
+          ? 'var(--data-coral)'
+          : 'var(--data-emerald)');
+
+  const tooltipDotColor = tone === 'accent' ? 'var(--accent-primary)' : strokeColor;
+  const baselineStroke =
+    tone === 'accent' ? 'rgba(8, 8, 10, 0.28)' : 'var(--border-hairline)';
+
+  const activeIdx =
+    hoverIdx !== null && geom.coords[hoverIdx] ? hoverIdx : geom.coords.length - 1;
+  const activePoint = geom.coords[activeIdx];
+  const isHovering = hoverIdx !== null;
+  const hoverRatioX =
+    geom.coords.length > 1 ? activeIdx / (geom.coords.length - 1) : 0.5;
+  const tooltipAlign = getSparklineTooltipAlignment(hoverRatioX);
+
+  const tooltipPositionStyle: React.CSSProperties =
+    tooltipAlign === 'left'
+      ? { left: 0 }
+      : tooltipAlign === 'right'
+        ? { right: 0 }
+        : { left: `${(activePoint.x / viewW) * 100}%`, transform: 'translateX(-50%)' };
+
+  const sign = geom.delta > 0 ? '+' : '';
+  const deltaText =
+    spec.valueUnit === '%'
+      ? `${sign}${geom.delta}%`
+      : geom.deltaPercent !== null
+        ? `${sign}${geom.delta} (${sign}${geom.deltaPercent}%)`
+        : `${sign}${geom.delta}`;
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const relX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const idx = Math.round(relX * (geom.coords.length - 1));
+    setHoverIdx(idx);
+  };
+
+  return (
+    <div
+      data-testid="primary-kpi-sparkline"
+      onMouseMove={handleMouseMove}
+      onMouseLeave={() => setHoverIdx(null)}
+      className="relative space-y-1.5 min-w-0 cursor-crosshair"
+    >
+      <div
+        className={`flex items-center justify-between gap-1.5 text-[11.5px] leading-none min-w-0 ${
+          isHovering ? 'invisible' : 'visible'
+        }`}
+      >
+        <span
+          title={spec.caption}
+          className={`truncate ${
+            tone === 'accent' ? 'opacity-90 font-semibold' : 'text-[var(--text-muted)] font-medium'
+          }`}
+        >
+          {spec.caption}
+        </span>
+        <span
+          className="font-mono-tech font-semibold tabular-nums shrink-0"
+          style={{ color: strokeColor }}
+        >
+          {deltaText}
+        </span>
+      </div>
+
+      <div className="relative w-full h-10">
+        {/* Floating Swiss High-Contrast Hover Tooltip */}
+        {isHovering && (
+          <div
+            role="tooltip"
+            data-testid="sparkline-tooltip"
+            style={tooltipPositionStyle}
+            className="pointer-events-none absolute bottom-full mb-1 z-30 px-2 py-1 border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-[var(--text-primary)] shadow-md whitespace-nowrap"
+          >
+            <div className="font-mono-tech text-[11px] leading-tight text-[var(--text-muted)] tabular-nums">
+              {activePoint.label}
+            </div>
+            <div className="mt-0.5 flex items-center gap-1.5 text-[12.5px] font-bold leading-tight tabular-nums">
+              <span
+                aria-hidden="true"
+                className="w-1.5 h-1.5 shrink-0"
+                style={{ backgroundColor: tooltipDotColor }}
+              />
+              {spec.metricLabel && (
+                <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+                  {spec.metricLabel}:
+                </span>
+              )}
+              <span>
+                {activePoint.value.toLocaleString('vi-VN')}
+                {spec.valueUnit ? (spec.valueUnit === '%' ? '%' : ` ${spec.valueUnit}`) : ''}
+              </span>
+            </div>
+          </div>
+        )}
+
+        <svg
+          viewBox={`0 0 ${viewW} ${viewH}`}
+          preserveAspectRatio="none"
+          role="img"
+          aria-label={spec.ariaLabel}
+          className="w-full h-full block overflow-visible"
+        >
+          <defs>
+            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={strokeColor} stopOpacity={tone === 'accent' ? '0.20' : '0.24'} />
+              <stop offset="100%" stopColor={strokeColor} stopOpacity="0.0" />
+            </linearGradient>
+          </defs>
+
+          {/* Subtle Swiss hairline baseline */}
+          <line
+            x1={3}
+            y1={viewH - 5}
+            x2={viewW - 3}
+            y2={viewH - 5}
+            stroke={baselineStroke}
+            strokeWidth="1"
+            vectorEffect="non-scaling-stroke"
+          />
+
+          {/* Gradient area */}
+          <path d={geom.areaPath} fill={`url(#${gradId})`} />
+
+          {/* Crisp polyline */}
+          <path
+            d={geom.linePath}
+            fill="none"
+            stroke={strokeColor}
+            strokeWidth="1.75"
+            strokeLinejoin="miter"
+            strokeLinecap="square"
+            vectorEffect="non-scaling-stroke"
+          />
+
+          {/* Vertical hairline guide on hover */}
+          {isHovering && (
+            <line
+              x1={activePoint.x}
+              y1={2}
+              x2={activePoint.x}
+              y2={viewH - 5}
+              stroke={strokeColor}
+              strokeOpacity="0.65"
+              strokeWidth="1"
+              strokeDasharray="2 2"
+              vectorEffect="non-scaling-stroke"
+            />
+          )}
+        </svg>
+
+        {/* Sharp Swiss 5x5px square terminal / active point marker (never stretched) */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+          style={{
+            left: `${(activePoint.x / viewW) * 100}%`,
+            top: `${(activePoint.y / viewH) * 100}%`,
+            width: isHovering ? '7px' : '5px',
+            height: isHovering ? '7px' : '5px',
+            backgroundColor: strokeColor,
+            outline: isHovering
+              ? tone === 'accent'
+                ? '1.5px solid var(--accent-primary)'
+                : '1.5px solid var(--bg-canvas)'
+              : 'none',
+          }}
+        />
+      </div>
+    </div>
+  );
+};
 
 export const VerdictHero: React.FC<VerdictHeroProps> = ({
   verdictTitle,
@@ -151,29 +501,39 @@ export const VerdictHero: React.FC<VerdictHeroProps> = ({
     window.setTimeout(() => setCopiedMeta(null), 1400);
   };
 
+  const pTone = getBentoToneVisuals(primaryTile.tone ?? 'neutral', true);
+  const sTone = getBentoToneVisuals(secondaryTile.tone ?? 'neutral', false);
+  const tTone = getBentoToneVisuals(tertiaryTile.tone ?? 'neutral', false);
+
+  const primaryKind = classifyBentoValue(primaryTile.value);
+  const tertiaryKind = classifyBentoValue(tertiaryTile.value);
+
+  const getStatusDotColor = (tone: BentoTone | undefined) => {
+    if (tone === 'alert') return 'var(--data-coral)';
+    if (tone === 'accent') return 'var(--accent-primary-ink)';
+    return 'var(--text-muted)';
+  };
+
   return (
-    <section className="grid grid-cols-1 xl:grid-cols-[1.35fr_1fr] gap-4 items-stretch min-w-0">
-      {/* Left: Executive Verdict Editorial Card with 3px accent bar & subtle watermark */}
+    <section className="grid grid-cols-1 xl:grid-cols-[1.35fr_1fr] gap-3.5 items-stretch min-w-0">
+      {/* Left: Executive Verdict Editorial Card */}
       <SpotlightCard
-        className="flex flex-col justify-between p-5 sm:p-6 min-w-0"
-        style={{ borderLeft: '3px solid var(--accent-primary)' }}
+        className="flex flex-col justify-between p-5 min-w-0"
+        style={{ borderLeft: '3px solid var(--border-strong)' }}
       >
-        {/* Subtle huge editorial watermark */}
         <span
           aria-hidden="true"
-          className="pointer-events-none select-none font-display font-bold absolute -right-2 -bottom-5 text-[clamp(5.5rem,11vw,9.5rem)] leading-none tracking-tighter"
-          style={{ color: 'var(--watermark-color)', zIndex: 0 }}
+          className="editorial-watermark font-display font-bold -right-1 -bottom-3 text-[clamp(4.5rem,9vw,8rem)] leading-none tracking-tighter"
+          style={{ color: 'var(--watermark-color)' }}
         >
           {watermark}
         </span>
 
-        <div className="space-y-3 min-w-0">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono-tech text-[11px] font-bold tracking-[0.12em] uppercase text-[var(--accent-kicker)]">
-              {t('report.verdictTag')}
-            </span>
+        <div className="space-y-2.5 min-w-0">
+          <div className="text-[13px] font-semibold text-[var(--text-muted)]">
+            {t('report.verdictTag')}
           </div>
-          <h2 className="font-display text-[clamp(1.2rem,2.1vw,1.65rem)] font-bold text-[var(--text-primary)] leading-[1.22] text-balance break-words">
+          <h2 className="font-display text-[clamp(1.15rem,1.9vw,1.5rem)] font-bold text-[var(--text-primary)] leading-[1.24] text-balance break-words">
             {verdictTitle}
           </h2>
           <p className="text-[14px] text-[var(--text-secondary)] leading-relaxed max-w-2xl">
@@ -181,113 +541,146 @@ export const VerdictHero: React.FC<VerdictHeroProps> = ({
           </p>
         </div>
 
-        {/* Bottom Hairline Metadata Strip (stacks cleanly on mobile, zero overflow) */}
-        <div className="mt-5 pt-3.5 border-t border-[var(--border-hairline)] flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-y-2 gap-x-5 min-w-0">
+        {/* Bottom Hairline Metadata Strip */}
+        <div className="mt-4 pt-3 border-t border-[var(--border-hairline)] flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-y-1.5 gap-x-5 min-w-0">
           {metaItems.map((m) => (
-            <div key={m.label} className="flex items-center gap-1.5 font-mono-tech text-[11px] min-w-0">
-              <span className="text-[var(--text-muted)] uppercase tracking-[0.08em] shrink-0">{m.label}:</span>
+            <div key={m.label} className="flex items-center gap-1.5 text-[13px] min-w-0">
+              <span className="text-[var(--text-muted)] shrink-0">{m.label}:</span>
               {m.copyable ? (
                 <button
                   type="button"
                   onClick={() => copyMeta(m.copyable!)}
                   title={m.copyable}
-                  className="inline-flex items-center gap-1 text-[var(--text-primary)] hover:text-[var(--accent-kicker)] truncate min-w-0"
+                  className={`inline-flex items-center gap-1 text-[var(--text-primary)] hover:text-[var(--accent-kicker)] truncate min-w-0 cursor-pointer ${
+                    m.mono !== false ? 'font-mono-tech text-[12.5px]' : 'tabular-nums'
+                  }`}
                 >
                   <span className="truncate">{m.value}</span>
                   {copiedMeta === m.copyable ? (
-                    <Check className="w-3 h-3 text-[var(--data-emerald)] shrink-0" />
+                    <Check className="w-3.5 h-3.5 text-[var(--data-emerald)] shrink-0" />
                   ) : (
-                    <Copy className="w-3 h-3 opacity-60 shrink-0" />
+                    <Copy className="w-3.5 h-3.5 opacity-60 shrink-0" />
                   )}
                 </button>
               ) : (
-                <span className="text-[var(--text-primary)] truncate">{m.value}</span>
+                <span
+                  className={`text-[var(--text-primary)] truncate ${
+                    m.mono ? 'font-mono-tech text-[12.5px]' : 'tabular-nums font-medium'
+                  }`}
+                >
+                  {m.value}
+                </span>
               )}
             </div>
           ))}
         </div>
       </SpotlightCard>
 
-      {/* Right: Signature 3-Tile Asymmetric Color-Blocked Bento KPI Grid */}
+      {/* Right: 3-Tile Asymmetric Swiss Bento KPI Grid (95/5 Neutral-First + Swiss Scale) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 sm:grid-rows-2 gap-3 min-w-0">
-        {/* Primary Tile: Tall Signal Orange (#F97316) with #08080A dark ink, spans 2 rows */}
+        {/* Primary Tile: Spans 2 rows */}
         <button
           type="button"
           onClick={primaryTile.onClick}
           disabled={!primaryTile.onClick}
-          className={`bento-tile sm:row-span-2 p-5 text-left flex flex-col justify-between gap-4 min-w-0 overflow-hidden ${
+          className={`bento-tile relative hover:z-20 focus-visible:z-20 sm:row-span-2 p-5 text-left flex flex-col justify-between min-w-0 overflow-visible ${
             primaryTile.onClick ? 'cursor-pointer' : 'cursor-default'
           }`}
-          style={{
-            backgroundColor: 'var(--accent-primary)',
-            color: 'var(--accent-primary-ink)',
-            border: '1px solid var(--accent-primary)',
-          }}
+          style={pTone.style}
         >
-          <div className="font-mono-tech text-[11px] font-bold tracking-[0.11em] uppercase opacity-80">
-            {primaryTile.kicker}
+          <div className="space-y-2.5 min-w-0">
+            <div className={`text-[13px] font-semibold leading-snug ${pTone.kickerClass}`}>
+              {primaryTile.kicker}
+            </div>
+            <div className="flex items-center gap-2.5 min-w-0">
+              {primaryKind === 'status-text' && (
+                <span
+                  className="w-2.5 h-2.5 shrink-0"
+                  style={{ backgroundColor: getStatusDotColor(primaryTile.tone) }}
+                  aria-hidden="true"
+                />
+              )}
+              <div
+                className={`font-display font-bold tabular-nums min-w-0 ${pTone.valueClass}`}
+                style={getBentoValueStyle('primary', primaryTile.value)}
+              >
+                {primaryTile.value}
+              </div>
+            </div>
           </div>
-          <div
-            className="font-display font-bold leading-none tabular-nums break-words"
-            style={{ fontSize: 'clamp(1.75rem, 4.2vw, 3.1rem)', overflowWrap: 'anywhere' }}
-          >
-            {primaryTile.value}
-          </div>
-          <div className="text-[12.5px] font-medium leading-snug opacity-85 pt-2 border-t border-black/15">
-            {primaryTile.subtext}
+          <div className="mt-auto pt-4 space-y-2.5 min-w-0">
+            {primaryTile.chart ??
+              (primaryTile.sparkline && (
+                <MiniBentoSparkline
+                  spec={primaryTile.sparkline}
+                  tone={primaryTile.tone ?? 'neutral'}
+                />
+              ))}
+            <div className={`text-[13px] font-medium leading-snug pt-2.5 border-t ${pTone.dividerClass} ${pTone.subtextClass}`}>
+              {primaryTile.subtext}
+            </div>
           </div>
         </button>
 
-        {/* Secondary Tile: Warm Ivory (#F4F4EF) with #08080A dark ink */}
+        {/* Secondary Tile: Top-right */}
         <button
           type="button"
           onClick={secondaryTile.onClick}
           disabled={!secondaryTile.onClick}
-          className={`bento-tile p-4 text-left flex flex-col justify-between gap-2 min-w-0 overflow-hidden ${
+          className={`bento-tile p-5 text-left flex flex-col justify-between min-w-0 overflow-hidden ${
             secondaryTile.onClick ? 'cursor-pointer' : 'cursor-default'
           }`}
-          style={{
-            backgroundColor: 'var(--bento-ivory-bg)',
-            color: 'var(--bento-ivory-ink)',
-            border: '1px solid var(--bento-ivory-bg)',
-          }}
+          style={sTone.style}
         >
-          <div className="font-mono-tech text-[10.5px] font-bold tracking-[0.11em] uppercase opacity-75">
+          <div className={`text-[13px] font-semibold leading-snug ${sTone.kickerClass}`}>
             {secondaryTile.kicker}
           </div>
-          <div
-            className="font-display font-bold leading-tight tabular-nums break-words"
-            style={{ fontSize: 'clamp(1.25rem, 4.2vw, 2rem)', overflowWrap: 'anywhere' }}
-          >
-            {secondaryTile.value}
+          <div className="mt-auto pt-3 space-y-2 min-w-0">
+            <div
+              className={`font-display font-bold tabular-nums min-w-0 ${sTone.valueClass}`}
+              style={getBentoValueStyle('secondary', secondaryTile.value)}
+            >
+              {secondaryTile.value}
+            </div>
+            <div className={`text-[13px] leading-snug ${sTone.subtextClass}`}>
+              {secondaryTile.subtext}
+            </div>
           </div>
-          <div className="text-[12px] opacity-80 leading-snug">{secondaryTile.subtext}</div>
         </button>
 
-        {/* Tertiary Tile: Deep Charcoal (#19191F) with 1px solid #3E3E4A, orange kicker, #FAFAF8 bold value */}
+        {/* Tertiary Tile: Bottom-right */}
         <button
           type="button"
           onClick={tertiaryTile.onClick}
           disabled={!tertiaryTile.onClick}
-          className={`bento-tile p-4 text-left flex flex-col justify-between gap-2 min-w-0 overflow-hidden ${
+          className={`bento-tile p-5 text-left flex flex-col justify-between min-w-0 overflow-hidden ${
             tertiaryTile.onClick ? 'cursor-pointer' : 'cursor-default'
           }`}
-          style={{
-            backgroundColor: 'var(--bento-charcoal-bg)',
-            color: 'var(--bento-charcoal-ink)',
-            border: '1px solid var(--bento-charcoal-border)',
-          }}
+          style={tTone.style}
         >
-          <div className="font-mono-tech text-[10.5px] font-bold tracking-[0.11em] uppercase text-[var(--accent-kicker)]">
+          <div className={`text-[13px] font-semibold leading-snug ${tTone.kickerClass}`}>
             {tertiaryTile.kicker}
           </div>
-          <div
-            className="font-display font-bold leading-tight tabular-nums break-words"
-            style={{ fontSize: 'clamp(1.15rem, 4.4vw, 1.85rem)', overflowWrap: 'anywhere' }}
-          >
-            {tertiaryTile.value}
+          <div className="mt-auto pt-3 space-y-2 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
+              {tertiaryKind === 'status-text' && (
+                <span
+                  className="w-2.5 h-2.5 shrink-0"
+                  style={{ backgroundColor: getStatusDotColor(tertiaryTile.tone) }}
+                  aria-hidden="true"
+                />
+              )}
+              <div
+                className={`font-display font-bold tabular-nums min-w-0 ${tTone.valueClass}`}
+                style={getBentoValueStyle('tertiary', tertiaryTile.value)}
+              >
+                {tertiaryTile.value}
+              </div>
+            </div>
+            <div className={`text-[13px] leading-snug ${tTone.subtextClass}`}>
+              {tertiaryTile.subtext}
+            </div>
           </div>
-          <div className="text-[12px] text-[var(--text-secondary)] leading-snug">{tertiaryTile.subtext}</div>
         </button>
       </div>
     </section>
@@ -295,7 +688,7 @@ export const VerdictHero: React.FC<VerdictHeroProps> = ({
 };
 
 /* ============================================================================
-   LAYER 3 · VISUAL STORY CHARTS (ANIMATED SVG DONUT, BARS WITH 80% LINE, HEATMAP)
+   LAYER 3 · VISUAL STORY CHARTS (SVG DONUT, BARS WITH THRESHOLD LINE, VERTICAL)
    ============================================================================ */
 
 export interface DonutSlice {
@@ -312,24 +705,36 @@ export const EditorialDonutCard: React.FC<{
   centerLabel: string;
   slices: DonutSlice[];
 }> = ({ title, subtitle, centerValue, centerLabel, slices }) => {
-  const total = slices.reduce((acc, s) => acc + Math.max(0, s.value), 0) || 1;
+  const normalized = slices.map((s) => ({
+    ...s,
+    safeValue: Number.isFinite(s.value) ? Math.max(0, s.value) : 0,
+  }));
+  const total = normalized.reduce((acc, s) => acc + s.safeValue, 0) || 1;
   const radius = 56;
   const strokeWidth = 16;
   const circumference = 2 * Math.PI * radius;
   let offset = 0;
 
   return (
-    <SpotlightCard className="p-5 flex flex-col justify-between gap-4 min-w-0">
+    <SpotlightCard className="p-4 sm:p-5 flex flex-col gap-4 min-w-0">
       <div className="space-y-1 min-w-0">
-        <h3 className="font-mono-tech text-[12px] font-bold tracking-[0.1em] uppercase text-[var(--text-primary)]">
+        <h3 className="font-display text-[15px] font-bold text-[var(--text-primary)]">
           {title}
         </h3>
         <p className="text-[13px] text-[var(--text-secondary)] leading-snug">{subtitle}</p>
       </div>
 
-      <div className="flex flex-col sm:flex-row items-center gap-5 min-w-0">
-        <div className="relative w-[148px] h-[148px] shrink-0">
-          <svg viewBox="0 0 148 148" className="w-full h-full -rotate-90" role="img" aria-label={title}>
+      <div className="flex-1 flex flex-col sm:flex-row items-center gap-5 min-w-0 py-1">
+        <div className="relative w-[148px] h-[148px] shrink-0 flex items-center justify-center">
+          <svg
+            data-testid="editorial-donut-svg"
+            width="148"
+            height="148"
+            viewBox="0 0 148 148"
+            className="w-[148px] h-[148px] block -rotate-90"
+            role="img"
+            aria-label={title}
+          >
             <circle
               cx="74"
               cy="74"
@@ -338,9 +743,11 @@ export const EditorialDonutCard: React.FC<{
               stroke="var(--border-hairline)"
               strokeWidth={strokeWidth}
             />
-            {slices.map((slice) => {
-              const frac = Math.max(0, slice.value) / total;
+            {normalized.map((slice) => {
+              if (slice.safeValue <= 0) return null;
+              const frac = slice.safeValue / total;
               const dash = frac * circumference;
+              const gap = Math.max(0, circumference - dash);
               const currentOffset = offset;
               offset += dash;
               return (
@@ -352,26 +759,27 @@ export const EditorialDonutCard: React.FC<{
                   fill="none"
                   stroke={slice.color}
                   strokeWidth={strokeWidth}
-                  strokeDasharray={`${dash} ${circumference - dash}`}
+                  strokeLinecap="butt"
+                  strokeDasharray={`${dash} ${gap}`}
                   strokeDashoffset={-currentOffset}
-                  className="transition-all duration-500"
+                  className="transition-[stroke-dashoffset,stroke-dasharray] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
                 />
               );
             })}
           </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-2">
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-2">
             <span className="font-display text-[26px] font-bold leading-none tabular-nums text-[var(--text-primary)]">
               {centerValue}
             </span>
-            <span className="font-mono-tech text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)] mt-1">
+            <span className="text-[13px] text-[var(--text-muted)] mt-1">
               {centerLabel}
             </span>
           </div>
         </div>
 
-        <div className="flex-1 w-full space-y-2.5 min-w-0">
-          {slices.map((slice) => {
-            const pct = Math.round((slice.value / total) * 100);
+        <div className="flex-1 w-full space-y-2 min-w-0">
+          {normalized.map((slice) => {
+            const pct = Math.round((slice.safeValue / total) * 100);
             return (
               <div
                 key={slice.label}
@@ -387,8 +795,8 @@ export const EditorialDonutCard: React.FC<{
                     {slice.label}
                   </span>
                 </div>
-                <div className="font-mono-tech text-[12px] tabular-nums shrink-0 text-[var(--text-primary)]">
-                  <strong>{slice.value}</strong>
+                <div className="text-[13px] tabular-nums shrink-0 text-[var(--text-primary)]">
+                  <strong>{slice.safeValue}</strong>
                   <span className="text-[var(--text-muted)] ml-1.5">({pct}%)</span>
                 </div>
               </div>
@@ -419,22 +827,22 @@ export const EditorialHorizontalBarsCard: React.FC<{
   warningLabel?: string;
 }> = ({ title, subtitle, items, warningThresholdPct, warningLabel }) => {
   return (
-    <SpotlightCard className="p-5 flex flex-col justify-between gap-4 min-w-0">
+    <SpotlightCard className="p-4 sm:p-5 flex flex-col justify-between gap-3.5 min-w-0">
       <div className="flex items-start justify-between gap-2 min-w-0">
         <div className="space-y-1 min-w-0">
-          <h3 className="font-mono-tech text-[12px] font-bold tracking-[0.1em] uppercase text-[var(--text-primary)]">
+          <h3 className="font-display text-[15px] font-bold text-[var(--text-primary)]">
             {title}
           </h3>
           <p className="text-[13px] text-[var(--text-secondary)] leading-snug">{subtitle}</p>
         </div>
         {warningThresholdPct !== undefined && (
-          <span className="font-mono-tech text-[10.5px] uppercase tracking-[0.08em] text-[var(--data-coral)] shrink-0">
-            {warningLabel || `ALERT > ${warningThresholdPct}%`}
+          <span className="text-[13px] font-semibold text-[var(--data-coral)] shrink-0 tabular-nums">
+            {warningLabel || `Ngưỡng > ${warningThresholdPct}%`}
           </span>
         )}
       </div>
 
-      <div className="space-y-3 relative min-w-0">
+      <div className="space-y-2.5 relative min-w-0">
         {items.map((item) => {
           const max = item.maxValue ?? 100;
           const pct = item.value === null ? 0 : Math.min(100, Math.round((item.value / max) * 100));
@@ -455,26 +863,26 @@ export const EditorialHorizontalBarsCard: React.FC<{
               disabled={!item.onClick}
               className={`w-full text-left space-y-1 min-w-0 ${item.onClick ? 'cursor-pointer group' : 'cursor-default'}`}
             >
-              <div className="flex items-center justify-between gap-2 text-[12px] min-w-0">
+              <div className="flex items-center justify-between gap-2 text-[13px] min-w-0">
                 <span className="font-medium text-[var(--text-primary)] group-hover:text-[var(--accent-kicker)] truncate">
                   {item.label}
                   {item.sublabel && (
-                    <span className="font-mono-tech text-[11px] text-[var(--text-muted)] ml-2">
+                    <span className="font-mono-tech text-[12px] text-[var(--text-muted)] ml-2">
                       {item.sublabel}
                     </span>
                   )}
                 </span>
-                <span className="font-mono-tech font-semibold tabular-nums text-[var(--text-primary)] shrink-0">
+                <span className="font-semibold tabular-nums text-[var(--text-primary)] shrink-0">
                   {item.value === null ? 'UNKNOWN' : `${item.value}${item.unit ?? ''}`}
                 </span>
               </div>
 
-              <div className="relative h-2.5 w-full bg-[var(--bg-canvas)] border border-[var(--border-hairline)] overflow-hidden">
+              <div className="relative h-2 w-full bg-[var(--bg-canvas)] border border-[var(--border-hairline)] overflow-hidden">
                 {item.value === null ? (
                   <div className="h-full w-full opacity-55 bg-[repeating-linear-gradient(45deg,transparent,transparent_5px,var(--border-strong)_5px,var(--border-strong)_10px)]" />
                 ) : (
                   <div
-                    className="h-full transition-all duration-500"
+                    className="h-full transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
                     style={{ width: `${Math.max(pct, item.value > 0 ? 3 : 0)}%`, backgroundColor: barColor }}
                   />
                 )}
@@ -512,15 +920,15 @@ export const EditorialVerticalBarsCard: React.FC<{
   const maxVal = Math.max(1, ...items.map((i) => i.value));
 
   return (
-    <SpotlightCard className="p-5 flex flex-col justify-between gap-4 min-w-0">
+    <SpotlightCard className="p-4 sm:p-5 flex flex-col justify-between gap-4 min-w-0">
       <div className="space-y-1 min-w-0">
-        <h3 className="font-mono-tech text-[12px] font-bold tracking-[0.1em] uppercase text-[var(--text-primary)]">
+        <h3 className="font-display text-[15px] font-bold text-[var(--text-primary)]">
           {title}
         </h3>
         <p className="text-[13px] text-[var(--text-secondary)] leading-snug">{subtitle}</p>
       </div>
 
-      <div className="h-[154px] flex items-end gap-1.5 sm:gap-2 pt-4 border-b border-[var(--border-hairline)] pb-1 min-w-0">
+      <div className="h-[156px] flex items-end gap-1.5 sm:gap-2 pt-4 border-b border-[var(--border-hairline)] pb-1 min-w-0">
         {items.map((item) => {
           const heightPct = Math.max(8, Math.round((item.value / maxVal) * 100));
           return (
@@ -531,16 +939,16 @@ export const EditorialVerticalBarsCard: React.FC<{
               title={item.tooltip || `${item.label}: ${item.value}${unit}`}
               className="flex-1 h-full flex flex-col items-center justify-end gap-1.5 group min-w-0 cursor-pointer"
             >
-              <span className="font-mono-tech text-[10px] tabular-nums text-[var(--text-muted)] group-hover:text-[var(--text-primary)]">
+              <span className="text-[12.5px] tabular-nums text-[var(--text-muted)] group-hover:text-[var(--text-primary)]">
                 {item.value}
               </span>
               <div className="w-full flex-1 flex items-end">
                 <div
-                  className="w-full transition-all duration-300 group-hover:opacity-90"
+                  className="w-full transition-[height,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:opacity-90"
                   style={{ height: `${heightPct}%`, backgroundColor: item.color }}
                 />
               </div>
-              <span className="font-mono-tech text-[10.5px] font-semibold text-[var(--text-secondary)] group-hover:text-[var(--accent-kicker)] truncate w-full text-center">
+              <span className="font-mono-tech text-[12px] font-semibold text-[var(--text-secondary)] group-hover:text-[var(--accent-kicker)] truncate w-full text-center">
                 {item.label}
               </span>
             </button>
@@ -553,8 +961,7 @@ export const EditorialVerticalBarsCard: React.FC<{
 
 /* ============================================================================
    LAYER 4 · EVIDENCE LEDGER FRAME
-   Uppercase title, subtitle, sharp rectangular filter buttons (active = Ivory
-   #F4F4EF with #08080A text), sharp monospace search input, hairline table.
+   Sentence-case title, clean filter buttons, crisp hairline table container.
    ============================================================================ */
 
 export interface LedgerFilterOption {
@@ -588,10 +995,10 @@ export const EvidenceLedgerCard: React.FC<{
   const { t } = useI18n();
   return (
     <section className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] min-w-0 overflow-hidden">
-      <div className="p-4 sm:p-5 border-b border-[var(--border-hairline)] space-y-3.5">
+      <div className="p-4 sm:p-5 border-b border-[var(--border-hairline)] space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 min-w-0">
           <div className="space-y-1 min-w-0">
-            <h3 className="font-mono-tech text-[12px] font-bold tracking-[0.11em] uppercase text-[var(--text-primary)]">
+            <h3 className="font-display text-[15px] font-bold text-[var(--text-primary)]">
               {title}
             </h3>
             {subtitle && <p className="text-[13px] text-[var(--text-secondary)]">{subtitle}</p>}
@@ -610,9 +1017,9 @@ export const EvidenceLedgerCard: React.FC<{
                       key={f.id}
                       type="button"
                       onClick={() => onFilterChange(f.id)}
-                      className={`h-9 px-3 font-mono-tech text-[11px] font-semibold tracking-[0.08em] uppercase border transition-colors whitespace-nowrap ${
+                      className={`h-9 px-3 text-[13px] font-medium border transition-[background-color,border-color,color] duration-150 whitespace-nowrap cursor-pointer ${
                         isActive
-                          ? 'bg-[var(--filter-active-bg)] text-[var(--filter-active-ink)] border-[var(--filter-active-bg)]'
+                          ? 'bg-[var(--filter-active-bg)] text-[var(--filter-active-ink)] border-[var(--filter-active-bg)] font-semibold'
                           : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
                       }`}
                     >
@@ -630,7 +1037,7 @@ export const EvidenceLedgerCard: React.FC<{
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder={searchPlaceholder || t('report.searchLedger')}
                 aria-label={searchPlaceholder || t('report.searchLedger')}
-                className="h-9 px-3 font-mono-tech text-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)] w-full md:w-64 shrink-0"
+                className="h-9 px-3 text-[13px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)] w-full md:w-64 shrink-0"
               />
             )}
           </div>
@@ -644,8 +1051,8 @@ export const EvidenceLedgerCard: React.FC<{
 
 /* ============================================================================
    LAYER 5 · ONE NEXT ACTION FOOTER STRIP
-   Full-width bar with 2px solid accent top border, orange monospace label,
-   one concrete directive, and 1-2 action buttons on right.
+   High-contrast neutral primary CTA so the top Masthead CTA remains the ONLY
+   Signal Orange action on the page (95/5 discipline).
    ============================================================================ */
 
 export const OneNextActionStrip: React.FC<{
@@ -658,10 +1065,10 @@ export const OneNextActionStrip: React.FC<{
   return (
     <section
       className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 min-w-0"
-      style={{ borderTop: '2px solid var(--accent-primary)' }}
+      style={{ borderTop: '2px solid var(--border-strong)' }}
     >
       <div className="space-y-1 min-w-0">
-        <div className="font-mono-tech text-[11px] font-bold tracking-[0.12em] uppercase text-[var(--accent-kicker)]">
+        <div className="text-[13px] font-semibold text-[var(--text-muted)]">
           {t('report.oneNextAction')}
         </div>
         <div className="text-[15px] font-bold text-[var(--text-primary)] leading-snug">{directive}</div>
@@ -673,7 +1080,7 @@ export const OneNextActionStrip: React.FC<{
           <button
             type="button"
             onClick={secondaryAction.onClick}
-            className="h-10 px-4 font-mono-tech text-[11px] font-semibold tracking-[0.09em] uppercase border border-[var(--border-strong)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] transition-colors whitespace-nowrap"
+            className="h-9 px-4 text-[13px] font-medium border border-[var(--border-strong)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] transition-colors whitespace-nowrap cursor-pointer"
           >
             {secondaryAction.label}
           </button>
@@ -681,7 +1088,7 @@ export const OneNextActionStrip: React.FC<{
         <button
           type="button"
           onClick={primaryAction.onClick}
-          className="h-10 px-4 font-mono-tech text-[11px] font-bold tracking-[0.09em] uppercase bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] hover:opacity-90 transition-opacity whitespace-nowrap"
+          className="h-9 px-4 text-[13px] font-semibold bg-[var(--filter-active-bg)] text-[var(--filter-active-ink)] hover:opacity-90 transition-opacity whitespace-nowrap cursor-pointer"
         >
           {primaryAction.label}
         </button>

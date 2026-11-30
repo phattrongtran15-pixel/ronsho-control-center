@@ -6,7 +6,9 @@ import {
   buildReportHtml,
   buildReportJson,
   computeWorkStateMatrix,
+  formatAuditWindowVN,
   formatNullableMetric,
+  formatVietnamTime,
   normalizeExternalSnapshot,
   resolveInspectorDetail,
   searchSnapshot,
@@ -114,4 +116,11 @@ test('Report exporters produce valid CSV, JSON, and HTML with provenance', () =>
   const html = buildReportHtml(DEMO_SNAPSHOT, 'EXECUTIVE_BRIEF');
   assert.ok(html.includes('RON-SHO System Control Center'));
   assert.ok(html.includes('GAP01'));
+});
+
+test('Vietnam UTC+7 timestamp formatters convert ISO and audit windows deterministically', () => {
+  assert.equal(formatVietnamTime('2026-11-28T12:34:00Z (19:34 ICT)'), '28/11/2026 · 19:34 (+07)');
+  assert.equal(formatAuditWindowVN('2026-11-28T12:31Z–12:34Z'), '28/11/2026 · 19:31–19:34 (+07)');
+  assert.equal(formatVietnamTime(null), 'UNKNOWN');
+  assert.equal(DEMO_SNAPSHOT.meta.host, 'RON-LOCAL-NODE');
 });

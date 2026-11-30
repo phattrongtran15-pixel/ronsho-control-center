@@ -10,8 +10,9 @@ test('VI and EN translation tables have 100% key parity', () => {
 });
 
 test('translateKey resolves locale strings and falls back gracefully', () => {
-  assert.equal(translateKey('vi', 'report.copyBrief'), 'COPY TÓM TẮT');
-  assert.equal(translateKey('en', 'report.copyBrief'), 'COPY BRIEF');
+  assert.equal(translateKey('vi', 'report.copyBrief'), 'Sao chép tóm tắt');
+  assert.equal(translateKey('en', 'report.copyBrief'), 'Copy brief');
+  assert.equal(translateKey('vi', 'shell.readOnlyKillSwitch'), 'Chỉ đọc · Khóa khẩn: Tắt');
   assert.equal(translateKey('en', 'nonexistent.key', 'Fallback'), 'Fallback');
 });
 

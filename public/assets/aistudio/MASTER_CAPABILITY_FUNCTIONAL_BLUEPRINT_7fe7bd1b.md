@@ -1,6 +1,6 @@
 # RON-SHO SYSTEM CONTROL CENTER
 ## Master Capability & Functional Blueprint — v0.1 Candidate
-28/11/2026 | LAPTOP-RON-SPACE | Git HEAD: 60225319440cd734d618d390b85dcdd747f61791
+28/11/2026 | RON-LOCAL-NODE | Git HEAD: 60225319440cd734d618d390b85dcdd747f61791
 Work ID: UNKNOWN | Actor receipt: UNKNOWN | READ_ONLY AUDIT / CANDIDATE ONLY | Human acceptance: PENDING
 
 ### 01. Mission & Finish Line

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Download,
@@ -17,6 +17,7 @@ import {
   buildReportHtml,
   buildReportJson,
   computeWorkStateMatrix,
+  formatVietnamTime,
   shortHash,
   type ReportMode,
 } from '../data/adapter';
@@ -30,6 +31,8 @@ import {
   ReportMasthead,
   VerdictHero,
 } from '../components/editorial/EditorialKit';
+import { buildModuleSparkline24h } from '../components/editorial/sparkline';
+import { MiniSparkline } from '../components/ui/Charts';
 import { StatusIndicator } from '../components/ui/Primitives';
 
 type PreviewLayout = 'DESKTOP' | 'MOBILE' | 'PRESENTATION_16_9' | 'PRINT_A4' | 'FULLSCREEN';
@@ -54,17 +57,23 @@ export const M11ReportStudio: React.FC = () => {
   const [lastExportMsg, setLastExportMsg] = useState<string | null>(null);
 
   const reportModes: { id: ReportMode; title: string; audience: string }[] = [
-    { id: 'EXECUTIVE_BRIEF', title: 'Executive Brief', audience: bi('Ron / Chủ quyền T4 (60 giây)', 'Ron / T4 Sovereign (60s)') },
-    { id: 'OPERATIONAL', title: 'Operational Report', audience: bi('Vận hành ca, pulse & sự cố', 'Shift ops, pulse & incidents') },
-    { id: 'ARCHITECTURE', title: 'Architecture Report', audience: bi('10 Core Blocks & SHA-256 drift', '10 Core Blocks & SHA-256 drift') },
-    { id: 'PERFORMANCE', title: 'Performance Report', audience: bi('OEE, latency & điểm nghẽn', 'OEE, latency & bottlenecks') },
-    { id: 'WORK_AI', title: 'Work & AI Report', audience: bi('170 Work & 9 AI Sessions', '170 Works & 9 AI Sessions') },
-    { id: 'QUALITY_EVIDENCE', title: 'Quality & Evidence', audience: bi('GP-07, 50 Queue & Bằng chứng', 'GP-07, 50 Queue & Evidence') },
-    { id: 'EVOLUTION', title: 'Evolution & 24 OW', audience: bi('24 OW, 3AM Learning & Zero-Touch', '24 OWs, 3AM Learning & Reuse') },
+    { id: 'EXECUTIVE_BRIEF', title: bi('Tóm tắt điều hành', 'Executive Brief'), audience: bi('Ron / Chủ quyền T4 (60 giây)', 'Ron / T4 Sovereign (60s)') },
+    { id: 'OPERATIONAL', title: bi('Báo cáo vận hành', 'Operational Report'), audience: bi('Vận hành ca, pulse & sự cố', 'Shift ops, pulse & incidents') },
+    { id: 'ARCHITECTURE', title: bi('Báo cáo kiến trúc', 'Architecture Report'), audience: bi('10 Core Blocks & lệch SHA-256', '10 Core Blocks & SHA-256 drift') },
+    { id: 'PERFORMANCE', title: bi('Báo cáo hiệu năng', 'Performance Report'), audience: bi('OEE, độ trễ & điểm nghẽn', 'OEE, latency & bottlenecks') },
+    { id: 'WORK_AI', title: bi('Công việc & AI', 'Work & AI Report'), audience: bi('170 Work & 9 phiên AI', '170 Works & 9 AI Sessions') },
+    { id: 'QUALITY_EVIDENCE', title: bi('Chất lượng & Bằng chứng', 'Quality & Evidence'), audience: bi('GP-07, 50 Queue & Bằng chứng', 'GP-07, 50 Queue & Evidence') },
+    { id: 'EVOLUTION', title: bi('Tiến hóa & 24 OW', 'Evolution & 24 OW'), audience: bi('24 OW, học 3AM & tái sử dụng', '24 OWs, 3AM learning & reuse') },
   ];
 
+  const isDemo = snapshot.meta.dataMode === 'DEMO';
   const workMatrix = computeWorkStateMatrix(snapshot.counts);
   const activeModeInfo = reportModes.find((r) => r.id === reportMode) || reportModes[0];
+  const capturedVn = formatVietnamTime(snapshot.meta.captureAt);
+  const reportModes24h = useMemo(
+    () => buildModuleSparkline24h('report_readiness', reportModes.length, snapshot.meta.captureAt),
+    [reportModes.length, snapshot.meta.captureAt]
+  );
 
   const handleExportHtml = () => {
     const html = buildReportHtml(snapshot, reportMode);
@@ -104,19 +113,20 @@ export const M11ReportStudio: React.FC = () => {
             : 'w-full border border-[var(--border-hairline)]';
 
   return (
-    <div className="space-y-6">
-      {/* Non-print editorial chrome */}
-      <div className="no-print space-y-6">
+    <div className="space-y-5">
+      <div className="no-print space-y-5">
         {/* LAYER 1 · REPORT MASTHEAD */}
         <ReportMasthead
-          code="RPT-11"
-          category={bi('XUẤT BẢN BÁO CÁO · MULTIMEDIA & PROVENANCE STUDIO', 'REPORTING STUDIO · MULTIMEDIA & PROVENANCE')}
           title={t('mod.M11_REPORTS.title')}
           scope={bi(
-            'Sinh 7 chế độ báo cáo từ cùng một mô hình dữ liệu có provenance. Định dạng nào chưa có adapter thực tế đều ghi rõ NOT_IMPLEMENTED — không tạo nút tải giả.',
-            'Generates 7 report modes from one unified provenance model. Formats lacking real adapters are explicitly flagged NOT_IMPLEMENTED.'
+            'Sinh 7 chế độ báo cáo gắn nhãn provenance, ghi rõ các định dạng chưa triển khai.',
+            'Generates 7 provenance-stamped report modes with explicit NOT_IMPLEMENTED flags.'
           )}
-          summaryText={`RON-SHO RPT-11 Report Studio · Mode: ${activeModeInfo.id} · Live Exports: HTML/CSV/JSON/PDF · NOT_IMPLEMENTED: XLSX/PPTX/DOCX/Voice · HEAD: ${shortHash(snapshot.meta.gitHead, 10)}`}
+          summaryText={`RON-SHO Report Studio · Mode: ${activeModeInfo.id} · Live Exports: HTML/CSV/JSON/PDF · NOT_IMPLEMENTED: XLSX/PPTX/DOCX/Voice · HEAD: ${shortHash(snapshot.meta.gitHead, 10)}`}
+          primaryCta={{
+            label: bi('Xuất báo cáo HTML', 'Export HTML report'),
+            onClick: handleExportHtml,
+          }}
         />
 
         {/* LAYER 2 · EXECUTIVE VERDICT HERO */}
@@ -127,27 +137,45 @@ export const M11ReportStudio: React.FC = () => {
             '4 real export pipelines (HTML, UTF-8 BOM CSV, Provenance JSON, Print A4/PDF) ready across 5 responsive preview layouts.'
           )}
           verdictBody={bi(
-            'Mọi báo cáo đều gắn cứng Mode (DEMO/IMPORTED/CONNECTED), Snapshot timestamp, Git HEAD và Baseline để không bao giờ trộn lẫn dữ liệu thật với fixture.',
-            'Every exported artifact stamps Mode (DEMO/IMPORTED/CONNECTED), Snapshot timestamp, Git HEAD, and Baseline to prevent fixture conflation.'
+            'Mọi báo cáo đều gắn cứng chế độ nguồn (DEMO/IMPORTED/CONNECTED), thời điểm chụp theo giờ Việt Nam (+07), Git HEAD và Baseline để không bao giờ trộn lẫn dữ liệu thật với bản mẫu.',
+            'Every exported artifact stamps Mode (DEMO/IMPORTED/CONNECTED), Vietnam time (+07), Git HEAD, and Baseline to prevent fixture conflation.'
           )}
           metaItems={[
-            { label: 'DATA MODE', value: snapshot.meta.dataMode },
-            { label: 'GIT HEAD', value: shortHash(snapshot.meta.gitHead, 10), copyable: snapshot.meta.gitHead },
-            { label: 'CAPTURED', value: snapshot.meta.captureAt },
+            { label: bi('Chế độ nguồn', 'Data mode'), value: snapshot.meta.dataMode, mono: true },
+            { label: 'Git HEAD', value: shortHash(snapshot.meta.gitHead, 10), copyable: snapshot.meta.gitHead, mono: true },
+            { label: bi('Bản chụp', 'Captured'), value: capturedVn },
           ]}
           primaryTile={{
-            kicker: bi('CHẾ ĐỘ BÁO CÁO SẴN SÀNG', 'REPORT MODES READY'),
+            kicker: bi('Chế độ báo cáo sẵn sàng', 'Report modes ready'),
             value: reportModes.length,
-            subtext: bi('Tất cả dùng chung một nguồn chân lý Provenance', 'All powered by one provenance snapshot'),
+            tone: 'neutral',
+            chart: (
+              <MiniSparkline
+                data={reportModes24h}
+                label={bi('Báo cáo', 'Modes')}
+                isFixture={isDemo}
+                metricLabel={bi('Báo cáo', 'Reports')}
+                valueUnit={bi('chế độ', 'modes')}
+                tone="neutral"
+                ariaLabel={bi(
+                  `Xu hướng 24 giờ chế độ báo cáo sẵn sàng, hiện có ${reportModes.length} chế độ`,
+                  `Last 24 hours report mode readiness trend, currently ${reportModes.length}`
+                )}
+              />
+            ),
+            subtext: bi('Dùng chung một nguồn chân lý Provenance', 'All powered by one provenance snapshot'),
+            onClick: () => setReportMode('EXECUTIVE_BRIEF'),
           }}
           secondaryTile={{
-            kicker: bi('XUẤT THỰC TẾ (LIVE)', 'LIVE EXPORT ADAPTERS'),
+            kicker: bi('Định dạng xuất thực tế', 'Live export adapters'),
             value: 4,
+            tone: 'neutral',
             subtext: 'HTML · CSV · JSON · Print A4/PDF',
           }}
           tertiaryTile={{
-            kicker: 'NOT_IMPLEMENTED',
+            kicker: bi('Chưa triển khai', 'Not implemented'),
             value: 4,
+            tone: 'neutral',
             subtext: 'XLSX · PPTX · DOCX · Voice',
           }}
         />
@@ -155,10 +183,10 @@ export const M11ReportStudio: React.FC = () => {
         {/* LAYER 3 · VISUAL STORY */}
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 min-w-0">
           <EditorialDonutCard
-            title={bi('SẴN SÀNG ADAPTER XUẤT BẢN', 'EXPORT ADAPTER READINESS')}
-            subtitle={bi('Trung thực tuyệt đối: 4 adapter xuất tệp thật vs 4 định dạng NOT_IMPLEMENTED.', 'Strict honesty: 4 real client-side exporters vs 4 NOT_IMPLEMENTED formats.')}
+            title={bi('Sẵn sàng adapter xuất bản', 'Export adapter readiness')}
+            subtitle={bi('Trung thực tuyệt đối: 4 adapter xuất tệp thật so với 4 định dạng NOT_IMPLEMENTED.', 'Strict honesty: 4 real client-side exporters vs 4 NOT_IMPLEMENTED formats.')}
             centerValue="4/8"
-            centerLabel="ADAPTERS"
+            centerLabel="Adapters"
             slices={[
               { label: bi('Đã triển khai (HTML/CSV/JSON/PDF)', 'Implemented (HTML/CSV/JSON/PDF)'), value: 4, color: 'var(--data-emerald)' },
               { label: 'NOT_IMPLEMENTED (XLSX/PPTX/DOCX/Voice)', value: 4, color: 'var(--text-muted)' },
@@ -166,20 +194,20 @@ export const M11ReportStudio: React.FC = () => {
           />
 
           <EditorialHorizontalBarsCard
-            title={bi('PHẠM VI BAO PHỦ DỮ LIỆU TRONG GÓI XUẤT', 'SNAPSHOT ENTITIES INCLUDED IN EXPORTS')}
+            title={bi('Phạm vi bao phủ dữ liệu trong gói xuất', 'Snapshot entities included in exports')}
             subtitle={bi('Các thực thể kiểm toán được đóng gói tự động cùng siêu dữ liệu provenance.', 'Audited entities bundled automatically alongside snapshot provenance headers.')}
             items={[
-              { id: 'exp-wrk', label: bi('Hồ sơ Work chỉ mục (Works)', 'Indexed Work Dossiers'), value: snapshot.works.length, maxValue: 25, color: 'var(--accent-primary)' },
-              { id: 'exp-ow', label: bi('Hợp đồng vận hành (24 OWs)', 'Operational Workflows (24 OWs)'), value: snapshot.workflows.length, maxValue: 25, color: 'var(--data-cyan)' },
-              { id: 'exp-blk', label: bi('Khối kiến trúc lõi (10 Blocks)', 'Core Blocks (B01–B10)'), value: snapshot.blocks.length, maxValue: 25, color: 'var(--data-emerald)' },
-              { id: 'exp-gap', label: bi('Lỗ hổng kiểm toán (GAP01–08)', 'Audit Gaps (GAP01–08)'), value: snapshot.gaps.length, maxValue: 25, color: 'var(--data-coral)' },
+              { id: 'exp-wrk', label: bi('Hồ sơ Work chỉ mục', 'Indexed Work dossiers'), value: snapshot.works.length, maxValue: 25, color: 'var(--accent-primary)' },
+              { id: 'exp-ow', label: bi('Hợp đồng vận hành (24 OW)', 'Operational Workflows (24 OWs)'), value: snapshot.workflows.length, maxValue: 25, color: 'var(--data-cyan)' },
+              { id: 'exp-blk', label: bi('Khối kiến trúc lõi (10 Blocks)', 'Core Blocks (B01-B10)'), value: snapshot.blocks.length, maxValue: 25, color: 'var(--data-emerald)' },
+              { id: 'exp-gap', label: bi('Lỗ hổng kiểm toán (GAP01-08)', 'Audit Gaps (GAP01-08)'), value: snapshot.gaps.length, maxValue: 25, color: 'var(--data-coral)' },
             ]}
           />
         </section>
 
-        {/* LAYER 4 · EVIDENCE LEDGER (Mode Selector, Layout Switcher & Real Export Bar) */}
+        {/* LAYER 4 · EVIDENCE LEDGER */}
         <EvidenceLedgerCard
-          title={bi('CẤU HÌNH CHẾ ĐỘ BÁO CÁO, BỐ CỤC & XUẤT BẢN', 'REPORT MODE, PREVIEW LAYOUT & REAL EXPORT CENTER')}
+          title={bi('Cấu hình chế độ báo cáo, bố cục & xuất bản', 'Report mode, preview layout & export center')}
           subtitle={bi('Chọn chế độ báo cáo và bố cục xem trước trước khi xuất HTML, CSV, JSON hoặc in PDF A4.', 'Choose a report mode and preview layout before downloading HTML, CSV, JSON, or printing A4 PDF.')}
           filters={reportModes.map((m) => ({ id: m.id, label: m.title }))}
           activeFilter={reportMode}
@@ -188,8 +216,8 @@ export const M11ReportStudio: React.FC = () => {
           <div className="p-4 sm:p-5 grid grid-cols-1 xl:grid-cols-12 gap-4">
             {/* 5 Preview Layouts */}
             <div className="xl:col-span-5 p-4 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] space-y-2.5">
-              <div className="font-mono-tech text-[11px] font-bold uppercase tracking-[0.09em] text-[var(--text-muted)]">
-                {bi('BỐ CỤC XEM TRƯỚC (5 CHẾ ĐỘ)', 'PREVIEW LAYOUT (5 MODES)')}
+              <div className="text-[13px] font-semibold text-[var(--text-muted)]">
+                {bi('Bố cục xem trước (5 chế độ)', 'Preview layout (5 modes)')}
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {(
@@ -197,17 +225,17 @@ export const M11ReportStudio: React.FC = () => {
                     { id: 'DESKTOP', label: 'Desktop', icon: <Monitor className="w-3.5 h-3.5" /> },
                     { id: 'MOBILE', label: 'Mobile 390px', icon: <Smartphone className="w-3.5 h-3.5" /> },
                     { id: 'PRESENTATION_16_9', label: 'Slide 16:9', icon: <Presentation className="w-3.5 h-3.5" /> },
-                    { id: 'PRINT_A4', label: 'Print A4', icon: <Printer className="w-3.5 h-3.5" /> },
-                    { id: 'FULLSCREEN', label: 'Fullscreen', icon: <Maximize2 className="w-3.5 h-3.5" /> },
+                    { id: 'PRINT_A4', label: bi('In A4', 'Print A4'), icon: <Printer className="w-3.5 h-3.5" /> },
+                    { id: 'FULLSCREEN', label: bi('Toàn màn hình', 'Fullscreen'), icon: <Maximize2 className="w-3.5 h-3.5" /> },
                   ] as const
                 ).map((l) => (
                   <button
                     key={l.id}
                     type="button"
                     onClick={() => setLayout(l.id)}
-                    className={`h-9 px-3 inline-flex items-center gap-1.5 font-mono-tech text-[11px] font-semibold uppercase border transition-colors whitespace-nowrap ${
+                    className={`h-9 px-3 inline-flex items-center gap-1.5 text-[13px] font-medium border transition-colors whitespace-nowrap cursor-pointer ${
                       layout === l.id
-                        ? 'bg-[var(--filter-active-bg)] text-[var(--filter-active-ink)] border-[var(--filter-active-bg)]'
+                        ? 'bg-[var(--filter-active-bg)] text-[var(--filter-active-ink)] border-[var(--filter-active-bg)] font-semibold'
                         : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-hairline)] hover:text-[var(--text-primary)]'
                     }`}
                   >
@@ -220,14 +248,14 @@ export const M11ReportStudio: React.FC = () => {
 
             {/* Real Export Controls */}
             <div className="xl:col-span-7 p-4 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] space-y-3">
-              <div className="font-mono-tech text-[11px] font-bold uppercase tracking-[0.09em] text-[var(--text-muted)]">
-                {bi('XUẤT TỆP THỰC TẾ VS NOT_IMPLEMENTED', 'LIVE EXPORTS VS NOT_IMPLEMENTED')}
+              <div className="text-[13px] font-semibold text-[var(--text-muted)]">
+                {bi('Xuất tệp thực tế & định dạng chưa triển khai', 'Live exports vs NOT_IMPLEMENTED')}
               </div>
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={handleExportHtml}
-                  className="h-10 px-4 inline-flex items-center gap-1.5 font-mono-tech text-[11px] font-bold uppercase bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] hover:opacity-90 whitespace-nowrap"
+                  className="h-9 px-4 inline-flex items-center gap-1.5 text-[13px] font-semibold bg-[var(--filter-active-bg)] text-[var(--filter-active-ink)] hover:opacity-90 whitespace-nowrap cursor-pointer"
                 >
                   <FileCode className="w-3.5 h-3.5" />
                   <span>{bi('Xuất HTML', 'Export HTML')}</span>
@@ -235,40 +263,40 @@ export const M11ReportStudio: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleExportCsv}
-                  className="h-10 px-3.5 inline-flex items-center gap-1.5 font-mono-tech text-[11px] font-semibold uppercase border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] whitespace-nowrap"
+                  className="h-9 px-3.5 inline-flex items-center gap-1.5 text-[13px] font-medium border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] whitespace-nowrap cursor-pointer"
                 >
-                  <FileSpreadsheet className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                   <span>{bi('Xuất CSV', 'Export CSV')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleExportJson}
-                  className="h-10 px-3.5 inline-flex items-center gap-1.5 font-mono-tech text-[11px] font-semibold uppercase border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] whitespace-nowrap"
+                  className="h-9 px-3.5 inline-flex items-center gap-1.5 text-[13px] font-medium border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] whitespace-nowrap cursor-pointer"
                 >
-                  <FileJson className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                  <FileJson className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                   <span>{bi('Xuất JSON', 'Export JSON')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handlePrintPdf}
-                  className="h-10 px-3.5 inline-flex items-center gap-1.5 font-mono-tech text-[11px] font-semibold uppercase border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] whitespace-nowrap"
+                  className="h-9 px-3.5 inline-flex items-center gap-1.5 text-[13px] font-medium border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] whitespace-nowrap cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                  <Download className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                   <span>{bi('In / PDF (A4)', 'Print / PDF (A4)')}</span>
                 </button>
               </div>
 
-              <div className="pt-2 border-t border-[var(--border-hairline)] flex flex-wrap items-center gap-x-4 gap-y-1 font-mono-tech text-[11px] text-[var(--text-muted)]">
+              <div className="pt-2 border-t border-[var(--border-hairline)] flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-[var(--text-muted)]">
                 {['Excel (.xlsx)', 'PowerPoint (.pptx)', 'Word (.docx)', 'Voice Briefing'].map((fmt) => (
                   <span key={fmt} className="inline-flex items-center gap-1">
-                    <XCircle className="w-3 h-3" />
+                    <XCircle className="w-3.5 h-3.5" />
                     <span>{fmt}: NOT_IMPLEMENTED</span>
                   </span>
                 ))}
               </div>
 
               {lastExportMsg && (
-                <div role="status" className="flex items-center gap-2 text-[12.5px] text-[var(--data-emerald)] font-medium">
+                <div role="status" className="flex items-center gap-2 text-[13px] text-[var(--data-emerald)] font-medium">
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span>{lastExportMsg}</span>
                 </div>
@@ -278,73 +306,73 @@ export const M11ReportStudio: React.FC = () => {
         </EvidenceLedgerCard>
       </div>
 
-      {/* Live Provenance Report Preview Canvas (Also used as @media print target) */}
+      {/* Live Provenance Report Preview Canvas */}
       <div className={`print-only-root bg-[var(--bg-surface)] p-5 sm:p-7 space-y-6 ${previewContainerClass}`}>
         {layout === 'FULLSCREEN' && (
           <div className="no-print flex justify-end mb-2">
             <button
               type="button"
               onClick={() => setLayout('DESKTOP')}
-              className="h-9 px-3.5 font-mono-tech text-[11px] uppercase border border-[var(--border-strong)] bg-[var(--bg-elevated)]"
+              className="h-9 px-3.5 text-[13px] font-medium border border-[var(--border-strong)] bg-[var(--bg-elevated)] cursor-pointer"
             >
-              {bi('Thoát Fullscreen', 'Exit Fullscreen')}
+              {bi('Thoát toàn màn hình', 'Exit fullscreen')}
             </button>
           </div>
         )}
 
-        <div className="pb-4 border-b-2 border-[var(--accent-primary)] flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div className="pb-4 border-b-2 border-[var(--border-strong)] flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
-            <div className="font-mono-tech text-[11px] text-[var(--accent-kicker)] font-bold uppercase tracking-[0.1em]">
-              RON-SHO SYSTEM CONTROL CENTER · {activeModeInfo.id}
+            <div className="text-[12.5px] font-semibold text-[var(--text-muted)]">
+              RON-SHO Control Center · {activeModeInfo.id}
             </div>
             <h2 className="font-display text-[clamp(1.5rem,3vw,2.1rem)] font-bold leading-tight mt-1">
               {activeModeInfo.title}
             </h2>
             <p className="text-[13.5px] opacity-80 mt-0.5">{activeModeInfo.audience}</p>
           </div>
-          <div className="font-mono-tech text-[11px] opacity-80 sm:text-right space-y-0.5">
-            <div>Mode: {snapshot.meta.dataMode} · {snapshot.meta.freshness}</div>
-            <div>Captured: {snapshot.meta.captureAt}</div>
-            <div>Git HEAD: {shortHash(snapshot.meta.gitHead, 12)}</div>
+          <div className="text-[12.5px] opacity-80 sm:text-right space-y-0.5 tabular-nums">
+            <div>{bi('Nguồn:', 'Mode:')} {snapshot.meta.dataMode} · {snapshot.meta.freshness}</div>
+            <div>{bi('Bản chụp:', 'Captured:')} {capturedVn}</div>
+            <div className="font-mono-tech text-[12px]">Git HEAD: {shortHash(snapshot.meta.gitHead, 12)}</div>
           </div>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="p-3.5 border border-[var(--border-hairline)]">
-            <div className="font-mono-tech text-[10.5px] opacity-70">TOTAL WORKS</div>
+            <div className="text-[12.5px] opacity-75">{bi('Tổng Work', 'Total Works')}</div>
             <div className="font-display text-[28px] font-bold tabular-nums">{workMatrix.totalWorks}</div>
-            <div className="text-[11.5px] opacity-75">{bi('Tách 50 queue', 'Excl. 50 queue')}</div>
+            <div className="text-[12.5px] opacity-75">{bi('Tách 50 queue', 'Excl. 50 queue')}</div>
           </div>
           <div className="p-3.5 border border-[var(--border-hairline)]">
-            <div className="font-mono-tech text-[10.5px] opacity-70">NEEDS RON</div>
+            <div className="text-[12.5px] opacity-75">{bi('Chờ Ron', 'Needs Ron')}</div>
             <div className="font-display text-[28px] font-bold tabular-nums text-[var(--accent-primary)]">
               {snapshot.counts.needsRon}
             </div>
-            <div className="text-[11.5px] opacity-75">T4 Sovereign Gate</div>
+            <div className="text-[12.5px] opacity-75">{bi('Cổng chủ quyền T4', 'T4 Sovereign Gate')}</div>
           </div>
           <div className="p-3.5 border border-[var(--border-hairline)]">
-            <div className="font-mono-tech text-[10.5px] opacity-70">PULSE STATUS</div>
+            <div className="text-[12.5px] opacity-75">{bi('Trạng thái Pulse', 'Pulse status')}</div>
             <div className="font-display text-[24px] font-bold text-[var(--data-coral)]">DEGRADED</div>
-            <div className="text-[11.5px] opacity-75">In-flight {snapshot.counts.inFlight}</div>
+            <div className="text-[12.5px] opacity-75">{bi('Đang chạy:', 'In-flight:')} {snapshot.counts.inFlight}</div>
           </div>
           <div className="p-3.5 border border-[var(--border-hairline)]">
-            <div className="font-mono-tech text-[10.5px] opacity-70">E2E COVERAGE</div>
+            <div className="text-[12.5px] opacity-75">{bi('Độ phủ E2E', 'E2E coverage')}</div>
             <div className="font-display text-[20px] font-bold pt-1 break-words">NOT_SCORABLE</div>
-            <div className="text-[11.5px] opacity-75">0 isolated runs</div>
+            <div className="text-[12.5px] opacity-75">{bi('0 lượt chạy cô lập', '0 isolated runs')}</div>
           </div>
         </div>
 
         {reportMode === 'ARCHITECTURE' ? (
           <div className="space-y-3">
-            <h3 className="font-mono-tech text-[12px] font-bold uppercase tracking-[0.08em]">
-              10 Core Blocks Integrity Audit (94 Python Files)
+            <h3 className="text-[14px] font-bold">
+              {bi('Kiểm toán toàn vẹn 10 Core Blocks (94 tệp Python)', '10 Core Blocks integrity audit (94 Python files)')}
             </h3>
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-[12.5px]">
+              <table className="w-full text-left border-collapse text-[13px]">
                 <thead>
-                  <tr className="border-b border-[var(--border-hairline)] font-mono-tech text-[11px] opacity-70">
-                    <th className="py-2 pr-3">Block</th>
-                    <th className="py-2 px-3">Comparison</th>
+                  <tr className="border-b border-[var(--border-hairline)] text-[12.5px] opacity-75">
+                    <th className="py-2 pr-3">{bi('Khối', 'Block')}</th>
+                    <th className="py-2 px-3">{bi('Đối chiếu', 'Comparison')}</th>
                     <th className="py-2 px-3 text-right">Py</th>
                     <th className="py-2 pl-3">SHA-256</th>
                   </tr>
@@ -353,9 +381,9 @@ export const M11ReportStudio: React.FC = () => {
                   {snapshot.blocks.map((b) => (
                     <tr key={`rep-${b.id}`}>
                       <td className="py-2 pr-3 font-medium">{b.id} · {b.name}</td>
-                      <td className="py-2 px-3 font-mono-tech text-[11.5px]">{b.comparison}</td>
-                      <td className="py-2 px-3 text-right font-mono-tech tabular-nums">{b.pythonFiles}</td>
-                      <td className="py-2 pl-3 font-mono-tech text-[11.5px]">{shortHash(b.sha256, 16)}</td>
+                      <td className="py-2 px-3 font-mono-tech text-[12px]">{b.comparison}</td>
+                      <td className="py-2 px-3 text-right tabular-nums">{b.pythonFiles}</td>
+                      <td className="py-2 pl-3 font-mono-tech text-[12px]">{shortHash(b.sha256, 16)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -364,14 +392,14 @@ export const M11ReportStudio: React.FC = () => {
           </div>
         ) : reportMode === 'QUALITY_EVIDENCE' ? (
           <div className="space-y-2.5">
-            <h3 className="font-mono-tech text-[12px] font-bold uppercase tracking-[0.08em]">
-              Independent GP-07 Verification Dossiers
+            <h3 className="text-[14px] font-bold">
+              {bi('Hồ sơ kiểm định độc lập GP-07', 'Independent GP-07 verification dossiers')}
             </h3>
             {snapshot.verifications.map((v) => (
-              <div key={`rv-${v.id}`} className="p-3 border border-[var(--border-hairline)] flex flex-wrap justify-between gap-2 text-[12.5px]">
+              <div key={`rv-${v.id}`} className="p-3 border border-[var(--border-hairline)] flex flex-wrap justify-between gap-2 text-[13px]">
                 <div>
-                  <strong className="font-mono-tech">{v.id}</strong> ({v.workId}) — {v.title}
-                  <div className="text-[11.5px] opacity-75">
+                  <strong className="font-mono-tech text-[12.5px]">{v.id}</strong> ({v.workId}): {v.title}
+                  <div className="text-[12.5px] opacity-75">
                     Builder: {v.builderFamily} vs Verifier: {v.verifierFamily} · {v.testResult}
                   </div>
                 </div>
@@ -381,16 +409,16 @@ export const M11ReportStudio: React.FC = () => {
           </div>
         ) : (
           <div className="space-y-2.5">
-            <h3 className="font-mono-tech text-[12px] font-bold uppercase tracking-[0.08em]">
-              Audit Gap Register (GAP01–GAP08)
+            <h3 className="text-[14px] font-bold">
+              {bi('Đăng bộ lỗ hổng kiểm toán (GAP01-GAP08)', 'Audit gap register (GAP01-GAP08)')}
             </h3>
             {snapshot.gaps.map((g) => (
-              <div key={`rg-${g.id}`} className="p-3 border border-[var(--border-hairline)] text-[12.5px] space-y-1">
+              <div key={`rg-${g.id}`} className="p-3 border border-[var(--border-hairline)] text-[13px] space-y-1">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono-tech font-bold">
-                    {g.id} ({g.severity}) · {g.title}
+                  <span className="font-bold">
+                    <span className="font-mono-tech text-[12.5px] mr-1">{g.id}</span> ({g.severity}) · {g.title}
                   </span>
-                  <span className="font-mono-tech text-[11px] opacity-70">{g.affectedBlocks.join(', ')}</span>
+                  <span className="font-mono-tech text-[12px] opacity-75">{g.affectedBlocks.join(', ')}</span>
                 </div>
                 <p className="opacity-80">{g.summary}</p>
               </div>
@@ -398,8 +426,8 @@ export const M11ReportStudio: React.FC = () => {
           </div>
         )}
 
-        <div className="pt-4 border-t border-[var(--border-hairline)] font-mono-tech text-[11px] opacity-75 flex flex-wrap justify-between gap-2">
-          <span>Authority: {snapshot.meta.authorityStatus}</span>
+        <div className="pt-4 border-t border-[var(--border-hairline)] text-[12.5px] opacity-75 flex flex-wrap justify-between gap-2">
+          <span>{bi('Thẩm quyền:', 'Authority:')} {snapshot.meta.authorityStatus}</span>
           <span>Baseline: {snapshot.meta.baseline} · Candidate v{snapshot.meta.version}</span>
         </div>
       </div>
@@ -408,7 +436,7 @@ export const M11ReportStudio: React.FC = () => {
       <div className="no-print">
         <OneNextActionStrip
           directive={bi(
-            'Xuất bản gói Executive Brief (HTML + JSON Provenance) để trình Ron rà soát trước cổng Q0',
+            'Xuất gói Tóm tắt điều hành (HTML + JSON Provenance) để trình Ron rà soát trước cổng Q0',
             'Export Executive Brief (HTML + Provenance JSON) for Ron review prior to Q0 Gate'
           )}
           detail={bi(
@@ -416,11 +444,11 @@ export const M11ReportStudio: React.FC = () => {
             'Every download carries exact source mode labels and Git HEAD checksums for audit archival.'
           )}
           primaryAction={{
-            label: bi('Tải Executive Brief HTML', 'Download Executive Brief HTML'),
+            label: bi('Tải Tóm tắt điều hành HTML', 'Download Executive Brief HTML'),
             onClick: handleExportHtml,
           }}
           secondaryAction={{
-            label: bi('Quay về Executive Overview (M01)', 'Return to Executive Overview (M01)'),
+            label: bi('Quay về Toàn cảnh điều hành (M01)', 'Return to Executive Overview (M01)'),
             onClick: () => navigate('M01_EXECUTIVE'),
           }}
         />

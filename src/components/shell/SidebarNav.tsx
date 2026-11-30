@@ -6,7 +6,9 @@ import {
   CheckSquare,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Cpu,
+  Database,
   Download,
   FileBarChart2,
   FolderArchive,
@@ -14,12 +16,18 @@ import {
   KanbanSquare,
   Keyboard,
   LayoutDashboard,
+  Maximize2,
+  Minimize2,
+  Moon,
   Palette,
+  RefreshCw,
   Scale,
   Settings,
   ShieldCheck,
   Star,
+  Sun,
 } from 'lucide-react';
+import { BrandLogo } from '../BrandLogo';
 import { MODULE_CATALOG, useControlCenter } from '../../state/ControlCenterContext';
 import { useSettings } from '../../state/SettingsContext';
 import { useI18n } from '../../i18n/I18nContext';
@@ -40,16 +48,25 @@ const MODULE_ICONS: Record<ModuleId, React.ReactNode> = {
 };
 
 export const SidebarNav: React.FC = () => {
-  const { locale, toggleLocale, t } = useI18n();
-  const { settings, openSettings, exportConfigJson } = useSettings();
+  const { locale, toggleLocale, t, bi } = useI18n();
+  const { settings, openSettings, openShortcutsOverlay, exportConfigJson } = useSettings();
   const {
     snapshot,
     activeModule,
     sidebarCollapsed,
     favorites,
+    theme,
+    deepFocusMode,
+    presentationMode,
+    isRefreshing,
     navigate,
     setSidebarCollapsed,
     toggleFavorite,
+    toggleTheme,
+    toggleDeepFocusMode,
+    togglePresentationMode,
+    setImportModalOpen,
+    refreshSnapshot,
   } = useControlCenter();
 
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -81,20 +98,37 @@ export const SidebarNav: React.FC = () => {
     return clean.slice(0, 2).toUpperCase();
   }, [settings.profile.displayName]);
 
-  const getMetricSuffix = (id: ModuleId): { text: string; warn?: boolean } | null => {
+  const p0GapCount = useMemo(
+    () => snapshot.gaps.filter((g) => g.severity === 'P0').length,
+    [snapshot.gaps]
+  );
+
+  const shortVersion = useMemo(() => {
+    const base = snapshot.meta.version.split('-')[0] || snapshot.meta.version;
+    return base.startsWith('v') ? base : `v${base}`;
+  }, [snapshot.meta.version]);
+
+  const statusTag = useMemo(() => {
+    if (snapshot.meta.freshness === 'STALE') return 'Stale';
+    if (snapshot.meta.dataMode === 'CONNECTED') return bi('Trực tiếp', 'Live');
+    if (snapshot.meta.dataMode === 'IMPORTED') return bi('Đã nhập', 'Imported');
+    return 'Fixture';
+  }, [snapshot.meta.dataMode, snapshot.meta.freshness, bi]);
+
+  const getMetricSuffix = (id: ModuleId): { text: string; warn?: boolean; critical?: boolean } | null => {
     switch (id) {
       case 'M02_DECISIONS':
         return { text: `${snapshot.counts.needsRon}`, warn: snapshot.counts.needsRon > 0 };
       case 'M03_WORK':
         return { text: `${snapshot.counts.totalWorks}` };
       case 'M04_AI_FLEET':
-        return { text: `${snapshot.counts.sessions}` };
+        return { text: `${snapshot.sessions.length}` };
       case 'M05_SAFETY_LOCKS':
-        return { text: `${snapshot.counts.activeLocks}` };
+        return { text: `${p0GapCount}`, critical: p0GapCount > 0 };
       case 'M06_RUNTIME_OPS':
-        return { text: 'DEG', warn: true };
+        return { text: 'DEG', critical: true };
       case 'M07_VERIFICATION':
-        return { text: `${snapshot.counts.openVerifierQueue}`, warn: snapshot.counts.openVerifierQueue > 0 };
+        return { text: `${snapshot.counts.openVerifierQueue}` };
       case 'M08_ARCHITECTURE':
         return { text: `${snapshot.counts.coreBlocks}` };
       case 'M09_ASSETS':
@@ -113,33 +147,65 @@ export const SidebarNav: React.FC = () => {
   return (
     <aside
       className={`no-print hidden md:block shrink-0 border-r border-[var(--border-hairline)] transition-[width] duration-150 ${
-        collapsed ? 'w-14' : 'w-[232px] xl:w-[248px]'
+        collapsed ? 'w-14' : 'w-[240px] xl:w-[252px]'
       }`}
     >
-      <div className="sticky top-14 h-[calc(100vh-3.5rem-2rem)] flex flex-col bg-[var(--bg-surface)]">
-        {/* Top Collapse Header */}
-        <div className="h-10 px-3 flex items-center justify-between border-b border-[var(--border-hairline)] shrink-0">
-          {!collapsed && (
-            <span className="font-mono-tech text-[10.5px] font-semibold text-[var(--text-muted)] tracking-[0.12em] uppercase truncate">
-              {t('nav.operationalModules')}
-            </span>
-          )}
+      <div className="sticky top-0 h-screen flex flex-col bg-[var(--bg-surface)]">
+        {/* Standardized Sidebar Brand Header (h-14 flush with CommandBar hairline) */}
+        <div
+          data-testid="sidebar-brand-header"
+          className={`h-14 border-b border-[var(--border-hairline)] flex items-center shrink-0 ${
+            collapsed ? 'justify-center px-0' : 'justify-between gap-2 px-3.5'
+          }`}
+        >
           <button
             type="button"
-            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] ml-auto"
+            onClick={() => navigate('M01_EXECUTIVE')}
+            aria-label="RON-SHO Control Center Home"
+            className="inline-flex items-center min-w-0 text-left hover:opacity-85 transition-opacity cursor-pointer"
           >
-            {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+            <BrandLogo
+              compact={collapsed}
+              size={collapsed ? 26 : 28}
+              versionTag={shortVersion}
+              statusLabel={statusTag}
+            />
           </button>
+
+          {!collapsed && (
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(true)}
+              aria-label="Collapse sidebar"
+              title={bi('Thu gọn thanh bên', 'Collapse sidebar')}
+              className="w-7 h-7 inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors shrink-0 cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+          )}
         </div>
+
+        {/* Expand control when sidebar is collapsed */}
+        {collapsed && (
+          <div className="h-9 border-b border-[var(--border-hairline)] flex items-center justify-center shrink-0">
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(false)}
+              aria-label="Expand sidebar"
+              title={bi('Mở rộng thanh bên', 'Expand sidebar')}
+              className="w-8 h-7 inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        )}
 
         {/* Navigation List */}
         <nav aria-label={t('nav.operationalModules')} className="flex-1 overflow-y-auto py-2.5 px-2 space-y-3">
           {!collapsed && favoriteItems.length > 0 && (
             <div className="pb-2.5 border-b border-[var(--border-hairline)]">
-              <div className="px-2 mb-1.5 font-mono-tech text-[10px] font-semibold tracking-[0.12em] text-[var(--text-muted)] flex items-center gap-1.5">
-                <Star className="w-3 h-3 text-[var(--accent-primary)]" aria-hidden="true" />
+              <div className="px-2 mb-1.5 text-[12.5px] font-semibold text-[var(--text-muted)] flex items-center gap-1.5">
+                <Star className="w-3.5 h-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
                 <span>{t('nav.pinned')}</span>
               </div>
               <div className="flex flex-wrap gap-1 px-1">
@@ -150,9 +216,9 @@ export const SidebarNav: React.FC = () => {
                       key={`fav-${m.id}`}
                       type="button"
                       onClick={() => navigate(m.id)}
-                      className={`px-2 py-1 text-[11px] font-mono-tech uppercase tracking-[0.05em] border transition-colors ${
+                      className={`px-2 py-1 text-[12.5px] border transition-colors cursor-pointer ${
                         isActive
-                          ? 'bg-[var(--filter-active-bg)] text-[var(--filter-active-ink)] border-[var(--filter-active-bg)] font-bold'
+                          ? 'bg-[var(--filter-active-bg)] text-[var(--filter-active-ink)] border-[var(--filter-active-bg)] font-semibold'
                           : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border-[var(--border-hairline)]'
                       }`}
                     >
@@ -169,7 +235,7 @@ export const SidebarNav: React.FC = () => {
             return (
               <div key={gKey}>
                 {!collapsed && (
-                  <div className="px-2 mb-1 font-mono-tech text-[10px] font-semibold tracking-[0.1em] uppercase text-[var(--text-muted)] truncate">
+                  <div className="px-2 mb-1 text-[12.5px] font-semibold text-[var(--text-muted)] truncate">
                     {t(gKey)}
                   </div>
                 )}
@@ -186,7 +252,7 @@ export const SidebarNav: React.FC = () => {
                           onClick={() => navigate(m.id)}
                           title={`${m.code}. ${t(`mod.${m.id}.title`)}`}
                           aria-current={isActive ? 'page' : undefined}
-                          className={`flex-1 min-w-0 flex items-center justify-between gap-2 px-2.5 py-2 text-[13px] transition-colors text-left border ${
+                          className={`flex-1 min-w-0 flex items-center justify-between gap-2 px-2.5 py-2 text-[13px] transition-colors text-left border cursor-pointer ${
                             isActive
                               ? 'bg-[var(--bg-hover)] text-[var(--text-primary)] font-semibold border-[var(--border-strong)]'
                               : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] border-transparent'
@@ -194,12 +260,12 @@ export const SidebarNav: React.FC = () => {
                           style={isActive ? { borderLeft: '2px solid var(--accent-primary)' } : undefined}
                         >
                           <span className="flex items-center gap-2 min-w-0">
-                            <span className={isActive ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'}>
+                            <span className={isActive ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'}>
                               {MODULE_ICONS[m.id]}
                             </span>
                             {!collapsed && (
                               <span className="truncate">
-                                <span className="font-mono-tech text-[11px] text-[var(--text-muted)] mr-1.5">
+                                <span className="font-mono-tech text-[12px] text-[var(--text-muted)] mr-1.5">
                                   {m.code}
                                 </span>
                                 {label}
@@ -208,8 +274,12 @@ export const SidebarNav: React.FC = () => {
                           </span>
                           {!collapsed && metric && (
                             <span
-                              className={`font-mono-tech text-[11px] tabular-nums shrink-0 ${
-                                metric.warn ? 'text-[var(--accent-kicker)] font-bold' : 'text-[var(--text-muted)]'
+                              className={`text-[12.5px] tabular-nums shrink-0 ${
+                                metric.critical
+                                  ? 'text-[var(--data-coral)] font-bold'
+                                  : metric.warn
+                                    ? 'text-[var(--accent-kicker)] font-bold'
+                                    : 'text-[var(--text-muted)]'
                               }`}
                             >
                               {metric.text}
@@ -221,7 +291,7 @@ export const SidebarNav: React.FC = () => {
                             type="button"
                             onClick={() => toggleFavorite(m.id)}
                             aria-label={isFav ? `Unpin ${label}` : `Pin ${label}`}
-                            className={`p-1 opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100 transition-opacity ${
+                            className={`p-1 opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer ${
                               isFav ? 'opacity-100 text-[var(--accent-primary)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                             }`}
                           >
@@ -237,17 +307,24 @@ export const SidebarNav: React.FC = () => {
           })}
         </nav>
 
-        {/* Bottom-Left Pro AI App Profile Trigger + Upward Popover Menu */}
-        <div ref={profilePopoverRef} className="relative p-2 border-t border-[var(--border-hairline)] shrink-0">
+        {/* Bottom-Left Consolidated Settings & Workspace Controls Dock */}
+        <div
+          ref={profilePopoverRef}
+          data-testid="sidebar-settings-dock"
+          className="relative p-2 border-t border-[var(--border-hairline)] shrink-0"
+        >
           {profileMenuOpen && (
             <div
               role="menu"
-              className="absolute bottom-full left-2 right-2 mb-2 min-w-[228px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] shadow-2xl z-40"
+              data-testid="sidebar-settings-menu"
+              className={`absolute bottom-full mb-2 w-[240px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] shadow-2xl z-40 ${
+                collapsed ? 'left-2' : 'left-2 right-2 w-auto min-w-[228px]'
+              }`}
             >
               {/* Popover Identity Header */}
               <div className="px-3 py-2.5 border-b border-[var(--border-hairline)] flex items-center gap-2.5">
                 <div
-                  className="w-8 h-8 shrink-0 flex items-center justify-center font-mono-tech text-[11px] font-bold"
+                  className="w-7 h-7 shrink-0 flex items-center justify-center font-mono-tech text-[11px] font-bold"
                   style={{
                     backgroundColor: 'var(--accent-primary)',
                     color: 'var(--accent-primary-ink)',
@@ -255,7 +332,7 @@ export const SidebarNav: React.FC = () => {
                 >
                   {initials}
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="text-[13px] font-bold text-[var(--text-primary)] truncate">
                     {settings.profile.displayName}
                   </div>
@@ -265,20 +342,104 @@ export const SidebarNav: React.FC = () => {
                 </div>
               </div>
 
-              <div className="py-1">
+              {/* Quick Workspace Controls (moved from topbar to reduce clutter) */}
+              <div className="py-1 border-b border-[var(--border-hairline)]">
+                {/* Data Source + Inline Refresh */}
+                <div className="flex items-center hover:bg-[var(--bg-hover)]">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      setImportModalOpen(true);
+                    }}
+                    className="flex-1 min-w-0 px-3 py-2 text-[13px] text-[var(--text-primary)] flex items-center justify-between gap-2 text-left cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <Database className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                      <span className="truncate">
+                        {snapshot.meta.dataMode === 'DEMO'
+                          ? t('common.demoFixture')
+                          : snapshot.meta.dataMode}
+                      </span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void refreshSnapshot()}
+                    disabled={isRefreshing}
+                    aria-label={bi('Làm mới snapshot', 'Refresh snapshot')}
+                    title={bi('Làm mới snapshot', 'Refresh snapshot')}
+                    className="px-2.5 py-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] border-l border-[var(--border-hairline)] cursor-pointer shrink-0"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+                  </button>
+                </div>
+
+                {/* Theme Toggle */}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={toggleTheme}
+                  className="w-full px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 text-left cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">
+                    {theme === 'dark' ? (
+                      <Sun className="w-4 h-4 text-[var(--text-muted)]" />
+                    ) : (
+                      <Moon className="w-4 h-4 text-[var(--text-muted)]" />
+                    )}
+                    <span>{bi('Giao diện', 'Theme')}</span>
+                  </span>
+                  <span className="font-mono-tech text-[11px] text-[var(--text-muted)]">
+                    {theme === 'dark' ? bi('Tối', 'Dark') : bi('Sáng', 'Light')}
+                  </span>
+                </button>
+
+                {/* Language Switcher */}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={toggleLocale}
+                  className="w-full px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 text-left cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Globe className="w-4 h-4 text-[var(--text-muted)]" />
+                    <span>{t('nav.switchLang')}</span>
+                  </span>
+                  <span className="font-mono-tech text-[11px] font-bold text-[var(--accent-kicker)] uppercase">
+                    {locale}
+                  </span>
+                </button>
+
+                {/* Deep Focus Mode */}
                 <button
                   type="button"
                   role="menuitem"
                   onClick={() => {
                     setProfileMenuOpen(false);
-                    openSettings('appearance');
+                    if (presentationMode) {
+                      togglePresentationMode();
+                    } else {
+                      toggleDeepFocusMode();
+                    }
                   }}
-                  className="w-full px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2.5 text-left"
+                  className="w-full px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 text-left cursor-pointer"
                 >
-                  <Palette className="w-4 h-4 text-[var(--text-muted)]" />
-                  <span>{t('nav.personalization')}</span>
+                  <span className="flex items-center gap-2.5">
+                    {deepFocusMode || presentationMode ? (
+                      <Minimize2 className="w-4 h-4 text-[var(--accent-primary)]" />
+                    ) : (
+                      <Maximize2 className="w-4 h-4 text-[var(--text-muted)]" />
+                    )}
+                    <span>{t('deepFocus.badge')}</span>
+                  </span>
+                  <kbd className="font-mono-tech text-[10.5px] text-[var(--text-muted)]">Alt+Z</kbd>
                 </button>
+              </div>
 
+              {/* Full Settings & Workspace Actions */}
+              <div className="py-1">
                 <button
                   type="button"
                   role="menuitem"
@@ -286,7 +447,7 @@ export const SidebarNav: React.FC = () => {
                     setProfileMenuOpen(false);
                     openSettings('general');
                   }}
-                  className="w-full px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 text-left"
+                  className="w-full px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 text-left cursor-pointer"
                 >
                   <span className="flex items-center gap-2.5">
                     <Settings className="w-4 h-4 text-[var(--text-muted)]" />
@@ -299,17 +460,13 @@ export const SidebarNav: React.FC = () => {
                   type="button"
                   role="menuitem"
                   onClick={() => {
-                    toggleLocale();
+                    setProfileMenuOpen(false);
+                    openSettings('appearance');
                   }}
-                  className="w-full px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 text-left"
+                  className="w-full px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2.5 text-left cursor-pointer"
                 >
-                  <span className="flex items-center gap-2.5">
-                    <Globe className="w-4 h-4 text-[var(--text-muted)]" />
-                    <span>{t('nav.switchLang')}</span>
-                  </span>
-                  <span className="font-mono-tech text-[10.5px] font-bold text-[var(--accent-kicker)] uppercase">
-                    {locale}
-                  </span>
+                  <Palette className="w-4 h-4 text-[var(--text-muted)]" />
+                  <span>{t('nav.personalization')}</span>
                 </button>
 
                 <button
@@ -317,12 +474,15 @@ export const SidebarNav: React.FC = () => {
                   role="menuitem"
                   onClick={() => {
                     setProfileMenuOpen(false);
-                    openSettings('shortcuts');
+                    openShortcutsOverlay();
                   }}
-                  className="w-full px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2.5 text-left"
+                  className="w-full px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 text-left cursor-pointer"
                 >
-                  <Keyboard className="w-4 h-4 text-[var(--text-muted)]" />
-                  <span>{t('nav.shortcuts')}</span>
+                  <span className="flex items-center gap-2.5">
+                    <Keyboard className="w-4 h-4 text-[var(--text-muted)]" />
+                    <span>{t('settings.section.shortcuts')}</span>
+                  </span>
+                  <kbd className="font-mono-tech text-[10.5px] text-[var(--text-muted)]">?</kbd>
                 </button>
 
                 <div className="my-1 border-t border-[var(--border-hairline)]" />
@@ -334,7 +494,7 @@ export const SidebarNav: React.FC = () => {
                     setProfileMenuOpen(false);
                     exportConfigJson();
                   }}
-                  className="w-full px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2.5 text-left"
+                  className="w-full px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2.5 text-left cursor-pointer"
                 >
                   <Download className="w-4 h-4 text-[var(--text-muted)]" />
                   <span>{t('nav.exportConfig')}</span>
@@ -343,37 +503,83 @@ export const SidebarNav: React.FC = () => {
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => setProfileMenuOpen((v) => !v)}
-            aria-expanded={profileMenuOpen}
-            aria-label={`${settings.profile.displayName} · ${t('nav.settings')}`}
-            className={`w-full p-2 border flex items-center gap-2.5 transition-colors text-left ${
-              profileMenuOpen
-                ? 'bg-[var(--bg-elevated)] border-[var(--border-strong)]'
-                : 'bg-[var(--bg-canvas)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
-            }`}
-          >
-            <div
-              className="w-8 h-8 shrink-0 flex items-center justify-center font-mono-tech text-[11px] font-bold"
-              style={{
-                backgroundColor: 'var(--accent-primary)',
-                color: 'var(--accent-primary-ink)',
-              }}
-            >
-              {initials}
+          {/* Unified Bottom-Left Dock Bar (Matches Linear / Notion / VS Code convention) */}
+          {collapsed ? (
+            <div className="flex flex-col items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => openSettings('general')}
+                aria-label={`${t('nav.settings')} (Ctrl+,)`}
+                title={`${t('nav.settings')} (Ctrl+,)`}
+                className="w-9 h-9 inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+              >
+                <Settings className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setProfileMenuOpen((v) => !v)}
+                aria-expanded={profileMenuOpen}
+                aria-label={`${settings.profile.displayName} · ${t('nav.settings')}`}
+                title={`${settings.profile.displayName} · ${t('nav.settings')}`}
+                className="w-9 h-9 inline-flex items-center justify-center font-mono-tech text-[11px] font-bold transition-opacity hover:opacity-90 cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--accent-primary)',
+                  color: 'var(--accent-primary-ink)',
+                }}
+              >
+                {initials}
+              </button>
             </div>
-            {!collapsed && (
-              <div className="min-w-0 flex-1">
-                <div className="text-[13px] font-bold text-[var(--text-primary)] truncate">
-                  {settings.profile.displayName}
+          ) : (
+            <div
+              className={`flex items-center border transition-colors ${
+                profileMenuOpen
+                  ? 'bg-[var(--bg-elevated)] border-[var(--border-strong)]'
+                  : 'bg-[var(--bg-canvas)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => setProfileMenuOpen((v) => !v)}
+                aria-expanded={profileMenuOpen}
+                aria-label={`${settings.profile.displayName} · ${bi('Tiện ích & Cài đặt nhanh', 'Quick Settings & Utilities')}`}
+                className="flex-1 min-w-0 p-2 flex items-center gap-2.5 text-left cursor-pointer"
+              >
+                <div
+                  className="w-7 h-7 shrink-0 flex items-center justify-center font-mono-tech text-[11px] font-bold"
+                  style={{
+                    backgroundColor: 'var(--accent-primary)',
+                    color: 'var(--accent-primary-ink)',
+                  }}
+                >
+                  {initials}
                 </div>
-                <div className="font-mono-tech text-[10.5px] text-[var(--text-muted)] truncate">
-                  {t('nav.profileRole')}
+                <div className="min-w-0 flex-1">
+                  <div className="text-[13px] font-semibold text-[var(--text-primary)] leading-tight truncate">
+                    {settings.profile.displayName}
+                  </div>
+                  <div className="text-[11.5px] text-[var(--text-muted)] leading-tight truncate mt-0.5">
+                    {t('nav.profileRole')}
+                  </div>
                 </div>
-              </div>
-            )}
-          </button>
+                <ChevronUp
+                  className={`w-3.5 h-3.5 text-[var(--text-muted)] shrink-0 transition-transform ${
+                    profileMenuOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => openSettings('general')}
+                aria-label={`${t('nav.settings')} (Ctrl+,)`}
+                title={`${t('nav.settings')} (Ctrl+,)`}
+                className="h-11 w-10 shrink-0 inline-flex items-center justify-center border-l border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+              >
+                <Settings className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </aside>
