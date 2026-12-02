@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Activity, ChevronRight, Server } from 'lucide-react';
+import { Activity, ChevronRight, Download, FileJson, FileSpreadsheet, RotateCcw, Server, Terminal } from 'lucide-react';
 import { formatAuditWindowVN, formatVietnamTime, shortHash } from '../data/adapter';
 import { useControlCenter } from '../state/ControlCenterContext';
 import { useI18n } from '../i18n/I18nContext';
@@ -13,6 +13,14 @@ import {
   VerdictHero,
 } from '../components/editorial/EditorialKit';
 import { buildModuleSparkline24h } from '../components/editorial/sparkline';
+import {
+  buildRuntimeLogBuffer,
+  filterRuntimeLogs,
+  formatLogsAsCsv,
+  formatLogsAsJson,
+  toDatetimeLocalValue,
+  type LogLevelFilter,
+} from '../components/editorial/runtimeLogs';
 import { MiniSparkline } from '../components/ui/Charts';
 import { StatusIndicator } from '../components/ui/Primitives';
 
@@ -23,8 +31,92 @@ export const M06RuntimeOps: React.FC = () => {
 
   const isDemo = meta.dataMode === 'DEMO';
 
-  const [ledgerTab, setLedgerTab] = useState<'SERVICES' | 'INCIDENTS' | 'GAPS'>('SERVICES');
+  const [ledgerTab, setLedgerTab] = useState<'SERVICES' | 'INCIDENTS' | 'GAPS' | 'LOGS'>('SERVICES');
   const [searchText, setSearchText] = useState('');
+
+  // Log Buffer Exporter state
+  const [logLevel, setLogLevel] = useState<LogLevelFilter>('ALL');
+  const [fromLocal, setFromLocal] = useState('');
+  const [toLocal, setToLocal] = useState('');
+  const [logQuery, setLogQuery] = useState('');
+  const [lastExportFeedback, setLastExportFeedback] = useState<string | null>(null);
+
+  const allLogs = useMemo(() => buildRuntimeLogBuffer(snapshot), [snapshot]);
+
+  const filteredLogs = useMemo(
+    () =>
+      filterRuntimeLogs(allLogs, {
+        level: logLevel,
+        fromIso: fromLocal ? new Date(fromLocal).toISOString() : undefined,
+        toIso: toLocal ? new Date(toLocal).toISOString() : undefined,
+        query: logQuery,
+      }),
+    [allLogs, logLevel, fromLocal, toLocal, logQuery]
+  );
+
+  const logCountsByLevel = useMemo(() => {
+    return {
+      ALL: allLogs.length,
+      ERROR: allLogs.filter((l) => l.level === 'ERROR').length,
+      WARN: allLogs.filter((l) => l.level === 'WARN').length,
+      INFO: allLogs.filter((l) => l.level === 'INFO').length,
+      DEBUG: allLogs.filter((l) => l.level === 'DEBUG').length,
+    };
+  }, [allLogs]);
+
+  const applyTimePreset = (minutesBack: number | null) => {
+    if (minutesBack === null) {
+      setFromLocal('');
+      setToLocal('');
+      return;
+    }
+    const newestIso = allLogs[0]?.timestamp || meta.captureAt;
+    const newestMs = Date.parse(newestIso);
+    const fromIso = new Date(newestMs - minutesBack * 60_000).toISOString();
+    setFromLocal(toDatetimeLocalValue(fromIso));
+    setToLocal(toDatetimeLocalValue(newestIso));
+  };
+
+  const triggerDownload = (content: string, mimeType: string, extension: 'json' | 'csv') => {
+    const exportedAt = new Date().toISOString();
+    const stamp = exportedAt.replace(/[:.]/g, '-').slice(0, 19);
+    const filename = `ron-sho-m06-logs-${logLevel.toLowerCase()}-${stamp}.${extension}`;
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setLastExportFeedback(
+      bi(
+        `Đã xuất ${filteredLogs.length} bản ghi nhật ký sang ${filename}`,
+        `Exported ${filteredLogs.length} log entries to ${filename}`
+      )
+    );
+  };
+
+  const handleExportJson = () => {
+    const payload = formatLogsAsJson(filteredLogs, {
+      exportedAt: new Date().toISOString(),
+      dataMode: meta.dataMode,
+      snapshotVersion: meta.version,
+      filters: {
+        level: logLevel,
+        fromIso: fromLocal ? new Date(fromLocal).toISOString() : undefined,
+        toIso: toLocal ? new Date(toLocal).toISOString() : undefined,
+        query: logQuery || undefined,
+      },
+    });
+    triggerDownload(payload, 'application/json;charset=utf-8', 'json');
+  };
+
+  const handleExportCsv = () => {
+    const payload = formatLogsAsCsv(filteredLogs);
+    triggerDownload(payload, 'text/csv;charset=utf-8', 'csv');
+  };
 
   const toolExposurePct = Math.round((counts.actualMcpTools / counts.canonicalTools) * 100);
   const onlineSvc = services.filter((s) => s.semanticStatus === 'ONLINE' || s.semanticStatus === 'SANDBOX_READ_ONLY').length;
@@ -59,8 +151,11 @@ export const M06RuntimeOps: React.FC = () => {
         )}
         summaryText={`RON-SHO Runtime Ops · Pulse :8001: DEGRADED (HTTP 200) · Skill Gateway :8788/health: 404 · MCP Tools: ${counts.actualMcpTools}/${counts.canonicalTools} (${toolExposurePct}%) · E2E Success Rate: NOT_SCORABLE`}
         primaryCta={{
-          label: bi('Soi lỗ hổng GAP05 (P0)', 'Inspect GAP05 (P0)'),
-          onClick: () => selectEntity({ type: 'GAP', id: 'GAP05' }, true),
+          label: bi('Mở Bộ đệm Nhật ký & Xuất File', 'Open Log Buffer & Export'),
+          onClick: () => {
+            setLedgerTab('LOGS');
+            document.getElementById('m06-log-exporter')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          },
         }}
       />
 
@@ -134,10 +229,14 @@ export const M06RuntimeOps: React.FC = () => {
           onClick: () => selectEntity({ type: 'GAP', id: 'GAP05' }, true),
         }}
         tertiaryTile={{
-          kicker: bi('Độ phủ E2E / Tỷ lệ', 'E2E / Success rate'),
-          value: 'NOT_SCORABLE',
+          kicker: bi('Bộ đệm nhật ký', 'System log buffer'),
+          value: allLogs.length,
           tone: 'neutral',
-          subtext: bi('0 lượt E2E cô lập trong cửa sổ kiểm toán', '0 isolated E2E runs in audit window'),
+          subtext: bi(
+            `${logCountsByLevel.ERROR} ERROR · ${logCountsByLevel.WARN} WARN · Xuất JSON/CSV`,
+            `${logCountsByLevel.ERROR} ERROR · ${logCountsByLevel.WARN} WARN · JSON/CSV export`
+          ),
+          onClick: () => setLedgerTab('LOGS'),
         }}
       />
 
@@ -194,6 +293,236 @@ export const M06RuntimeOps: React.FC = () => {
         />
       </section>
 
+      {/* LAYER 3.5 · SYSTEM LOG BUFFER EXPORTER (JSON / CSV + TIMESTAMP & LEVEL FILTERS) */}
+      <section
+        id="m06-log-exporter"
+        data-testid="m06-log-exporter"
+        className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] overflow-hidden"
+      >
+        <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border-hairline)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <Terminal className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+              <h2 className="font-display text-[17px] font-bold text-[var(--text-primary)] leading-tight">
+                {bi('Xuất Bộ đệm Nhật ký Hệ thống (JSON / CSV)', 'System Log Buffer & External Export (JSON / CSV)')}
+              </h2>
+            </div>
+            <p className="text-[12.5px] text-[var(--text-muted)] mt-1">
+              {bi(
+                'Lọc nhật ký sự cố, kiểm tra cổng, khóa file và phiên AI theo mức độ & khung thời gian rồi tải về phân tích ngoại tuyến.',
+                'Filter incident, dual-probe, file-lock, and session buffers by severity level and timestamp range for offline analysis.'
+              )}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
+            <button
+              type="button"
+              data-testid="m06-export-json-btn"
+              onClick={handleExportJson}
+              disabled={filteredLogs.length === 0}
+              className="h-9 px-3.5 bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] font-mono-tech text-[11.5px] font-bold uppercase tracking-[0.06em] inline-flex items-center gap-1.5 hover:opacity-90 disabled:opacity-40 transition-opacity cursor-pointer"
+            >
+              <FileJson className="w-3.5 h-3.5" />
+              <span>{bi('Xuất JSON', 'Export JSON')} ({filteredLogs.length})</span>
+            </button>
+            <button
+              type="button"
+              data-testid="m06-export-csv-btn"
+              onClick={handleExportCsv}
+              disabled={filteredLogs.length === 0}
+              className="h-9 px-3.5 bg-[var(--bg-canvas)] border border-[var(--border-strong)] text-[var(--text-primary)] font-mono-tech text-[11.5px] font-bold uppercase tracking-[0.06em] inline-flex items-center gap-1.5 hover:bg-[var(--bg-hover)] disabled:opacity-40 transition-colors cursor-pointer"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+              <span>{bi('Xuất CSV', 'Export CSV')} ({filteredLogs.length})</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Filter Controls */}
+        <div className="px-4 sm:px-5 py-3.5 bg-[var(--bg-canvas)] border-b border-[var(--border-hairline)] space-y-3">
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+            {/* Level Segmented Control */}
+            <div className="flex items-center gap-1 flex-wrap" role="group" aria-label={bi('Lọc mức nhật ký', 'Log level filter')}>
+              {(['ALL', 'ERROR', 'WARN', 'INFO', 'DEBUG'] as LogLevelFilter[]).map((lvl) => {
+                const active = logLevel === lvl;
+                return (
+                  <button
+                    key={lvl}
+                    type="button"
+                    data-testid={`log-level-${lvl}`}
+                    onClick={() => setLogLevel(lvl)}
+                    className={`h-8 px-2.5 font-mono-tech text-[11.5px] border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[var(--filter-active-bg)] text-[var(--filter-active-ink)] border-[var(--filter-active-bg)] font-bold'
+                        : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-hairline)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {lvl} ({logCountsByLevel[lvl]})
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Quick Timestamp Presets */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="font-mono-tech text-[11px] uppercase tracking-[0.06em] text-[var(--text-muted)] mr-1">
+                {bi('Khung giờ:', 'Window:')}
+              </span>
+              <button
+                type="button"
+                onClick={() => applyTimePreset(null)}
+                className="h-7 px-2 text-[11.5px] font-mono-tech border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                {bi('Toàn bộ', 'All')}
+              </button>
+              <button
+                type="button"
+                onClick={() => applyTimePreset(15)}
+                className="h-7 px-2 text-[11.5px] font-mono-tech border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                15m
+              </button>
+              <button
+                type="button"
+                onClick={() => applyTimePreset(30)}
+                className="h-7 px-2 text-[11.5px] font-mono-tech border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                30m
+              </button>
+              <button
+                type="button"
+                onClick={() => applyTimePreset(60)}
+                className="h-7 px-2 text-[11.5px] font-mono-tech border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                60m
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
+            <label className="md:col-span-3 block space-y-1">
+              <span className="block font-mono-tech text-[10.5px] uppercase tracking-[0.06em] text-[var(--text-muted)]">
+                {bi('Từ thời điểm', 'From timestamp')}
+              </span>
+              <input
+                type="datetime-local"
+                data-testid="m06-log-from"
+                value={fromLocal}
+                onChange={(e) => setFromLocal(e.target.value)}
+                className="w-full h-9 px-2.5 bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[12.5px] font-mono-tech text-[var(--text-primary)]"
+              />
+            </label>
+
+            <label className="md:col-span-3 block space-y-1">
+              <span className="block font-mono-tech text-[10.5px] uppercase tracking-[0.06em] text-[var(--text-muted)]">
+                {bi('Đến thời điểm', 'To timestamp')}
+              </span>
+              <input
+                type="datetime-local"
+                data-testid="m06-log-to"
+                value={toLocal}
+                onChange={(e) => setToLocal(e.target.value)}
+                className="w-full h-9 px-2.5 bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[12.5px] font-mono-tech text-[var(--text-primary)]"
+              />
+            </label>
+
+            <label className="md:col-span-4 block space-y-1">
+              <span className="block font-mono-tech text-[10.5px] uppercase tracking-[0.06em] text-[var(--text-muted)]">
+                {bi('Tìm mã lỗi, cổng hoặc dịch vụ', 'Filter code, port, or message')}
+              </span>
+              <input
+                type="text"
+                data-testid="m06-log-search"
+                value={logQuery}
+                onChange={(e) => setLogQuery(e.target.value)}
+                placeholder={bi('VD: 8001, GAP05, DEGRADED...', 'e.g. 8001, GAP05, DEGRADED...')}
+                className="w-full h-9 px-2.5 bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+              />
+            </label>
+
+            <div className="md:col-span-2 flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setLogLevel('ALL');
+                  setFromLocal('');
+                  setToLocal('');
+                  setLogQuery('');
+                }}
+                className="w-full md:w-auto h-9 px-3 border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{bi('Đặt lại', 'Reset')}</span>
+              </button>
+            </div>
+          </div>
+
+          {lastExportFeedback && (
+            <div
+              data-testid="m06-export-feedback"
+              className="px-3 py-2 bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[12.5px] text-[var(--data-emerald)] font-mono-tech flex items-center gap-2"
+            >
+              <Download className="w-3.5 h-3.5 shrink-0" />
+              <span>{lastExportFeedback}</span>
+            </div>
+          )}
+        </div>
+
+        {/* Live Filtered Log Buffer Preview */}
+        <div className="overflow-x-auto max-h-[300px] overflow-y-auto">
+          {filteredLogs.length === 0 ? (
+            <div className="p-6 text-center text-[13px] text-[var(--text-muted)]">
+              {bi('Không có dòng nhật ký nào khớp bộ lọc thời gian / mức độ hiện tại.', 'No log entries match the active level and timestamp filters.')}
+            </div>
+          ) : (
+            <table className="w-full text-left border-collapse text-[12.5px] min-w-[780px]">
+              <thead className="sticky top-0 bg-[var(--bg-surface)] z-10 border-b border-[var(--border-hairline)]">
+                <tr className="text-[11.5px] font-mono-tech uppercase text-[var(--text-muted)]">
+                  <th className="py-2.5 px-4">{bi('Thời gian (UTC+7)', 'Timestamp')}</th>
+                  <th className="py-2.5 px-3">{bi('Mức độ', 'Level')}</th>
+                  <th className="py-2.5 px-3">{bi('Dịch vụ / Cổng', 'Service / Port')}</th>
+                  <th className="py-2.5 px-3">{bi('Mã sự kiện', 'Code')}</th>
+                  <th className="py-2.5 px-4">{bi('Nội dung nhật ký', 'Message')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-hairline)]">
+                {filteredLogs.slice(0, 14).map((entry) => {
+                  const statusLevel =
+                    entry.level === 'ERROR'
+                      ? 'critical'
+                      : entry.level === 'WARN'
+                        ? 'warning'
+                        : entry.level === 'INFO'
+                          ? 'nominal'
+                          : 'unknown';
+                  return (
+                    <tr key={entry.id} className="hover:bg-[var(--bg-hover)] transition-colors">
+                      <td className="py-2 px-4 font-mono-tech text-[11.5px] text-[var(--text-secondary)] whitespace-nowrap tabular-nums">
+                        {formatVietnamTime(entry.timestamp)}
+                      </td>
+                      <td className="py-2 px-3 whitespace-nowrap">
+                        <StatusIndicator label={entry.level} level={statusLevel} />
+                      </td>
+                      <td className="py-2 px-3 font-mono-tech text-[12px] text-[var(--text-primary)] whitespace-nowrap">
+                        {entry.service}
+                        {entry.port ? <span className="text-[var(--accent-kicker)] ml-1">:{entry.port}</span> : null}
+                      </td>
+                      <td className="py-2 px-3 font-mono-tech text-[11.5px] text-[var(--text-muted)] whitespace-nowrap">
+                        {entry.code}
+                      </td>
+                      <td className="py-2 px-4 text-[var(--text-secondary)] max-w-md truncate" title={entry.message}>
+                        {entry.message}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </section>
+
       {/* LAYER 4 · EVIDENCE LEDGER */}
       <EvidenceLedgerCard
         title={bi('Ma trận Dual Probe, Sự cố & Lỗ hổng (GAP01-GAP08)', 'Dual probe matrix, incidents & audit gaps')}
@@ -207,13 +536,13 @@ export const M06RuntimeOps: React.FC = () => {
           { id: 'INCIDENTS', label: `${bi('Sự cố đang mở', 'Incidents')} (${incidents.length})` },
           { id: 'GAPS', label: `GAP01-GAP08 (${gaps.length})` },
         ]}
-        activeFilter={ledgerTab}
+        activeFilter={ledgerTab === 'LOGS' ? 'SERVICES' : ledgerTab}
         onFilterChange={(id) => setLedgerTab(id as 'SERVICES' | 'INCIDENTS' | 'GAPS')}
         searchValue={ledgerTab !== 'INCIDENTS' ? searchText : undefined}
         onSearchChange={ledgerTab !== 'INCIDENTS' ? setSearchText : undefined}
       >
         {/* SERVICES TAB */}
-        {ledgerTab === 'SERVICES' && (
+        {(ledgerTab === 'SERVICES' || ledgerTab === 'LOGS') && (
           <>
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse text-[13px] min-w-[820px]">

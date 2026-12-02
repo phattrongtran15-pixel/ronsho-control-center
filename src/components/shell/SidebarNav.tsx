@@ -16,6 +16,8 @@ import {
   KanbanSquare,
   Keyboard,
   LayoutDashboard,
+  LogIn,
+  LogOut,
   Maximize2,
   Minimize2,
   Moon,
@@ -30,6 +32,7 @@ import {
 import { BrandLogo } from '../BrandLogo';
 import { MODULE_CATALOG, useControlCenter } from '../../state/ControlCenterContext';
 import { useSettings } from '../../state/SettingsContext';
+import { useAuth } from '../../state/AuthContext';
 import { useI18n } from '../../i18n/I18nContext';
 import type { ModuleId } from '../../types/controlCenter';
 
@@ -50,6 +53,7 @@ const MODULE_ICONS: Record<ModuleId, React.ReactNode> = {
 export const SidebarNav: React.FC = () => {
   const { locale, toggleLocale, t, bi } = useI18n();
   const { settings, openSettings, openShortcutsOverlay, exportConfigJson } = useSettings();
+  const { user, signInWithGoogle, signOutUser } = useAuth();
   const {
     snapshot,
     activeModule,
@@ -499,6 +503,39 @@ export const SidebarNav: React.FC = () => {
                   <Download className="w-4 h-4 text-[var(--text-muted)]" />
                   <span>{t('nav.exportConfig')}</span>
                 </button>
+
+                {user ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      void signOutUser();
+                    }}
+                    className="w-full px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 text-left cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <LogOut className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                      <span className="truncate">{bi('Đăng xuất', 'Sign out')}</span>
+                    </span>
+                    <span className="font-mono-tech text-[10px] text-[var(--text-muted)] truncate max-w-[90px]">
+                      {user.email?.split('@')[0] || 'Google'}
+                    </span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      void signInWithGoogle();
+                    }}
+                    className="w-full px-3 py-2 text-[13px] text-[var(--accent-kicker)] font-semibold hover:bg-[var(--bg-hover)] flex items-center gap-2.5 text-left cursor-pointer"
+                  >
+                    <LogIn className="w-4 h-4 shrink-0" />
+                    <span>{bi('Đăng nhập Google', 'Sign in with Google')}</span>
+                  </button>
+                )}
               </div>
             </div>
           )}

@@ -1,7 +1,8 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { DEMO_SNAPSHOT } from '../data/demoSnapshot';
 import { normalizeExternalSnapshot } from '../data/adapter';
 import { useSettings } from './SettingsContext';
+import { useGlobalShortcuts } from '../hooks/useGlobalShortcuts';
 import type {
   ControlCenterSnapshot,
   DensityMode,
@@ -235,8 +236,6 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const gChordTimerRef = useRef<number | null>(null);
-  const gChordActiveRef = useRef(false);
 
   const currentEntry = history[historyIndex] ?? { moduleId: 'M01_EXECUTIVE' as ModuleId, selection: null };
   const activeModule = currentEntry.moduleId;
@@ -287,158 +286,52 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
     [history, historyIndex, selection]
   );
 
-  // Global keyboard shortcuts: Ctrl+K, Ctrl+,, Shift+?, Esc stack, G->1..9/0/R, Alt+Arrows, [, ], Shift+T, Shift+F
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const isInputFocused =
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable);
-
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setCommandPaletteOpen((prev) => !prev);
-        return;
-      }
-
-      if ((e.ctrlKey || e.metaKey) && e.key === ',') {
-        e.preventDefault();
-        if (settingsOpen) closeSettings();
-        else openSettings();
-        return;
-      }
-
-      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key.toLowerCase() === 'z' || e.code === 'KeyZ')) {
-        e.preventDefault();
-        setDeepFocusMode((prev) => {
-          const next = !prev;
-          if (next) setInspectorOpen(false);
-          return next;
-        });
-        return;
-      }
-
-      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setHistoryIndex((idx) => Math.max(0, idx - 1));
-        return;
-      }
-
-      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key === 'ArrowRight') {
-        e.preventDefault();
-        setHistoryIndex((idx) => Math.min(history.length - 1, idx + 1));
-        return;
-      }
-
-      if (e.key === 'Escape') {
-        if (shortcutsOverlayOpen) closeShortcutsOverlay();
-        else if (settingsOpen) closeSettings();
-        else if (commandPaletteOpen) setCommandPaletteOpen(false);
-        else if (importModalOpen) setImportModalOpen(false);
-        else if (mobileNavOpen) setMobileNavOpen(false);
-        else if (inspectorOpen) setInspectorOpen(false);
-        else if (deepFocusMode) setDeepFocusMode(false);
-        else if (presentationMode) setPresentationMode(false);
-        return;
-      }
-
-      if (isInputFocused || e.ctrlKey || e.metaKey || e.altKey) return;
-
-      if (e.key === '?') {
-        e.preventDefault();
-        if (shortcutsOverlayOpen) closeShortcutsOverlay();
-        else openShortcutsOverlay();
-        return;
-      }
-
-      if (e.key === '[') {
-        e.preventDefault();
-        setSidebarCollapsedState((prev) => {
-          const next = !prev;
-          try {
-            window.localStorage.setItem(STORAGE_KEYS.sidebar, JSON.stringify(next));
-          } catch {
-            // ignore
-          }
-          return next;
-        });
-        return;
-      }
-
-      if (e.key === ']') {
-        e.preventDefault();
-        setInspectorOpen((prev) => !prev);
-        return;
-      }
-
-      if (e.shiftKey && e.key.toLowerCase() === 't') {
-        e.preventDefault();
-        toggleDarkLight();
-        return;
-      }
-
-      if (e.shiftKey && e.key.toLowerCase() === 'f') {
-        e.preventDefault();
-        setFocusMode((prev) => !prev);
-        return;
-      }
-
-      if (!e.shiftKey && e.key.toLowerCase() === 'g' && !gChordActiveRef.current) {
-        gChordActiveRef.current = true;
-        if (gChordTimerRef.current) window.clearTimeout(gChordTimerRef.current);
-        gChordTimerRef.current = window.setTimeout(() => {
-          gChordActiveRef.current = false;
-        }, 900);
-        return;
-      }
-
-      if (gChordActiveRef.current) {
-        if (/^[1-9]$/.test(e.key)) {
-          gChordActiveRef.current = false;
-          const idx = Number(e.key) - 1;
-          const targetMod = MODULE_CATALOG[idx];
-          if (targetMod) {
-            e.preventDefault();
-            navigate(targetMod.id);
-          }
-          return;
+  // Global keyboard shortcut manager hook (Ctrl+1..0, Alt+0, Ctrl+I, Ctrl+B, Ctrl+K, Ctrl+,, G-chords, Alt+Arrows, Esc stack)
+  useGlobalShortcuts({
+    onNavigateModule: (moduleId) => navigate(moduleId),
+    onToggleCommandPalette: () => setCommandPaletteOpen((prev) => !prev),
+    onToggleSettings: () => {
+      if (settingsOpen) closeSettings();
+      else openSettings();
+    },
+    onToggleInspector: () => setInspectorOpen((prev) => !prev),
+    onToggleSidebar: () => {
+      setSidebarCollapsedState((prev) => {
+        const next = !prev;
+        try {
+          window.localStorage.setItem(STORAGE_KEYS.sidebar, JSON.stringify(next));
+        } catch {
+          // ignore
         }
-        if (e.key === '0') {
-          gChordActiveRef.current = false;
-          e.preventDefault();
-          navigate('M10_KNOWLEDGE');
-          return;
-        }
-        if (e.key.toLowerCase() === 'r') {
-          gChordActiveRef.current = false;
-          e.preventDefault();
-          navigate('M11_REPORTS');
-          return;
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
-    settingsOpen,
-    shortcutsOverlayOpen,
-    openSettings,
-    closeSettings,
-    openShortcutsOverlay,
-    closeShortcutsOverlay,
-    commandPaletteOpen,
-    importModalOpen,
-    mobileNavOpen,
-    inspectorOpen,
-    deepFocusMode,
-    presentationMode,
-    history.length,
-    toggleDarkLight,
-    navigate,
-  ]);
+        return next;
+      });
+    },
+    onToggleTheme: toggleDarkLight,
+    onToggleFocus: () => setFocusMode((prev) => !prev),
+    onToggleDeepFocus: () => {
+      setDeepFocusMode((prev) => {
+        const next = !prev;
+        if (next) setInspectorOpen(false);
+        return next;
+      });
+    },
+    onToggleShortcutsOverlay: () => {
+      if (shortcutsOverlayOpen) closeShortcutsOverlay();
+      else openShortcutsOverlay();
+    },
+    onHistoryBack: () => setHistoryIndex((idx) => Math.max(0, idx - 1)),
+    onHistoryForward: () => setHistoryIndex((idx) => Math.min(history.length - 1, idx + 1)),
+    onDismissTopLayer: () => {
+      if (shortcutsOverlayOpen) closeShortcutsOverlay();
+      else if (settingsOpen) closeSettings();
+      else if (commandPaletteOpen) setCommandPaletteOpen(false);
+      else if (importModalOpen) setImportModalOpen(false);
+      else if (mobileNavOpen) setMobileNavOpen(false);
+      else if (inspectorOpen) setInspectorOpen(false);
+      else if (deepFocusMode) setDeepFocusMode(false);
+      else if (presentationMode) setPresentationMode(false);
+    },
+  });
 
   useEffect(() => {
     document.documentElement.setAttribute('data-deep-focus', deepFocusMode ? 'on' : 'off');

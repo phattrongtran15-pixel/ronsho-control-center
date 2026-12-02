@@ -14,6 +14,7 @@ import {
 import { buildModuleSparkline24h } from '../components/editorial/sparkline';
 import { MiniSparkline } from '../components/ui/Charts';
 import { AuthorityGateBanner, StatusIndicator } from '../components/ui/Primitives';
+import { DecisionTriagePanel } from '../components/ai/DecisionTriagePanel';
 import type { DecisionPacket } from '../types/controlCenter';
 
 export const M02DecisionCenter: React.FC = () => {
@@ -191,6 +192,40 @@ export const M02DecisionCenter: React.FC = () => {
         )}
         endpoint="POST /control-tower/work/sovereign-action"
       />
+
+      {/* Calibrated Decision Triage Assistant (gemini-decision-1) */}
+      <section className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-4 sm:p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <h2 className="font-display text-[16px] font-bold text-[var(--text-primary)]">
+              {bi('Phân loại & Chấm điểm Ưu tiên Hồ sơ (Calibrated Triage)', 'Calibrated Decision Triage & Routing')}
+            </h2>
+            <p className="text-[12.5px] text-[var(--text-muted)]">
+              {bi(
+                'Đánh giá xác suất leo thang T4, phân tuyến phân khu và điểm nghiêm trọng 0–4 cho hồ sơ đang chọn.',
+                'Evaluate T4 escalation probability, module routing distribution, and 0–4 severity score for the active dossier.'
+              )}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('M04_AI_FLEET')}
+            className="h-8 px-3 border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer"
+          >
+            <span>{bi('Mở Trạm AI đầy đủ (M04)', 'Full AI Workbench (M04)')}</span>
+            <ArrowUpRight className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+          </button>
+        </div>
+        <DecisionTriagePanel
+          key={activeDecision?.id ?? 'default'}
+          compact
+          initialText={
+            activeDecision
+              ? `${activeDecision.id} (${activeDecision.priority} · ${activeDecision.workId}): ${activeDecision.mission}\nProblem: ${activeDecision.problem}\nExpected: ${activeDecision.expected}\nActual: ${activeDecision.actual}`
+              : undefined
+          }
+        />
+      </section>
 
       {/* LAYER 4 · EVIDENCE LEDGER */}
       <EvidenceLedgerCard

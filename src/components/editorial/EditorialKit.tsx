@@ -382,7 +382,7 @@ export const MiniBentoSparkline: React.FC<{
             role="tooltip"
             data-testid="sparkline-tooltip"
             style={tooltipPositionStyle}
-            className="pointer-events-none absolute bottom-full mb-1 z-30 px-2 py-1 border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-[var(--text-primary)] shadow-md whitespace-nowrap"
+            className="pointer-events-none absolute bottom-full mb-1 z-20 px-2 py-1 border border-[var(--border-strong)] bg-[var(--bg-canvas)] text-[var(--text-primary)] shadow-md whitespace-nowrap"
           >
             <div className="font-mono-tech text-[11px] leading-tight text-[var(--text-muted)] tabular-nums">
               {activePoint.label}

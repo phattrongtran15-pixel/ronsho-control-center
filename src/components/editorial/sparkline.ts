@@ -278,7 +278,7 @@ export function computeSparklineGeometry(
 
   const start = points[0].value;
   const end = points[points.length - 1].value;
-  const delta = end - start;
+  const delta = Number((end - start).toFixed(1));
   const deltaPercent = start > 0 ? Number(((delta / start) * 100).toFixed(1)) : null;
 
   return {
@@ -318,14 +318,17 @@ export function formatSparklineDelta(
   deltaPercent: number | null,
   valueUnit?: string
 ): string {
-  const sign = delta > 0 ? '+' : '';
+  const cleanDelta = Number(delta.toFixed(1));
+  const sign = cleanDelta > 0 ? '+' : '';
   if (valueUnit === '%') {
-    return `${sign}${delta}%`;
+    return `${sign}${cleanDelta}%`;
   }
   if (deltaPercent !== null) {
-    return `${sign}${delta} (${sign}${deltaPercent}%)`;
+    const cleanPct = Number(deltaPercent.toFixed(1));
+    const pctSign = cleanPct > 0 ? '+' : '';
+    return `${sign}${cleanDelta} (${pctSign}${cleanPct}%)`;
   }
-  return `${sign}${delta}`;
+  return `${sign}${cleanDelta}`;
 }
 
 /**

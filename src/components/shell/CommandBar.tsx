@@ -37,7 +37,10 @@ export const CommandBar: React.FC = () => {
           : 'Fixture';
 
   return (
-    <header className="no-print sticky top-0 z-30 h-[52px] md:h-14 bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] flex items-center min-w-0">
+    <header
+      data-testid="top-header"
+      className="no-print fixed top-0 left-0 right-0 md:sticky md:top-0 z-30 h-[52px] md:h-14 top-header-surface border-b border-[var(--border-hairline)] flex items-center min-w-0"
+    >
       {/* MOBILE (< md): Compact single-row header */}
       <div className="flex md:hidden items-center justify-between gap-2 px-3 w-full min-w-0">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">

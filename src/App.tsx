@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowLeft, ArrowRight, ChevronRight, Minimize2 } from 'lucide-react';
 import { I18nProvider, useI18n } from './i18n/I18nContext';
 import { SettingsProvider } from './state/SettingsContext';
+import { AuthProvider } from './state/AuthContext';
 import { ControlCenterProvider, getModuleMeta, useControlCenter } from './state/ControlCenterContext';
 import { CommandBar } from './components/shell/CommandBar';
 import { SidebarNav } from './components/shell/SidebarNav';
@@ -76,7 +77,7 @@ const ControlCenterShell: React.FC = () => {
   return (
     <div
       data-deep-focus={deepFocusMode ? 'on' : 'off'}
-      className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] overflow-x-hidden"
+      className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] overflow-x-clip"
     >
       {/* Deep Focus Isolation Strip (Alt+Z) */}
       {deepFocusMode && (
@@ -120,7 +121,11 @@ const ControlCenterShell: React.FC = () => {
         {!deepFocusMode && !focusMode && !presentationMode && <SidebarNav />}
 
         {/* Zone B: Workspace Column (Top Command Bar + Breadcrumb + Main Workspace + Inspector + Status Bar) */}
-        <div className="flex-1 flex flex-col min-w-0">
+        <div
+          className={`flex-1 flex flex-col min-w-0 ${
+            !deepFocusMode ? 'pt-[52px] md:pt-0' : ''
+          }`}
+        >
           {!deepFocusMode && <CommandBar />}
 
           <div className="flex-1 flex min-w-0">
@@ -234,11 +239,13 @@ const ControlCenterShell: React.FC = () => {
 export default function App() {
   return (
     <I18nProvider>
-      <SettingsProvider>
-        <ControlCenterProvider>
-          <ControlCenterShell />
-        </ControlCenterProvider>
-      </SettingsProvider>
+      <AuthProvider>
+        <SettingsProvider>
+          <ControlCenterProvider>
+            <ControlCenterShell />
+          </ControlCenterProvider>
+        </SettingsProvider>
+      </AuthProvider>
     </I18nProvider>
   );
 }

@@ -15,6 +15,7 @@ import {
 import { buildModuleSparkline24h } from '../components/editorial/sparkline';
 import { MiniSparkline } from '../components/ui/Charts';
 import { StatusIndicator } from '../components/ui/Primitives';
+import { AiIntelligenceWorkbench } from '../components/ai/AiIntelligenceWorkbench';
 import type { AISession } from '../types/controlCenter';
 
 export const M04AiFleet: React.FC = () => {
@@ -174,6 +175,9 @@ export const M04AiFleet: React.FC = () => {
           warningLabel={bi('Ngưỡng nối ca 80%', 'Handoff > 80%')}
         />
       </section>
+
+      {/* LAYER 3.5 · OPERATIONAL AI INTELLIGENCE WORKBENCH */}
+      <AiIntelligenceWorkbench />
 
       {/* LAYER 4 · EVIDENCE LEDGER */}
       <EvidenceLedgerCard

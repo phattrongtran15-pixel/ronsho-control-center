@@ -250,6 +250,7 @@
 
 html {
   font-size: var(--ui-font-size);
+  overflow-x: clip;
 }
 
 body {
@@ -257,7 +258,19 @@ body {
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   line-height: 1.5;
-  overflow-x: hidden;
+  overflow-x: clip;
+}
+
+/* Sticky/Fixed Top Header Surface — opaque fallback with Dark/Light-synced backdrop blur */
+.top-header-surface {
+  background-color: var(--bg-surface);
+}
+@supports (backdrop-filter: blur(12px)) {
+  .top-header-surface {
+    background-color: color-mix(in srgb, var(--bg-surface) 92%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
 }
 
 /* 4px Notion-style interactive column resize handle */

@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { ChevronRight, Layers, Scale, ShieldAlert } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, ChevronRight, Download, Layers, Scale, ShieldAlert, Wrench } from 'lucide-react';
 import {
   computeWorkStateMatrix,
   formatAuditWindowVN,
@@ -20,16 +20,43 @@ import {
   VerdictHero,
 } from '../components/editorial/EditorialKit';
 import { buildModuleSparkline24h } from '../components/editorial/sparkline';
-import { MiniSparkline } from '../components/ui/Charts';
+import { buildOperationalTimelineEvents } from '../components/editorial/operationalTimeline';
+import type { RuntimeLogEntry } from '../components/editorial/runtimeLogs';
+import {
+  formatVietnamTimeSeconds,
+  runSystemDiagnosticScan,
+  type DiagnosticScanReport,
+} from '../components/editorial/systemHealthPulse';
+import {
+  RECENT_LOGS_LIMIT,
+  buildTelemetryCsvFilename,
+  formatTelemetrySnapshotCsv,
+  resolveLogInspectorSelection,
+  selectRecentSystemLogs,
+} from '../components/editorial/telemetryExport';
+import { useOperationalTimelineLive } from '../hooks/useOperationalTimelineLive';
+import { useSystemHealthPulse } from '../hooks/useSystemHealthPulse';
+import { SystemHealthPulse } from '../components/m01/SystemHealthPulse';
+import { RecentSystemLogs } from '../components/m01/RecentSystemLogs';
+import { M01QuickActionFab } from '../components/m01/M01QuickActionFab';
+import { MiniSparkline, OperationalTimelineChart } from '../components/ui/Charts';
 import { StatusIndicator } from '../components/ui/Primitives';
 
 export const M01ExecutiveOverview: React.FC = () => {
-  const { t, bi } = useI18n();
+  const { locale, t, bi } = useI18n();
   const { snapshot, navigate, selectEntity } = useControlCenter();
   const { counts, meta, blocks, decisions, sessions, gaps } = snapshot;
 
   const [ledgerTab, setLedgerTab] = useState<'DECISIONS' | 'BLOCKS' | 'SESSIONS'>('DECISIONS');
   const [searchText, setSearchText] = useState('');
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const [maintenanceSince, setMaintenanceSince] = useState<string | null>(null);
+  const [isScanning, setIsScanning] = useState(false);
+  const [scanReport, setScanReport] = useState<DiagnosticScanReport | null>(null);
+  const [liveLogEvents, setLiveLogEvents] = useState<RuntimeLogEntry[]>([]);
+  const [exportedCsv, setExportedCsv] = useState(false);
+  const scanTimerRef = useRef<number | null>(null);
+  const exportTimerRef = useRef<number | null>(null);
 
   const isDemo = meta.dataMode === 'DEMO';
   const workMatrix = computeWorkStateMatrix(counts);
@@ -39,6 +66,171 @@ export const M01ExecutiveOverview: React.FC = () => {
     () => buildModuleSparkline24h('work_throughput', counts.totalWorks, meta.captureAt),
     [counts.totalWorks, meta.captureAt]
   );
+
+  const healthPulse = useSystemHealthPulse({
+    snapshot,
+    maintenanceMode,
+    intervalMs: 1500,
+    initialLive: true,
+  });
+
+  const recentSystemLogs = useMemo(
+    () => selectRecentSystemLogs(snapshot, liveLogEvents, RECENT_LOGS_LIMIT),
+    [snapshot, liveLogEvents]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (scanTimerRef.current !== null) {
+        window.clearTimeout(scanTimerRef.current);
+      }
+      if (exportTimerRef.current !== null) {
+        window.clearTimeout(exportTimerRef.current);
+      }
+    };
+  }, []);
+
+  const appendLiveLog = useCallback((entry: RuntimeLogEntry) => {
+    setLiveLogEvents((prev) => [entry, ...prev].slice(0, 12));
+  }, []);
+
+  const handleToggleMaintenanceMode = useCallback(() => {
+    setMaintenanceMode((prev) => {
+      const next = !prev;
+      const nowMs = Date.now();
+      setMaintenanceSince(next ? `${formatVietnamTimeSeconds(nowMs)} (+07)` : null);
+      appendLiveLog({
+        id: `LOG-MAINT-${nowMs}`,
+        timestamp: new Date(nowMs).toISOString(),
+        level: next ? 'WARN' : 'INFO',
+        service: 'M01_CONTROL_PLANE',
+        port: null,
+        code: next ? 'MAINT_MODE_ON' : 'MAINT_MODE_OFF',
+        message: next
+          ? bi(
+              'Bật chế độ bảo trì hệ thống — tải đo lường chuyển về mức chờ an toàn.',
+              'Maintenance mode enabled — telemetry load throttled to standby profile.'
+            )
+          : bi(
+              'Tắt chế độ bảo trì hệ thống — khôi phục luồng vận hành tiêu chuẩn.',
+              'Maintenance mode disabled — normal operational telemetry restored.'
+            ),
+        sourceRef: 'm01:maintenance',
+      });
+      return next;
+    });
+  }, [appendLiveLog, bi]);
+
+  const handleRunDiagnosticScan = useCallback(() => {
+    if (isScanning) return;
+    setIsScanning(true);
+    healthPulse.triggerScanPulse();
+    if (scanTimerRef.current !== null) {
+      window.clearTimeout(scanTimerRef.current);
+    }
+    scanTimerRef.current = window.setTimeout(() => {
+      const nowMs = Date.now();
+      const report = runSystemDiagnosticScan(
+        snapshot,
+        healthPulse.telemetry,
+        maintenanceMode,
+        locale,
+        nowMs
+      );
+      setScanReport(report);
+      setIsScanning(false);
+      scanTimerRef.current = null;
+      appendLiveLog({
+        id: `LOG-DIAG-${nowMs}`,
+        timestamp: new Date(nowMs).toISOString(),
+        level:
+          report.overallStatus === 'fail'
+            ? 'ERROR'
+            : report.overallStatus === 'warn'
+              ? 'WARN'
+              : 'INFO',
+        service: 'M01_DIAGNOSTIC',
+        port: null,
+        code: report.scanId,
+        message: bi(
+          `Quét chẩn đoán hoàn tất (${report.durationMs}ms): ${report.passCount} đạt · ${report.warnCount} cảnh báo · ${report.failCount} lỗi.`,
+          `Diagnostic scan completed (${report.durationMs}ms): ${report.passCount} pass · ${report.warnCount} warn · ${report.failCount} fail.`
+        ),
+        sourceRef: 'm01:diagnostic',
+      });
+    }, 520);
+  }, [appendLiveLog, bi, healthPulse, isScanning, locale, maintenanceMode, snapshot]);
+
+  const handleExportTelemetryCsv = useCallback(() => {
+    const nowMs = Date.now();
+    const exportedAtIso = new Date(nowMs).toISOString();
+    const csvContent = formatTelemetrySnapshotCsv(
+      snapshot,
+      healthPulse.telemetry,
+      recentSystemLogs,
+      exportedAtIso
+    );
+    const filename = buildTelemetryCsvFilename(snapshot, nowMs);
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+    setExportedCsv(true);
+    if (exportTimerRef.current !== null) {
+      window.clearTimeout(exportTimerRef.current);
+    }
+    exportTimerRef.current = window.setTimeout(() => {
+      setExportedCsv(false);
+      exportTimerRef.current = null;
+    }, 2000);
+
+    appendLiveLog({
+      id: `LOG-EXP-${nowMs}`,
+      timestamp: exportedAtIso,
+      level: 'INFO',
+      service: 'M01_TELEMETRY_EXPORT',
+      port: null,
+      code: 'CSV_EXPORT_OK',
+      message: bi(
+        `Đã xuất tệp dữ liệu đo lường CSV (${filename}).`,
+        `Exported telemetry snapshot CSV (${filename}).`
+      ),
+      sourceRef: 'm01:export',
+    });
+  }, [appendLiveLog, bi, healthPulse.telemetry, recentSystemLogs, snapshot]);
+
+  const handleSelectRecentLog = useCallback(
+    (entry: RuntimeLogEntry) => {
+      const target = resolveLogInspectorSelection(entry, snapshot);
+      if (target) {
+        selectEntity(target, true);
+      } else {
+        navigate('M06_RUNTIME_OPS');
+      }
+    },
+    [navigate, selectEntity, snapshot]
+  );
+
+  const baseTimelineEvents = useMemo(
+    () => buildOperationalTimelineEvents(snapshot, locale),
+    [snapshot, locale]
+  );
+
+  const liveTimeline = useOperationalTimelineLive({
+    baseEvents: baseTimelineEvents,
+    snapshot,
+    locale,
+    simulationAllowed: isDemo,
+    intervalMs: 2000,
+    maxPoints: 36,
+  });
 
   const summaryText = `RON-SHO Control Center (${formatVietnamTime(meta.captureAt)}) · Works: ${counts.totalWorks} (${counts.accepted} ACCEPTED, ${counts.done} DONE, ${counts.verified} VERIFIED, ${counts.holdPending} HOLD) · Needs Ron: ${counts.needsRon} · Verifier Queue: ${counts.openVerifierQueue} · Pulse :8001: DEGRADED · P0 Gaps: ${p0Gaps.length}`;
 
@@ -78,7 +270,7 @@ export const M01ExecutiveOverview: React.FC = () => {
   }, [sessions, searchText]);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 pb-16 md:pb-14">
       {/* LAYER 1 · REPORT MASTHEAD */}
       <ReportMasthead
         title={t('mod.M01_EXECUTIVE.title')}
@@ -87,11 +279,63 @@ export const M01ExecutiveOverview: React.FC = () => {
           'Unified RON AIOS control plane turning demand into independently verified outcomes under human sovereignty.'
         )}
         summaryText={summaryText}
+        extraActions={
+          <button
+            type="button"
+            onClick={handleExportTelemetryCsv}
+            data-testid="m01-export-data-btn"
+            className="inline-flex items-center gap-1.5 h-9 px-3 text-[13px] font-medium border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] hover:border-[var(--border-strong)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-[background-color,border-color,color] duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {exportedCsv ? (
+              <Check className="w-3.5 h-3.5 text-[var(--data-emerald)] shrink-0" />
+            ) : (
+              <Download className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+            )}
+            <span>
+              {exportedCsv
+                ? bi('Đã xuất CSV', 'Exported CSV')
+                : bi('Xuất dữ liệu', 'Export Data')}
+            </span>
+          </button>
+        }
         primaryCta={{
           label: bi(`Xử lý ${p0Gaps.length} lỗ hổng P0`, `Resolve ${p0Gaps.length} P0 Gaps`),
           onClick: () => navigate('M02_DECISIONS'),
         }}
       />
+
+      {/* ACTIVE MAINTENANCE MODE STATUS STRIP (SHOWN ONLY WHEN ENABLED VIA M01 FAB) */}
+      {maintenanceMode && (
+        <div
+          role="status"
+          data-testid="m01-maintenance-banner"
+          className="px-4 py-2.5 border border-[var(--status-warn)] bg-[var(--status-warn-bg)] flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Wrench className="w-4 h-4 text-[var(--status-warn)] shrink-0" />
+            <div className="min-w-0">
+              <span className="text-[11.5px] font-mono-tech font-bold uppercase tracking-[0.11em] text-[var(--status-warn)]">
+                {bi('Chế độ Bảo trì Hệ thống Đang Bật', 'System Maintenance Mode Active')}
+              </span>
+              <span className="ml-2 text-[12px] text-[var(--text-secondary)]">
+                {bi(
+                  `Tải tính toán đã hạ về mức chờ an toàn${maintenanceSince ? ` từ ${maintenanceSince}` : ''}.`,
+                  `Telemetry load throttled to standby window${maintenanceSince ? ` since ${maintenanceSince}` : ''}.`
+                )}
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleToggleMaintenanceMode}
+            data-testid="m01-maintenance-exit"
+            className="px-2.5 py-1 text-[11px] font-mono-tech font-semibold uppercase tracking-[0.08em] border border-[var(--status-warn)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {bi('Tắt bảo trì', 'Exit Maintenance')}
+          </button>
+        </div>
+      )}
 
       {/* LAYER 2 · EXECUTIVE VERDICT HERO + 3-TILE SWISS BENTO KPIs (95/5 DISCIPLINE) */}
       <VerdictHero
@@ -153,6 +397,54 @@ export const M01ExecutiveOverview: React.FC = () => {
           ),
           onClick: () => navigate('M06_RUNTIME_OPS'),
         }}
+      />
+
+      {/* LAYER 2.25 · SYSTEM HEALTH PULSE (REAL-TIME CPU, MEMORY & NETWORK SPARKLINES) */}
+      <SystemHealthPulse
+        telemetry={healthPulse.telemetry}
+        isLive={healthPulse.isLive}
+        onToggleLive={healthPulse.toggleLive}
+        isScanning={isScanning}
+        isDemo={isDemo}
+      />
+
+      {/* LAYER 2.35 · COMPACT RECENT SYSTEM LOGS (LAST 5 OPERATIONAL EVENTS) */}
+      <RecentSystemLogs
+        entries={recentSystemLogs}
+        isDemo={isDemo}
+        onSelectLog={handleSelectRecentLog}
+        onOpenRuntimeLogs={() => navigate('M06_RUNTIME_OPS')}
+      />
+
+      {/* LAYER 2.5 · SYSTEM OPERATIONAL TIMELINE (SCROLLING HORIZONTAL RECHARTS EVENT CHART) */}
+      <OperationalTimelineChart
+        title={bi('Dòng thời gian Vận hành Hệ thống', 'System Operational Timeline')}
+        subtitle={
+          liveTimeline.isLive
+            ? bi(
+                `Chế độ Mô phỏng trực tiếp: đang ghi nhận ${liveTimeline.events.length} điểm sự kiện & thông lượng thực thi (${liveTimeline.latestThroughputRpm} ops/m).`,
+                `Live simulation active: streaming ${liveTimeline.events.length} status transitions & real-time throughput (${liveTimeline.latestThroughputRpm} ops/m).`
+              )
+            : isDemo
+              ? bi(
+                  `Chuỗi ${liveTimeline.events.length} sự kiện trạng thái gần nhất trong bản chụp kiểm định (${formatAuditWindowVN(meta.auditWindowUtc)}).`,
+                  `Chronological sequence of ${liveTimeline.events.length} recent system status events from the audit snapshot (${formatAuditWindowVN(meta.auditWindowUtc)}).`
+                )
+              : bi(
+                  `Chuỗi ${liveTimeline.events.length} sự kiện trạng thái hệ thống gần nhất theo giờ Việt Nam (+07).`,
+                  `Chronological sequence of ${liveTimeline.events.length} recent system status events in Vietnam time (+07).`
+                )
+        }
+        events={liveTimeline.events}
+        isFixture={isDemo}
+        locale={locale}
+        isLive={liveTimeline.isLive}
+        canSimulateLive={liveTimeline.canSimulateLive}
+        appendedCount={liveTimeline.appendedCount}
+        latestThroughputRpm={liveTimeline.latestThroughputRpm}
+        onToggleLive={liveTimeline.toggleLive}
+        onResetLive={liveTimeline.resetLive}
+        onSelectEvent={(evt) => selectEntity(evt.selection, true)}
       />
 
       {/* LAYER 3 · VISUAL STORY (2-COLUMN ANALYTICAL ROW ABOVE THE FOLD) */}
@@ -527,6 +819,17 @@ export const M01ExecutiveOverview: React.FC = () => {
           label: bi('Kiểm tra Pulse DEGRADED', 'Inspect Pulse DEGRADED'),
           onClick: () => navigate('M06_RUNTIME_OPS'),
         }}
+      />
+
+      {/* M01 FLOATING ACTION BUTTON · 1-CLICK DIAGNOSTIC SCAN & MAINTENANCE MODE TOGGLE */}
+      <M01QuickActionFab
+        isScanning={isScanning}
+        maintenanceMode={maintenanceMode}
+        scanReport={scanReport}
+        onRunDiagnosticScan={handleRunDiagnosticScan}
+        onToggleMaintenanceMode={handleToggleMaintenanceMode}
+        onDismissReport={() => setScanReport(null)}
+        onNavigateModule={(moduleId) => navigate(moduleId)}
       />
     </div>
   );
