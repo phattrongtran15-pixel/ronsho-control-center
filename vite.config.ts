@@ -38,6 +38,8 @@ export default defineConfig(() => {
       },
     },
     server: {
+      // Allow Tailscale Serve (*.ts.net) and local loopback hosts in dev mode
+      allowedHosts: ['.ts.net', 'localhost', '127.0.0.1'],
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
