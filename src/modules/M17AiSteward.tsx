@@ -123,6 +123,7 @@ export const M17AiSteward: React.FC = () => {
   const { openSettings } = useSettings();
 
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('chat');
+  const [mobileChatDrawer, setMobileChatDrawer] = useState<'none' | 'threads' | 'context'>('none');
   const [threadQuery, setThreadQuery] = useState('');
   const [showArchived, setShowArchived] = useState(false);
   const [draft, setDraft] = useState('');
@@ -345,15 +346,15 @@ export const M17AiSteward: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center p-0.5 rounded-[var(--ui-radius-sm)] bg-[var(--bg-surface)] border border-[var(--border-hairline)]">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] w-full sm:w-auto">
             {tabItems.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 data-testid={`m17-tab-${tab.id}`}
                 onClick={() => setActiveTab(tab.id)}
-                className={`h-8 px-3 rounded-[var(--ui-radius-xs)] text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+                className={`h-9 sm:h-8 px-3 rounded-[var(--ui-radius-xs)] text-[12.5px] sm:text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
                   activeTab === tab.id
                     ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] font-semibold'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -371,16 +372,54 @@ export const M17AiSteward: React.FC = () => {
             className="h-9 px-3 rounded-[var(--ui-radius-xs)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] text-[12px] font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
             <Settings2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-            <span>AI Platform Settings</span>
+            <span>AI Settings</span>
           </button>
         </div>
       </div>
 
-      {/* TAB 1: KHUNG CHAT AI (3-PANE GPT / NOTION-AI PLATFORM) */}
+      {/* TAB 1: KHUNG CHAT AI (Mobile-First Full-Width Chat + Desktop 3-Pane) */}
       {activeTab === 'chat' && (
-        <div className="grid grid-cols-1 lg:grid-cols-[248px_minmax(0,1fr)_280px] gap-4 min-h-[calc(100vh-195px)]">
+        <div className="space-y-2.5 lg:space-y-0">
+          {/* Mobile Pane Switcher: Chat is active by default; Threads & Context toggle on demand */}
+          <div className="flex lg:hidden items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setMobileChatDrawer(mobileChatDrawer === 'threads' ? 'none' : 'threads')}
+              className={`flex-1 h-10 px-3 rounded-lg border text-[13px] font-semibold transition-colors cursor-pointer ${
+                mobileChatDrawer === 'threads'
+                  ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/12 text-[var(--accent-kicker)]'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+              }`}
+            >
+              Hội thoại ({filteredThreads.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileChatDrawer('none')}
+              className={`flex-1 h-10 px-3 rounded-lg border text-[13px] font-semibold transition-colors cursor-pointer ${
+                mobileChatDrawer === 'none'
+                  ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/12 text-[var(--accent-kicker)]'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+              }`}
+            >
+              Khung Chat
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileChatDrawer(mobileChatDrawer === 'context' ? 'none' : 'context')}
+              className={`flex-1 h-10 px-3 rounded-lg border text-[13px] font-semibold transition-colors cursor-pointer ${
+                mobileChatDrawer === 'context'
+                  ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/12 text-[var(--accent-kicker)]'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+              }`}
+            >
+              Ngữ cảnh
+            </button>
+          </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-[248px_minmax(0,1fr)_280px] gap-4 min-h-[calc(100vh-235px)] lg:min-h-[calc(100vh-195px)]">
           {/* Left Pane: Threads & Checkpoints */}
-          <aside className="rounded-[var(--ui-radius)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] flex flex-col overflow-hidden">
+          <aside className={`${mobileChatDrawer === 'threads' ? 'flex' : 'hidden lg:flex'} rounded-[var(--ui-radius)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] flex-col overflow-hidden`}>
             <div className="p-2.5 border-b border-[var(--border-hairline)] space-y-2">
               <button
                 type="button"
@@ -510,7 +549,7 @@ export const M17AiSteward: React.FC = () => {
           </aside>
 
           {/* Center Pane: Spacious Chat Stream & Smart Composer */}
-          <section className="rounded-[var(--ui-radius)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] flex flex-col overflow-hidden min-w-0">
+          <section className={`${mobileChatDrawer === 'none' ? 'flex' : 'hidden lg:flex'} rounded-[var(--ui-radius)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] flex-col overflow-hidden min-w-0`}>
             {/* Agent & Mode Strip */}
             <div className="px-4 py-2 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2 bg-[var(--bg-canvas)]/40">
               <div className="flex items-center gap-2 min-w-0">
@@ -794,7 +833,7 @@ export const M17AiSteward: React.FC = () => {
           </section>
 
           {/* Right Pane: Artifacts & House Health */}
-          <aside className="rounded-[var(--ui-radius)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5 space-y-4 overflow-y-auto">
+          <aside className={`${mobileChatDrawer === 'context' ? 'block' : 'hidden lg:block'} rounded-[var(--ui-radius)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5 space-y-4 overflow-y-auto`}>
             <div className="space-y-2 pb-3 border-b border-[var(--border-hairline)]">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[12.5px] font-bold text-[var(--text-primary)]">Sức khỏe Nhà (M16)</span>
@@ -866,6 +905,7 @@ export const M17AiSteward: React.FC = () => {
               </button>
             </div>
           </aside>
+        </div>
         </div>
       )}
 

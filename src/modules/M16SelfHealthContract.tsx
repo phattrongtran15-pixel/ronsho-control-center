@@ -747,8 +747,55 @@ export const M16SelfHealthContract: React.FC = () => {
             </span>
           </div>
 
-          {/* Button Health Ledger Table */}
-          <div className="rounded-[var(--ui-radius)] bg-[var(--bg-surface)] border border-[var(--border-hairline)] overflow-x-auto">
+          {/* Button Health Ledger: Mobile Card List (< md) + Desktop Table (md+) */}
+          <div className="md:hidden space-y-2.5">
+            {filteredButtons.length === 0 ? (
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] py-8 text-center text-[13px] text-[var(--text-muted)]">
+                {bi('Không có bản ghi khớp bộ lọc hiện tại.', 'No button probes match the current filter.')}
+              </div>
+            ) : (
+              filteredButtons.map((btn) => {
+                const badge = getHealthBadgeStyle(btn.health);
+                return (
+                  <div
+                    key={btn.action_id}
+                    className={`rounded-xl border border-[var(--border-hairline)] p-3.5 space-y-2 ${
+                      btn.health === 'SICK' ? 'bg-[var(--data-coral)]/[0.06]' : 'bg-[var(--bg-surface)]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-[14px] font-semibold text-[var(--text-primary)]">{btn.button_label}</div>
+                        <div className="font-mono-tech text-[11px] text-[var(--text-muted)]">{btn.screen_location}</div>
+                      </div>
+                      <span className={`shrink-0 h-6 px-2.5 rounded-full border font-mono-tech text-[10px] font-bold inline-flex items-center gap-1.5 ${badge.className}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${badge.dotClass}`} />
+                        {badge.labelVi}
+                      </span>
+                    </div>
+                    <div className="text-[12.5px] text-[var(--text-secondary)]">{btn.detail_vi}</div>
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-hairline)]/60">
+                      <span className="font-mono-tech text-[11px] text-[var(--text-muted)] truncate">
+                        <strong className="text-[var(--accent-kicker)] mr-1">{btn.method}</strong>
+                        {btn.endpoint}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleProbeButton(btn.action_id)}
+                        disabled={probingActionId === btn.action_id}
+                        className="h-9 px-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[12px] font-semibold text-[var(--text-primary)] inline-flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-50"
+                      >
+                        <Play className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                        <span>{probingActionId === btn.action_id ? '...' : bi('Thử nút', 'Probe')}</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <div className="hidden md:block rounded-[var(--ui-radius)] bg-[var(--bg-surface)] border border-[var(--border-hairline)] overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[820px]">
               <thead>
                 <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] font-mono-tech text-[10px] uppercase tracking-[0.06em] text-[var(--text-muted)]">

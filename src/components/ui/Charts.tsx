@@ -986,37 +986,39 @@ export const OperationalTimelineChart: React.FC<OperationalTimelineChartProps> =
                 />
               </ComposedChart>
             </div>
-
-            {/* Synchronized Clickable Event Rail aligned under the chart */}
-            <div className="border-t border-[var(--border-hairline)] flex divide-x divide-[var(--border-hairline)]">
-              {visibleEvents.map((evt) => (
-                <button
-                  key={evt.id}
-                  type="button"
-                  data-marker-kind={evt.markerKind}
-                  onClick={() => onSelectEvent?.(evt)}
-                  title={`${evt.fullTime} · ${evt.code} · ${evt.agentId} · ${formatEventDuration(evt.durationMs)} · ${evt.title}`}
-                  className="flex-1 min-w-[128px] px-3 py-2.5 text-left hover:bg-[var(--bg-hover)] transition-colors cursor-pointer group"
-                >
-                  <div className="flex items-center justify-between gap-1.5 font-mono-tech text-[11px] tabular-nums">
-                    <span className="inline-flex items-center gap-1.5 font-bold text-[var(--text-primary)] min-w-0">
-                      <InlineMarkerIcon
-                        markerKind={evt.markerKind}
-                        severity={evt.severity}
-                      />
-                      <span className="truncate">{evt.code}</span>
-                    </span>
-                    <span className="text-[var(--text-muted)] shrink-0">
-                      {evt.shortTime}
-                    </span>
-                  </div>
-                  <div className="mt-1 text-[12px] text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] truncate">
-                    {evt.title}
-                  </div>
-                </button>
-              ))}
-            </div>
           </div>
+        </div>
+      )}
+
+      {/* Synchronized Clickable Event Rail outside wide chart scroller (zero overflow on mobile) */}
+      {visibleEvents.length > 0 && (
+        <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:gap-px sm:bg-[var(--border-hairline)]">
+          {visibleEvents.slice(0, 8).map((evt) => (
+            <button
+              key={evt.id}
+              type="button"
+              data-marker-kind={evt.markerKind}
+              onClick={() => onSelectEvent?.(evt)}
+              title={`${evt.fullTime} · ${evt.code} · ${evt.agentId} · ${formatEventDuration(evt.durationMs)} · ${evt.title}`}
+              className="w-full min-w-0 bg-[var(--bg-surface)] px-3.5 py-3 text-left hover:bg-[var(--bg-hover)] transition-colors cursor-pointer group"
+            >
+              <div className="flex items-center justify-between gap-1.5 font-mono-tech text-[11px] tabular-nums">
+                <span className="inline-flex items-center gap-1.5 font-bold text-[var(--text-primary)] min-w-0">
+                  <InlineMarkerIcon
+                    markerKind={evt.markerKind}
+                    severity={evt.severity}
+                  />
+                  <span className="truncate">{evt.code}</span>
+                </span>
+                <span className="text-[var(--text-muted)] shrink-0">
+                  {evt.shortTime}
+                </span>
+              </div>
+              <div className="mt-1 text-[12.5px] text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] truncate">
+                {evt.title}
+              </div>
+            </button>
+          ))}
         </div>
       )}
 

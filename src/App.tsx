@@ -195,10 +195,10 @@ const ControlCenterShell: React.FC = () => {
           <div className="flex-1 flex min-w-0">
             {/* Main Workspace (expands to full-screen width in Deep Focus mode) */}
             <main className="flex-1 min-w-0 flex flex-col">
-              {/* Workspace Scrollable Body (full-bleed edge-to-edge width across wide monitors; pb-24 on mobile to clear Bottom Nav Bar) */}
+              {/* Workspace Scrollable Body (airy Notion/Linear padding; pb-24 on mobile to clear Bottom Nav Bar) */}
               <div
-                className={`flex-1 w-full max-w-none min-w-0 px-3 sm:px-4 ${
-                  deepFocusMode ? 'pb-10' : 'pb-24 md:pb-8'
+                className={`flex-1 w-full max-w-[1440px] mx-auto min-w-0 px-3.5 sm:px-6 lg:px-8 pt-3 sm:pt-5 ${
+                  deepFocusMode ? 'pb-10' : 'pb-24 md:pb-10'
                 }`}
               >
                 {snapshot.meta.lastError && (

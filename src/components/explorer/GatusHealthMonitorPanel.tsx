@@ -303,8 +303,71 @@ export const GatusHealthMonitorPanel: React.FC = () => {
         </div>
       </div>
 
-      {/* 12 Live Services & Gatus Uptime Table */}
-      <div className="rounded-[var(--ui-radius)] bg-[var(--bg-surface)] border border-[var(--border-hairline)] overflow-hidden">
+      {/* 12 Live Services: Mobile Card List (< md) + Desktop Gatus Uptime Table (md+) */}
+      <div className="md:hidden space-y-2.5">
+        {filteredServices.map((srv) => {
+          const checked = checklist.checkedIds.includes(srv.id);
+          const isPinging = pingingId === srv.id;
+          const statusBadge =
+            srv.lastStatus === 'ONLINE'
+              ? 'border-emerald-500/45 bg-emerald-500/12 text-emerald-300'
+              : srv.lastStatus === 'DEGRADED'
+                ? 'border-amber-500/45 bg-amber-500/12 text-amber-300'
+                : srv.lastStatus === 'OFFLINE'
+                  ? 'border-rose-500/45 bg-rose-500/12 text-rose-300'
+                  : 'border-[var(--border-strong)] bg-[var(--bg-canvas)] text-[var(--text-muted)]';
+          return (
+            <div
+              key={srv.id}
+              className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5 space-y-2.5"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <label className="flex items-center gap-2.5 min-w-0 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    aria-label={`Tích kiểm tra ${srv.name}`}
+                    checked={checked}
+                    onChange={() => void handleToggleCheck(srv.id)}
+                    className="w-4 h-4 accent-[var(--accent-primary)] rounded shrink-0"
+                  />
+                  <span className="text-[14px] font-semibold text-[var(--text-primary)] truncate">
+                    {srv.order}. {srv.name}
+                  </span>
+                </label>
+                <span className={`shrink-0 px-2 py-0.5 rounded border font-mono-tech text-[11px] font-bold ${statusBadge}`}>
+                  {srv.portLabel}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--border-hairline)]/60">
+                <a
+                  href={srv.tailscaleUrl ?? srv.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[12.5px] font-mono-tech text-[var(--accent-kicker)] truncate hover:underline"
+                >
+                  {srv.url}
+                </a>
+                {srv.canHttpPing ? (
+                  <button
+                    type="button"
+                    onClick={() => void handlePingService(srv)}
+                    disabled={isPinging}
+                    className="h-9 px-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[12px] font-semibold text-[var(--text-primary)] shrink-0 cursor-pointer disabled:opacity-50"
+                  >
+                    {isPinging ? 'Ping...' : 'Test ngay'}
+                  </button>
+                ) : (
+                  <span className="text-[11px] text-[var(--text-muted)] shrink-0">
+                    {srv.mobileHintVi ?? 'Tailscale'}
+                  </span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="hidden md:block rounded-[var(--ui-radius)] bg-[var(--bg-surface)] border border-[var(--border-hairline)] overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[820px] border-collapse text-left text-[12px]">
             <thead>

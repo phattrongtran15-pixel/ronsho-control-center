@@ -149,10 +149,10 @@ export const CommandBar: React.FC = () => {
   return (
     <header
       data-testid="top-header"
-      className="no-print relative z-30 shrink-0 h-[48px] md:h-11 top-header-surface border-b border-[var(--border-hairline)] flex items-center min-w-0"
+      className="no-print relative z-30 shrink-0 h-[52px] md:h-12 top-header-surface border-b border-[var(--border-hairline)] flex items-center min-w-0"
     >
-      {/* MOBILE (< md): Compact single-row header */}
-      <div className="flex md:hidden items-center justify-between gap-2 px-3 w-full min-w-0">
+      {/* MOBILE (< md): Airy Notion/Linear single-row header (only 2 clean actions) */}
+      <div className="flex md:hidden items-center justify-between gap-3 px-4 w-full min-w-0">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <button
             type="button"
@@ -160,66 +160,34 @@ export const CommandBar: React.FC = () => {
             aria-label="RON-SHO Executive"
             className="shrink-0"
           >
-            <BrandLogo compact size={24} />
+            <BrandLogo compact size={26} />
           </button>
-          <div className="min-w-0 flex items-center gap-1.5">
-            <span className="font-mono-tech text-[12px] font-bold text-[var(--text-muted)] shrink-0">
-              {currentMeta.code}
+          <div className="min-w-0 flex items-center gap-2">
+            <span className="font-mono-tech text-[11px] font-bold text-[var(--accent-kicker)] shrink-0">
+              {currentMeta.domainId}
             </span>
-            <span className="font-display text-[14px] font-bold text-[var(--text-primary)] truncate">
+            <span className="font-display text-[15px] font-bold text-[var(--text-primary)] truncate">
               {t(`mod.${activeModule}.short`)}
             </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => setCommandPaletteOpen(true)}
             aria-label={bi('Tìm kiếm toàn cục', 'Global Search')}
-            className="w-10 h-10 inline-flex items-center justify-center rounded-[var(--ui-radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]"
+            className="w-10 h-10 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]"
           >
-            <SfMagnifyingGlass size={16} />
-          </button>
-          <button
-            type="button"
-            onClick={() => openSettings('appearance')}
-            aria-label={bi('Đổi bảng màu & giao diện', 'Theme & Palettes')}
-            className="w-10 h-10 inline-flex items-center justify-center rounded-[var(--ui-radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]"
-          >
-            <SfPaintPalette size={16} className="text-[var(--accent-primary)]" />
+            <SfMagnifyingGlass size={17} />
           </button>
           <button
             type="button"
             onClick={() => openSettings('general')}
             aria-label={t('nav.settings')}
-            className="w-10 h-10 inline-flex items-center justify-center rounded-[var(--ui-radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]"
+            className="w-10 h-10 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]"
           >
-            <SfGearShape size={16} />
-          </button>
-          <button
-            type="button"
-            onClick={toggleAssistant}
-            aria-label="RON-SHO Assistant (Alt+A)"
-            className={`w-10 h-10 inline-flex items-center justify-center rounded-[var(--ui-radius-sm)] border ${
-              assistantOpen
-                ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/15'
-                : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]'
-            }`}
-          >
-            <StewardGlyph size={18} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setInspectorOpen(!inspectorOpen)}
-            aria-label={t('nav.inspector')}
-            className={`w-10 h-10 inline-flex items-center justify-center rounded-[var(--ui-radius-sm)] border ${
-              inspectorOpen
-                ? 'border-[var(--filter-active-bg)] bg-[var(--filter-active-bg)] text-[var(--filter-active-ink)]'
-                : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]'
-            }`}
-          >
-            <SfSidebarRight size={16} />
+            <SfGearShape size={17} />
           </button>
         </div>
       </div>

@@ -13,16 +13,16 @@ import {
 import type { ModuleId } from '../../types/controlCenter';
 
 const MORE_MODULE_IDS: ModuleId[] = [
-  'M17_AI_STEWARD',
-  'M18_AI_NOTES',
   'M02_DECISIONS',
+  'M03_WORK',
+  'M06_RUNTIME_OPS',
+  'M08_ARCHITECTURE',
+  'M18_AI_NOTES',
   'M04_AI_FLEET',
   'M12_A2A_INSPECTOR',
   'M14_AGENT_LIVE_TRACE',
-  'M08_ARCHITECTURE',
   'M10_KNOWLEDGE',
-  'M16_SELF_HEALTH',
-  'M15_PROJECT_HUB',
+  'M11_REPORTS',
 ];
 
 export const MobileBottomNav: React.FC = () => {
@@ -52,8 +52,8 @@ export const MobileBottomNav: React.FC = () => {
   }[] = [
     {
       id: 'exec',
-      label: t('mobile.tab.exec'),
-      icon: renderAppleModuleIcon('M01_EXECUTIVE', 18),
+      label: bi('Tổng quan', 'Home'),
+      icon: renderAppleModuleIcon('M01_EXECUTIVE', 19),
       active: activeModule === 'M01_EXECUTIVE',
       onClick: () => {
         setMoreOpen(false);
@@ -61,33 +61,33 @@ export const MobileBottomNav: React.FC = () => {
       },
     },
     {
-      id: 'work',
-      label: t('mobile.tab.work'),
-      icon: renderAppleModuleIcon('M03_WORK', 18),
-      active: activeModule === 'M03_WORK',
+      id: 'ai',
+      label: bi('AI Chat', 'AI Chat'),
+      icon: renderAppleModuleIcon('M17_AI_STEWARD', 19),
+      active: activeModule === 'M17_AI_STEWARD',
       onClick: () => {
         setMoreOpen(false);
-        navigate('M03_WORK');
+        navigate('M17_AI_STEWARD');
       },
     },
     {
-      id: 'ops',
-      label: t('mobile.tab.ops'),
-      icon: renderAppleModuleIcon('M06_RUNTIME_OPS', 18),
-      active: activeModule === 'M06_RUNTIME_OPS',
+      id: 'projects',
+      label: bi('Dự án', 'Projects'),
+      icon: renderAppleModuleIcon('M15_PROJECT_HUB', 19),
+      active: activeModule === 'M15_PROJECT_HUB',
       onClick: () => {
         setMoreOpen(false);
-        navigate('M06_RUNTIME_OPS');
+        navigate('M15_PROJECT_HUB');
       },
     },
     {
-      id: 'reports',
-      label: t('mobile.tab.reports'),
-      icon: renderAppleModuleIcon('M11_REPORTS', 18),
-      active: activeModule === 'M11_REPORTS',
+      id: 'health',
+      label: bi('Sức khỏe', 'Health'),
+      icon: renderAppleModuleIcon('M16_SELF_HEALTH', 19),
+      active: activeModule === 'M16_SELF_HEALTH',
       onClick: () => {
         setMoreOpen(false);
-        navigate('M11_REPORTS');
+        navigate('M16_SELF_HEALTH');
       },
     },
     {

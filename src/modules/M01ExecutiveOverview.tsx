@@ -406,7 +406,7 @@ export const M01ExecutiveOverview: React.FC = () => {
               onClick={workspaceGrid.toggleEditing}
               data-testid="m01-customize-grid-btn"
               aria-pressed={workspaceGrid.isEditing}
-              className={`inline-flex items-center gap-1.5 h-7 px-2 rounded-[var(--ui-radius-xs)] text-[11.5px] font-medium border transition-[background-color,border-color,color] duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`hidden md:inline-flex items-center gap-1.5 h-7 px-2 rounded-[var(--ui-radius-xs)] text-[11.5px] font-medium border transition-[background-color,border-color,color] duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
                 workspaceGrid.isEditing
                   ? 'border-[var(--filter-active-bg)] bg-[var(--filter-active-bg)] text-[var(--filter-active-ink)] font-semibold'
                   : workspaceGrid.isCustomized
