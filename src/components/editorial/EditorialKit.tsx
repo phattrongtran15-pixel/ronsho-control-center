@@ -1,6 +1,7 @@
 import React, { useCallback, useId, useMemo, useState } from 'react';
-import { ArrowRight, Check, Copy, Printer } from 'lucide-react';
+import { ArrowRight, Check, Copy } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
+import { SfDocOnDoc, SfPrinter } from '../icons/AppleSymbols';
 import {
   computeSparklineGeometry,
   getSparklineTooltipAlignment,
@@ -50,6 +51,7 @@ export interface ReportMastheadProps {
   summaryText: string;
   primaryCta?: { label: string; onClick: () => void };
   extraActions?: React.ReactNode;
+  hideOnPrint?: boolean;
 }
 
 export const ReportMasthead: React.FC<ReportMastheadProps> = ({
@@ -58,6 +60,7 @@ export const ReportMasthead: React.FC<ReportMastheadProps> = ({
   summaryText,
   primaryCta,
   extraActions,
+  hideOnPrint = false,
 }) => {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
@@ -69,50 +72,218 @@ export const ReportMasthead: React.FC<ReportMastheadProps> = ({
   };
 
   return (
-    <header className="pb-4 border-b border-[var(--border-hairline)] flex flex-col lg:flex-row lg:items-end justify-between gap-4 min-w-0">
-      <div className="space-y-1.5 min-w-0">
-        <h1 className="font-display text-[clamp(1.5rem,2.7vw,2.25rem)] font-bold leading-[1.12] text-[var(--text-primary)] text-balance break-words">
-          {title}
-        </h1>
-        <p className="text-[14px] text-[var(--text-secondary)] max-w-3xl leading-snug">
-          {scope}
-        </p>
-      </div>
-
-      <div className="no-print flex items-center gap-2 flex-wrap shrink-0">
-        {extraActions}
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="inline-flex items-center gap-1.5 h-9 px-3 text-[13px] font-medium border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] hover:border-[var(--border-strong)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-[background-color,border-color,color] duration-150 whitespace-nowrap cursor-pointer"
-        >
-          {copied ? (
-            <Check className="w-3.5 h-3.5 text-[var(--data-emerald)]" />
-          ) : (
-            <Copy className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+    <header
+      data-testid="report-masthead"
+      className={`${hideOnPrint ? 'no-print ' : ''}sticky top-0 z-20 top-header-surface border-b border-[var(--border-hairline)] shadow-[0_3px_10px_-6px_rgba(0,0,0,0.38)] -mx-3.5 sm:-mx-5 xl:-mx-6 px-3.5 sm:px-5 xl:px-6 min-h-[44px] py-1.5 flex items-center min-w-0`}
+    >
+      <div className="flex flex-wrap md:flex-nowrap items-center justify-between gap-x-3 gap-y-1.5 w-full min-w-0">
+        {/* Sleek M14-style single-row Headline + Inline subtle scope */}
+        <div className="flex items-baseline gap-2.5 min-w-0 flex-1">
+          <h1 className="font-display text-[15.5px] sm:text-[16.5px] font-bold leading-none tracking-[-0.015em] text-[var(--text-primary)] whitespace-nowrap shrink-0">
+            {title}
+          </h1>
+          {scope && (
+            <p
+              title={scope}
+              className="hidden sm:block text-[11.5px] text-[var(--text-muted)] leading-none truncate min-w-0"
+            >
+              · {scope}
+            </p>
           )}
-          <span>{copied ? t('report.copied') : t('report.copyBrief')}</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="inline-flex items-center gap-1.5 h-9 px-3 text-[13px] font-medium border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] hover:border-[var(--border-strong)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-[background-color,border-color,color] duration-150 whitespace-nowrap cursor-pointer"
-        >
-          <Printer className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-          <span>{t('report.printPdf')}</span>
-        </button>
-        {primaryCta && (
+        </div>
+
+        {/* Right-aligned single-row compact toolbar */}
+        <div className="no-print flex items-center gap-1.5 flex-wrap md:flex-nowrap shrink-0 max-w-full justify-start md:justify-end">
+          {extraActions && (
+            <>
+              <div className="flex items-center gap-1.5 shrink-0">{extraActions}</div>
+              <span
+                aria-hidden="true"
+                className="hidden sm:inline-block w-px h-4 bg-[var(--border-hairline)] mx-0.5 shrink-0"
+              />
+            </>
+          )}
           <button
             type="button"
-            onClick={primaryCta.onClick}
-            className="inline-flex items-center gap-1.5 h-9 px-4 text-[13px] font-bold bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] hover:opacity-90 transition-opacity duration-150 whitespace-nowrap cursor-pointer"
+            onClick={handleCopy}
+            title={copied ? t('report.copied') : t('report.copyBrief')}
+            aria-label={copied ? t('report.copied') : t('report.copyBrief')}
+            className="inline-flex items-center gap-1.5 h-7 px-2 rounded-[var(--ui-radius-xs)] text-[11.5px] font-medium border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] hover:border-[var(--border-strong)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-[background-color,border-color,color] duration-150 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <span>{primaryCta.label}</span>
-            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+            {copied ? (
+              <Check className="w-3.5 h-3.5 text-[var(--data-emerald)]" />
+            ) : (
+              <SfDocOnDoc size={13} className="text-[var(--text-muted)]" />
+            )}
+            <span className="hidden xl:inline">{copied ? t('report.copied') : t('report.copyBrief')}</span>
           </button>
-        )}
+          <button
+            type="button"
+            onClick={() => window.print()}
+            title={t('report.printPdf')}
+            aria-label={t('report.printPdf')}
+            className="inline-flex items-center gap-1.5 h-7 px-2 rounded-[var(--ui-radius-xs)] text-[11.5px] font-medium border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] hover:border-[var(--border-strong)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-[background-color,border-color,color] duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <SfPrinter size={13} className="text-[var(--text-muted)]" />
+            <span className="hidden xl:inline">{t('report.printPdf')}</span>
+          </button>
+          {primaryCta && (
+            <button
+              type="button"
+              onClick={primaryCta.onClick}
+              className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[var(--ui-radius-xs)] text-[11.5px] font-bold bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] hover:opacity-90 transition-opacity duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <span>{primaryCta.label}</span>
+              <ArrowRight className="w-3 h-3 shrink-0" />
+            </button>
+          )}
+        </div>
       </div>
     </header>
+  );
+};
+
+/* ============================================================================
+   ACTION-RESULT LOCALITY PRIMITIVES: COMPACT KPI STRIP + WORKSPACE TAB BAR
+   Keeps key metrics compact (~78px) so the primary interactive workspace sits
+   immediately above the fold, and attaches view/tab switchers flush to the
+   workspace container they control (zero scroll gap between action & result).
+   ============================================================================ */
+
+export interface CompactKpiItem {
+  id: string;
+  label: string;
+  value: string | number;
+  sublabel: string;
+  tone?: 'neutral' | 'accent' | 'ok' | 'warn' | 'alert';
+  onClick?: () => void;
+}
+
+export const CompactKpiStrip: React.FC<{
+  items: CompactKpiItem[];
+  className?: string;
+}> = ({ items, className = '' }) => {
+  return (
+    <section
+      data-testid="compact-kpi-strip"
+      className={`grid grid-cols-2 lg:grid-cols-4 gap-2.5 min-w-0 ${className}`}
+    >
+      {items.map((item) => {
+        const isAccent = item.tone === 'accent';
+        const valueColor =
+          item.tone === 'accent'
+            ? 'text-[var(--accent-primary-ink)]'
+            : item.tone === 'alert'
+              ? 'text-[var(--data-coral)]'
+              : item.tone === 'warn'
+                ? 'text-[var(--status-warn)]'
+                : item.tone === 'ok'
+                  ? 'text-[var(--data-emerald)]'
+                  : 'text-[var(--text-primary)]';
+
+        const containerClass = isAccent
+          ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
+          : item.tone === 'alert'
+            ? 'bg-[var(--bg-surface)] border-[var(--data-coral)]/50'
+            : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]';
+
+        const content = (
+          <div className="flex flex-col justify-between gap-1.5 min-w-0 h-full">
+            <div
+              className={`text-[12px] font-semibold truncate ${
+                isAccent ? 'opacity-90' : 'text-[var(--text-muted)]'
+              }`}
+            >
+              {item.label}
+            </div>
+            <div className={`font-display text-[24px] sm:text-[26px] font-bold leading-none tabular-nums truncate ${valueColor}`}>
+              {item.value}
+            </div>
+            <div
+              className={`text-[12px] truncate ${
+                isAccent ? 'opacity-85' : 'text-[var(--text-secondary)]'
+              }`}
+            >
+              {item.sublabel}
+            </div>
+          </div>
+        );
+
+        return item.onClick ? (
+          <button
+            key={item.id}
+            type="button"
+            onClick={item.onClick}
+            className={`interactive-surface overflow-hidden p-3.5 rounded-[var(--ui-radius)] border text-left cursor-pointer min-w-0 ${containerClass}`}
+          >
+            {content}
+          </button>
+        ) : (
+          <div
+            key={item.id}
+            className={`interactive-surface overflow-hidden p-3.5 rounded-[var(--ui-radius)] border min-w-0 ${containerClass}`}
+          >
+            {content}
+          </div>
+        );
+      })}
+    </section>
+  );
+};
+
+export interface WorkspaceTabItem {
+  id: string;
+  label: string;
+  count?: number | string;
+  icon?: React.ReactNode;
+}
+
+export const WorkspaceTabBar: React.FC<{
+  tabs: WorkspaceTabItem[];
+  activeTab: string;
+  onChange: (id: string) => void;
+  rightSlot?: React.ReactNode;
+  ariaLabel?: string;
+}> = ({ tabs, activeTab, onChange, rightSlot, ariaLabel = 'Chuyển chế độ không gian làm việc' }) => {
+  return (
+    <div
+      data-testid="workspace-tab-bar"
+      className="no-print flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-t-[var(--ui-radius)] bg-[var(--bg-elevated)] border border-[var(--border-hairline)] border-b-0"
+    >
+      <div role="tablist" aria-label={ariaLabel} className="flex items-center gap-1 flex-wrap min-w-0">
+        {tabs.map((tab) => {
+          const active = tab.id === activeTab;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              data-testid={`workspace-tab-${tab.id}`}
+              onClick={() => onChange(tab.id)}
+              className={`h-8 px-3 rounded-[var(--ui-radius-xs)] text-[12.5px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                active
+                  ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] shadow-sm'
+                  : 'bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {tab.icon && <span className="shrink-0">{tab.icon}</span>}
+              <span>{tab.label}</span>
+              {tab.count !== undefined && (
+                <span
+                  className={`font-mono-tech text-[11px] tabular-nums px-1.5 py-0.2 rounded-[var(--ui-radius-xs)] ${
+                    active ? 'bg-black/15 text-current' : 'bg-[var(--bg-canvas)] text-[var(--text-muted)]'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {rightSlot && <div className="flex items-center gap-2 flex-wrap shrink-0">{rightSlot}</div>}
+    </div>
   );
 };
 
@@ -144,11 +315,28 @@ export interface BentoKpiSpec {
   onClick?: () => void;
 }
 
+export interface HeroVisualPillar {
+  id: string;
+  label: string;
+  value: string;
+  tone: 'nominal' | 'accent' | 'alert' | 'neutral';
+  onClick?: () => void;
+}
+
+export interface VerdictHeroVisualConfig {
+  imageSrc: string;
+  imageAlt: string;
+  statusLabel: string;
+  statusTone: 'nominal' | 'accent' | 'alert';
+  pillars?: HeroVisualPillar[];
+}
+
 export interface VerdictHeroProps {
   verdictTitle: string;
   verdictBody: string;
   watermark: string;
-  metaItems: { label: string; value: string; copyable?: string; mono?: boolean }[];
+  metaItems: { label: string; value: string; copyable?: string; mono?: boolean; title?: string }[];
+  visualMedia?: VerdictHeroVisualConfig;
   primaryTile: BentoKpiSpec;
   secondaryTile: BentoKpiSpec;
   tertiaryTile: BentoKpiSpec;
@@ -488,12 +676,14 @@ export const VerdictHero: React.FC<VerdictHeroProps> = ({
   verdictBody,
   watermark,
   metaItems,
+  visualMedia,
   primaryTile,
   secondaryTile,
   tertiaryTile,
 }) => {
   const { t } = useI18n();
   const [copiedMeta, setCopiedMeta] = useState<string | null>(null);
+  const [imgFailed, setImgFailed] = useState(false);
 
   const copyMeta = (text: string) => {
     navigator.clipboard?.writeText(text).catch(() => {});
@@ -514,67 +704,211 @@ export const VerdictHero: React.FC<VerdictHeroProps> = ({
     return 'var(--text-muted)';
   };
 
+  const getVisualStatusColor = (tone: 'nominal' | 'accent' | 'alert') => {
+    if (tone === 'alert') return '#fb7185';
+    if (tone === 'accent') return '#fb923c';
+    return '#34d399';
+  };
+
+  const getPillarValueColor = (tone: HeroVisualPillar['tone']) => {
+    if (tone === 'alert') return '#fda4af';
+    if (tone === 'accent') return '#fdba74';
+    if (tone === 'nominal') return '#6ee7b7';
+    return '#f8fafc';
+  };
+
   return (
     <section className="grid grid-cols-1 xl:grid-cols-[1.35fr_1fr] gap-3.5 items-stretch min-w-0">
-      {/* Left: Executive Verdict Editorial Card */}
-      <SpotlightCard
-        className="flex flex-col justify-between p-5 min-w-0"
-        style={{ borderLeft: '3px solid var(--border-strong)' }}
-      >
-        <span
-          aria-hidden="true"
-          className="editorial-watermark font-display font-bold -right-1 -bottom-3 text-[clamp(4.5rem,9vw,8rem)] leading-none tracking-tighter"
-          style={{ color: 'var(--watermark-color)' }}
+      {/* Left: Visual-First Executive Command Centerpiece OR Editorial Verdict Card */}
+      {visualMedia ? (
+        <div
+          data-testid="executive-visual-hero"
+          className="relative overflow-hidden rounded-[var(--ui-radius)] border border-[var(--border-strong)] bg-[#0b0d11] text-slate-50 flex flex-col justify-between p-5 sm:p-6 min-h-[296px] min-w-0"
         >
-          {watermark}
-        </span>
+          {/* Full-bleed Architectural Visual Backdrop with Zero-Broken-Image Fallback */}
+          {!imgFailed ? (
+            <img
+              src={visualMedia.imageSrc}
+              alt={visualMedia.imageAlt}
+              referrerPolicy="no-referrer"
+              onError={() => setImgFailed(true)}
+              className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover object-[76%_50%] opacity-90"
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_82%_45%,rgba(251,146,60,0.16),transparent_52%),linear-gradient(135deg,#0c0f14_0%,#141922_55%,#0b0d11_100%)]"
+            />
+          )}
 
-        <div className="space-y-2.5 min-w-0">
-          <div className="text-[13px] font-semibold text-[var(--text-muted)]">
-            {t('report.verdictTag')}
-          </div>
-          <h2 className="font-display text-[clamp(1.15rem,1.9vw,1.5rem)] font-bold text-[var(--text-primary)] leading-[1.24] text-balance break-words">
-            {verdictTitle}
-          </h2>
-          <p className="text-[14px] text-[var(--text-secondary)] leading-relaxed max-w-2xl">
-            {verdictBody}
-          </p>
-        </div>
+          {/* Measured Multi-Stop Scrims guaranteeing >= 7:1 text legibility while showcasing the right-side vault sculpture */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#090b0f]/95 via-[#090b0f]/76 to-[#090b0f]/18"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090b0f]/92 via-[#090b0f]/15 to-[#090b0f]/35"
+          />
 
-        {/* Bottom Hairline Metadata Strip */}
-        <div className="mt-4 pt-3 border-t border-[var(--border-hairline)] flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-y-1.5 gap-x-5 min-w-0">
-          {metaItems.map((m) => (
-            <div key={m.label} className="flex items-center gap-1.5 text-[13px] min-w-0">
-              <span className="text-[var(--text-muted)] shrink-0">{m.label}:</span>
-              {m.copyable ? (
-                <button
-                  type="button"
-                  onClick={() => copyMeta(m.copyable!)}
-                  title={m.copyable}
-                  className={`inline-flex items-center gap-1 text-[var(--text-primary)] hover:text-[var(--accent-kicker)] truncate min-w-0 cursor-pointer ${
-                    m.mono !== false ? 'font-mono-tech text-[12.5px]' : 'tabular-nums'
-                  }`}
-                >
-                  <span className="truncate">{m.value}</span>
-                  {copiedMeta === m.copyable ? (
-                    <Check className="w-3.5 h-3.5 text-[var(--data-emerald)] shrink-0" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5 opacity-60 shrink-0" />
-                  )}
-                </button>
-              ) : (
-                <span
-                  className={`text-[var(--text-primary)] truncate ${
-                    m.mono ? 'font-mono-tech text-[12.5px]' : 'tabular-nums font-medium'
-                  }`}
-                >
-                  {m.value}
-                </span>
-              )}
+          {/* Top Narrative Block */}
+          <div className="relative z-10 space-y-2.5 max-w-[34rem] min-w-0">
+            <div
+              className="text-[12.5px] font-semibold tracking-[0.01em]"
+              style={{ color: getVisualStatusColor(visualMedia.statusTone) }}
+            >
+              {visualMedia.statusLabel}
             </div>
-          ))}
+            <h2 className="font-display text-[clamp(1.25rem,2.05vw,1.65rem)] font-bold text-slate-50 leading-[1.22] tracking-[-0.015em] text-balance break-words">
+              {verdictTitle}
+            </h2>
+            <p className="text-[13.5px] text-slate-300 leading-relaxed max-w-[46ch]">
+              {verdictBody}
+            </p>
+          </div>
+
+          {/* Middle Interactive 4-Pillar Status Strip + Bottom Clean Metadata */}
+          <div className="relative z-10 mt-6 space-y-3.5 min-w-0">
+            {visualMedia.pillars && visualMedia.pillars.length > 0 && (
+              <div
+                data-testid="executive-hero-pillars"
+                className="grid grid-cols-2 sm:grid-cols-4 gap-2 min-w-0"
+              >
+                {visualMedia.pillars.map((pillar) => (
+                  <button
+                    key={pillar.id}
+                    type="button"
+                    onClick={pillar.onClick}
+                    disabled={!pillar.onClick}
+                    className={`group rounded-[var(--ui-radius-xs)] border border-white/12 bg-[#0b0e14]/78 backdrop-blur-sm px-3 py-2.5 text-left transition-[background-color,border-color,transform] duration-150 min-h-[58px] min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/80 ${
+                      pillar.onClick
+                        ? 'hover:bg-[#141923]/92 hover:border-white/28 cursor-pointer'
+                        : 'cursor-default'
+                    }`}
+                  >
+                    <div className="text-[11.5px] font-medium text-slate-400 group-hover:text-slate-200 truncate">
+                      {pillar.label}
+                    </div>
+                    <div
+                      className="mt-1 font-mono-tech text-[13px] font-bold tabular-nums truncate"
+                      style={{ color: getPillarValueColor(pillar.tone) }}
+                    >
+                      {pillar.value}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Clean Unboxed Hairline Metadata Strip */}
+            <div className="pt-3 border-t border-white/12 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-slate-300 min-w-0">
+              {metaItems.map((m, idx) => (
+                <React.Fragment key={m.label}>
+                  {idx > 0 && (
+                    <span aria-hidden="true" className="text-slate-500 select-none">
+                      ·
+                    </span>
+                  )}
+                  <div
+                    className="inline-flex items-center gap-1.5 min-w-0 max-w-full"
+                    title={m.title ?? m.copyable ?? m.value}
+                  >
+                    <span className="text-slate-400 shrink-0">{m.label}:</span>
+                    {m.copyable ? (
+                      <button
+                        type="button"
+                        onClick={() => copyMeta(m.copyable!)}
+                        title={m.copyable}
+                        className={`inline-flex items-center gap-1 text-slate-100 hover:text-amber-300 truncate min-w-0 cursor-pointer ${
+                          m.mono !== false ? 'font-mono-tech text-[11.5px]' : 'tabular-nums'
+                        }`}
+                      >
+                        <span className="truncate">{m.value}</span>
+                        {copiedMeta === m.copyable ? (
+                          <Check className="w-3 h-3 text-emerald-400 shrink-0" />
+                        ) : (
+                          <Copy className="w-3 h-3 opacity-65 shrink-0" />
+                        )}
+                      </button>
+                    ) : (
+                      <span
+                        className={`text-slate-100 truncate ${
+                          m.mono ? 'font-mono-tech text-[11.5px]' : 'tabular-nums font-medium'
+                        }`}
+                      >
+                        {m.value}
+                      </span>
+                    )}
+                  </div>
+                </React.Fragment>
+              ))}
+            </div>
+          </div>
         </div>
-      </SpotlightCard>
+      ) : (
+        <SpotlightCard
+          className="flex flex-col justify-between p-4 sm:p-5 min-w-0"
+          style={{ borderLeft: '3px solid var(--border-strong)' }}
+        >
+          <span
+            aria-hidden="true"
+            className="editorial-watermark font-display font-bold -right-1 -bottom-3 text-[clamp(4.5rem,9vw,8rem)] leading-none tracking-tighter"
+            style={{ color: 'var(--watermark-color)' }}
+          >
+            {watermark}
+          </span>
+
+          <div className="space-y-2.5 min-w-0">
+            <div className="text-[13px] font-semibold text-[var(--text-muted)]">
+              {t('report.verdictTag')}
+            </div>
+            <h2 className="font-display text-[clamp(1.15rem,1.9vw,1.5rem)] font-bold text-[var(--text-primary)] leading-[1.24] text-balance break-words">
+              {verdictTitle}
+            </h2>
+            <p className="text-[14px] text-[var(--text-secondary)] leading-relaxed max-w-2xl">
+              {verdictBody}
+            </p>
+          </div>
+
+          {/* Bottom Hairline Metadata Strip */}
+          <div className="mt-4 pt-3 border-t border-[var(--border-hairline)] flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-y-1.5 gap-x-5 min-w-0">
+            {metaItems.map((m) => (
+              <div
+                key={m.label}
+                className="flex items-center gap-1.5 text-[13px] min-w-0"
+                title={m.title ?? m.copyable ?? m.value}
+              >
+                <span className="text-[var(--text-muted)] shrink-0">{m.label}:</span>
+                {m.copyable ? (
+                  <button
+                    type="button"
+                    onClick={() => copyMeta(m.copyable!)}
+                    title={m.copyable}
+                    className={`inline-flex items-center gap-1 text-[var(--text-primary)] hover:text-[var(--accent-kicker)] truncate min-w-0 cursor-pointer ${
+                      m.mono !== false ? 'font-mono-tech text-[12.5px]' : 'tabular-nums'
+                    }`}
+                  >
+                    <span className="truncate">{m.value}</span>
+                    {copiedMeta === m.copyable ? (
+                      <Check className="w-3.5 h-3.5 text-[var(--data-emerald)] shrink-0" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5 opacity-60 shrink-0" />
+                    )}
+                  </button>
+                ) : (
+                  <span
+                    className={`text-[var(--text-primary)] truncate ${
+                      m.mono ? 'font-mono-tech text-[12.5px]' : 'tabular-nums font-medium'
+                    }`}
+                  >
+                    {m.value}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </SpotlightCard>
+      )}
 
       {/* Right: 3-Tile Asymmetric Swiss Bento KPI Grid (95/5 Neutral-First + Swiss Scale) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 sm:grid-rows-2 gap-3 min-w-0">

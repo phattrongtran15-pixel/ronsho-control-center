@@ -1,0 +1,275 @@
+{
+  "schemaVersion": "ronsho.ai_platform/v1",
+  "updatedAtUtc": "2026-12-07T13:47:02.963Z",
+  "providers": [
+    {
+      "id": "prov-gemini-server",
+      "displayName": "Google Gemini (RON-SHO Server)",
+      "providerType": "google_gemini",
+      "adapterType": "gemini_sdk",
+      "baseUrl": "https://generativelanguage.googleapis.com",
+      "authMethod": "credential_ref",
+      "credentialRef": "GEMINI_API_KEY",
+      "connectionStatus": "LIVE",
+      "supportedCapabilities": [
+        "chat",
+        "reasoning",
+        "embedding",
+        "structured_output"
+      ],
+      "rateLimitNote": "Theo hạn mức dự án AI Studio",
+      "timeoutMs": 25000,
+      "lastHealthCheckUtc": "2026-12-07T13:47:02.963Z",
+      "lastLatencyMs": 0,
+      "lastError": null,
+      "enabled": true,
+      "evidenceRef": "server.ts#getDefaultAi",
+      "isPaidCloud": false,
+      "isLocalPrivate": false,
+      "builtIn": true
+    },
+    {
+      "id": "prov-ronsho-gateway",
+      "displayName": "RON-SHO Bridge Gateway (:8001)",
+      "providerType": "ronsho_gateway",
+      "adapterType": "ronsho_bridge",
+      "baseUrl": "https://ronaios.tailf358c7.ts.net",
+      "authMethod": "existing_gateway",
+      "credentialRef": "VITE_AIOS_BRIDGE_URL",
+      "connectionStatus": "UNKNOWN",
+      "supportedCapabilities": [
+        "aios_db_read",
+        "a2a_state",
+        "self_health"
+      ],
+      "rateLimitNote": "Local/Tailscale Bridge 15s timeout",
+      "timeoutMs": 15000,
+      "lastHealthCheckUtc": null,
+      "lastLatencyMs": null,
+      "lastError": null,
+      "enabled": true,
+      "evidenceRef": "server.ts#/api/aios-proxy",
+      "isPaidCloud": false,
+      "isLocalPrivate": true,
+      "builtIn": true
+    },
+    {
+      "id": "prov-ollama-local",
+      "displayName": "Ollama Local Runtime",
+      "providerType": "ollama",
+      "adapterType": "ollama_native",
+      "baseUrl": "http://127.0.0.1:11434",
+      "authMethod": "local_endpoint",
+      "credentialRef": "LOCAL_NONE",
+      "connectionStatus": "NOT_CONNECTED",
+      "supportedCapabilities": [
+        "chat",
+        "local_private"
+      ],
+      "rateLimitNote": "Phụ thuộc phần cứng cục bộ",
+      "timeoutMs": 20000,
+      "lastHealthCheckUtc": null,
+      "lastLatencyMs": null,
+      "lastError": null,
+      "enabled": false,
+      "evidenceRef": "adapter:ollama_native",
+      "isPaidCloud": false,
+      "isLocalPrivate": true,
+      "builtIn": false
+    }
+  ],
+  "models": [
+    {
+      "id": "gemini-4-hydrogen",
+      "displayName": "Gemini 4 Hydrogen",
+      "providerId": "prov-gemini-server",
+      "modelFamily": "Gemini 4",
+      "modelType": "multimodal",
+      "inputModalities": [
+        "text",
+        "image",
+        "audio"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "contextWindow": 1000000,
+      "reasoningCapability": true,
+      "toolCalling": true,
+      "structuredOutput": true,
+      "streaming": true,
+      "vision": true,
+      "audio": true,
+      "embedding": false,
+      "imageGeneration": false,
+      "costMetadata": "AI Studio Default Tier (Server)",
+      "availability": "LIVE",
+      "enabled": true,
+      "verificationStatus": "VERIFIED",
+      "sourceReference": "server.ts#runResidentStewardTurn",
+      "isPaid": false,
+      "isLocalPrivate": false
+    },
+    {
+      "id": "gemini-embedding-2",
+      "displayName": "Gemini Embedding 2",
+      "providerId": "prov-gemini-server",
+      "modelFamily": "Gemini Embedding",
+      "modelType": "embedding",
+      "inputModalities": [
+        "text",
+        "image",
+        "audio"
+      ],
+      "outputModalities": [
+        "embedding"
+      ],
+      "contextWindow": null,
+      "reasoningCapability": false,
+      "toolCalling": false,
+      "structuredOutput": false,
+      "streaming": false,
+      "vision": true,
+      "audio": true,
+      "embedding": true,
+      "imageGeneration": false,
+      "costMetadata": "AI Studio Server Embedding",
+      "availability": "LIVE",
+      "enabled": true,
+      "verificationStatus": "VERIFIED",
+      "sourceReference": "server.ts#/api/ai/embed-match",
+      "isPaid": false,
+      "isLocalPrivate": false
+    }
+  ],
+  "routing": {
+    "selectionProfile": "auto",
+    "globalDefaultModelId": "gemini-4-hydrogen",
+    "workspaceDefaults": {
+      "SYSTEM_CONTROL": "gemini-4-hydrogen",
+      "AI_WORKSPACE": "gemini-4-hydrogen",
+      "PROJECTS": "gemini-4-hydrogen"
+    },
+    "agentDefaults": {
+      "agent-ronsho-steward": "gemini-4-hydrogen",
+      "agent-gp07-verifier": "gemini-4-hydrogen"
+    },
+    "taskTypeDefaults": {
+      "ASK": "gemini-4-hydrogen",
+      "CREATE": "gemini-4-hydrogen",
+      "ANALYZE": "gemini-4-hydrogen",
+      "REVIEW": "gemini-4-hydrogen",
+      "PLAN": "gemini-4-hydrogen",
+      "EXECUTE": "gemini-4-hydrogen",
+      "VERIFY": "gemini-4-hydrogen"
+    },
+    "preferredProviderId": "prov-gemini-server",
+    "fallbackModelIds": [],
+    "priority": "quality",
+    "requireIndependentReview": true,
+    "allowAutoFallbackToPaid": false,
+    "blockSensitiveCloudTransfer": true
+  },
+  "agents": [
+    {
+      "id": "agent-ronsho-steward",
+      "name": "RON-SHO Assistant (Người giữ nhà)",
+      "role": "Personal & Operations Workspace Agent",
+      "personality": "concise_operator",
+      "instructions": "Hiểu rõ toàn bộ 3 miền RON-SHO, đối chiếu Evidence trước khi kết luận, phân biệt LIVE / DEMO / UNKNOWN và bảo toàn chủ quyền T4 của anh Ron.",
+      "primaryModelId": "gemini-4-hydrogen",
+      "fallbackModelId": null,
+      "providerId": "prov-gemini-server",
+      "runtimeType": "server_steward",
+      "availableTools": [
+        "self_health_audit",
+        "bridge_health_probe",
+        "a2a_orchestrator",
+        "note_artifact_writer"
+      ],
+      "availableSkills": [
+        "audit-health",
+        "probe-bridge",
+        "dispatch-a2a",
+        "verify-expected",
+        "save-checkpoint"
+      ],
+      "knowledgeSources": [
+        "AIOS.db Snapshot",
+        "M16 Self-Health Contracts",
+        "Steward Memory (4 layers)",
+        "M18 Note AI & Canvas"
+      ],
+      "contextScope": "Toàn bộ 3 miền (System Control · AI Workspace · Projects)",
+      "memoryPolicy": "read_write_pinned",
+      "authorityScope": "T1_READ + T2_SAFE_PROBE (Cấm tự T4 ACCEPT / xóa production)",
+      "automationTriggers": [
+        "trig-health-check"
+      ],
+      "maxRequestsPerHour": 120,
+      "enabled": true
+    },
+    {
+      "id": "agent-gp07-verifier",
+      "name": "Independent Verifier (GP-07)",
+      "role": "Expected vs Actual & Evidence Auditor",
+      "personality": "strict_auditor",
+      "instructions": "Chuyên đối chiếu Kỳ vọng vs Thực tế, phát hiện thiếu Evidence, đánh dấu UNKNOWN != PASS và không bao giờ tự nghiệm thu thay người phê duyệt.",
+      "primaryModelId": "gemini-4-hydrogen",
+      "fallbackModelId": null,
+      "providerId": "prov-gemini-server",
+      "runtimeType": "a2a_actor",
+      "availableTools": [
+        "self_health_audit",
+        "agent_card_validator",
+        "expected_actual_diff"
+      ],
+      "availableSkills": [
+        "verify-expected",
+        "validate-agent-card",
+        "audit-health"
+      ],
+      "knowledgeSources": [
+        "GP-07 Verifier Queue",
+        "Core Blocks SHA Audit",
+        "A2A Protocol Cards"
+      ],
+      "contextScope": "Verification & Governance Scope",
+      "memoryPolicy": "read_only",
+      "authorityScope": "T2_VERIFICATION_PROPOSAL (Không tự sửa Policy)",
+      "automationTriggers": [],
+      "maxRequestsPerHour": 60,
+      "enabled": true
+    }
+  ],
+  "triggers": [
+    {
+      "id": "trig-health-check",
+      "name": "Tự kiểm tra 5-Trụ khi mở phiên làm việc",
+      "triggerType": "event",
+      "condition": "Khi Bridge chuyển trạng thái hoặc mở M16 Self-Health",
+      "actionSkillId": "audit-health",
+      "requiresHumanApproval": false,
+      "enabled": true,
+      "lastRunUtc": null,
+      "lastOutcome": "NEVER_RUN"
+    },
+    {
+      "id": "trig-drift-alert",
+      "name": "Cảnh báo lệch SHA Core Blocks (B01–B10)",
+      "triggerType": "event",
+      "condition": "Khi phát hiện Block comparison === DRIFT",
+      "actionSkillId": "verify-expected",
+      "requiresHumanApproval": true,
+      "enabled": true,
+      "lastRunUtc": null,
+      "lastOutcome": "NEVER_RUN"
+    }
+  ],
+  "budget": {
+    "monthlyBudgetUsd": null,
+    "dailyRequestCap": 300,
+    "warnAtPercent": 80,
+    "blockPaidWhenExceeded": true
+  }
+}

@@ -2,7 +2,13 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { DEMO_SNAPSHOT } from '../data/demoSnapshot';
 import { normalizeExternalSnapshot } from '../data/adapter';
 import { useSettings } from './SettingsContext';
+import { useAiosAdapter } from './AiosAdapterContext';
 import { useGlobalShortcuts } from '../hooks/useGlobalShortcuts';
+import {
+  CANONICAL_MODULE_TAXONOMY,
+  type ModuleClusterId,
+  type WorkspaceDomainId,
+} from '../data/moduleTaxonomy';
 import type {
   ControlCenterSnapshot,
   DensityMode,
@@ -14,7 +20,10 @@ import type {
 export interface ModuleMetadata {
   id: ModuleId;
   code: string;
+  domainId: string;
+  workspaceDomain: WorkspaceDomainId;
   reportCode: string;
+  clusterId: ModuleClusterId;
   label: string;
   shortLabel: string;
   group: string;
@@ -22,127 +31,41 @@ export interface ModuleMetadata {
   description: string;
 }
 
-export const MODULE_CATALOG: ModuleMetadata[] = [
-  {
-    id: 'M01_EXECUTIVE',
-    code: '01',
-    reportCode: 'RPT-01',
-    label: 'Executive Command Overview',
-    shortLabel: 'Executive',
-    group: 'Điều hành & Quyết định',
-    groupKey: 'group.exec',
-    description: 'Toàn cảnh vận hành RON AIOS, ma trận trạng thái Work, 10 Core Blocks và One Next Action.',
-  },
-  {
-    id: 'M02_DECISIONS',
-    code: '02',
-    reportCode: 'RPT-02',
-    label: 'Sovereign Decision Center',
-    shortLabel: 'Decisions',
-    group: 'Điều hành & Quyết định',
-    groupKey: 'group.exec',
-    description: 'Hồ sơ quyết định tối cao chờ Ron phê duyệt, đối soát xung đột luật và bằng chứng.',
-  },
-  {
-    id: 'M03_WORK',
-    code: '03',
-    reportCode: 'RPT-03',
-    label: 'Mission & Work Control',
-    shortLabel: 'Work Control',
-    group: 'Sản xuất & Thực thi',
-    groupKey: 'group.prod',
-    description: 'Đăng bộ 170 Work theo Register, Kanban, Dependency DAG và Checkpoint & Handoff.',
-  },
-  {
-    id: 'M04_AI_FLEET',
-    code: '04',
-    reportCode: 'RPT-04',
-    label: 'AI Fleet & Session Control',
-    shortLabel: 'AI Fleet',
-    group: 'Sản xuất & Thực thi',
-    groupKey: 'group.prod',
-    description: 'Bảng điều khiển đội tàu AI đa bề mặt (WEB/APP/CLI/DAEMON), ngưỡng ngữ cảnh và nối ca.',
-  },
-  {
-    id: 'M05_SAFETY_LOCKS',
-    code: '05',
-    reportCode: 'RPT-05',
-    label: 'Safety, File Lock & Conflict',
-    shortLabel: 'Safety & Locks',
-    group: 'An ninh, Vận hành & Kiểm định',
-    groupKey: 'group.ops',
-    description: 'Đăng bộ khóa file FCFS, fencing token, tường lửa 6 chính sách B03 và nhật ký xung đột.',
-  },
-  {
-    id: 'M06_RUNTIME_OPS',
-    code: '06',
-    reportCode: 'RPT-06',
-    label: 'Runtime Operations Center',
-    shortLabel: 'Runtime Ops',
-    group: 'An ninh, Vận hành & Kiểm định',
-    groupKey: 'group.ops',
-    description: 'Giám sát sức khỏe ngữ nghĩa vs HTTP reachability, dual probe cổng dịch vụ và sự cố.',
-  },
-  {
-    id: 'M07_VERIFICATION',
-    code: '07',
-    reportCode: 'RPT-07',
-    label: 'Independent Verification (GP-07)',
-    shortLabel: 'Verification',
-    group: 'An ninh, Vận hành & Kiểm định',
-    groupKey: 'group.ops',
-    description: 'Kiểm soát chất lượng độc lập khác họ mô hình, phân tách DONE ≠ VERIFIED ≠ ACCEPTED.',
-  },
-  {
-    id: 'M08_ARCHITECTURE',
-    code: '08',
-    reportCode: 'RPT-08',
-    label: 'Living Architecture & Intelligence',
-    shortLabel: 'Architecture',
-    group: 'Kiến trúc, Tài sản & Tri thức',
-    groupKey: 'group.arch',
-    description: 'Bản đồ 4 tầng T1–T4, C4, 10 Core Blocks, bộ nhớ 5 tầng, 9 Zone Contracts và kiểm kê vật lý.',
-  },
-  {
-    id: 'M09_ASSETS',
-    code: '09',
-    reportCode: 'RPT-09',
-    label: 'Asset, Capability & Evidence',
-    shortLabel: 'Assets & Skills',
-    group: 'Kiến trúc, Tài sản & Tri thức',
-    groupKey: 'group.arch',
-    description: '8 tài sản gốc Hub 5174, 350 Skill Cards vật lý, schema chuẩn và đối chiếu 3 loại hash.',
-  },
-  {
-    id: 'M10_KNOWLEDGE',
-    code: '10',
-    reportCode: 'RPT-10',
-    label: 'Knowledge & Operator Workspace',
-    shortLabel: 'Knowledge & OW',
-    group: 'Kiến trúc, Tài sản & Tri thức',
-    groupKey: 'group.arch',
-    description: 'Danh mục 24 Operational Workflows (OW01–OW24), Hiến chương, SOP, Playbook và Handover.',
-  },
-  {
-    id: 'M11_REPORTS',
-    code: '11',
-    reportCode: 'RPT-11',
-    label: 'Report & Multimedia Studio',
-    shortLabel: 'Reports Studio',
-    group: 'Báo cáo & Trình bày',
-    groupKey: 'group.rep',
-    description: 'Tạo 7 chế độ báo cáo có provenance trên Desktop, Mobile, 16:9, Print A4 và xuất HTML/CSV/JSON/PDF.',
-  },
-];
+export const MODULE_CATALOG: ModuleMetadata[] = [...CANONICAL_MODULE_TAXONOMY];
+
+/**
+ * Backward-compatible alias resolution for merged legacy module IDs.
+ * Keeps all cross-links, keyboard shortcuts, and existing unit tests 100% functional.
+ */
+export function resolveCanonicalModuleRoute(moduleId: ModuleId): {
+  moduleId: ModuleId;
+  subTab: string | null;
+} {
+  if (moduleId === 'M07_VERIFICATION') {
+    return { moduleId: 'M02_DECISIONS', subTab: 'GP07' };
+  }
+  if (moduleId === 'M05_SAFETY_LOCKS') {
+    return { moduleId: 'M06_RUNTIME_OPS', subTab: 'SECURITY' };
+  }
+  if (moduleId === 'M09_ASSETS') {
+    return { moduleId: 'M08_ARCHITECTURE', subTab: 'ASSETS' };
+  }
+  if (moduleId === 'M13_A2A_FLEET_COMMAND') {
+    return { moduleId: 'M04_AI_FLEET', subTab: 'A2A_COMMAND' };
+  }
+  return { moduleId, subTab: null };
+}
 
 interface HistoryEntry {
   moduleId: ModuleId;
   selection: InspectorSelection | null;
+  subTab?: string | null;
 }
 
 interface ControlCenterContextValue {
   snapshot: ControlCenterSnapshot;
   activeModule: ModuleId;
+  activeSubTab: string | null;
   selection: InspectorSelection | null;
   inspectorOpen: boolean;
   inspectorWidth: number;
@@ -159,7 +82,12 @@ interface ControlCenterContextValue {
   isRefreshing: boolean;
   canGoBack: boolean;
   canGoForward: boolean;
-  navigate: (moduleId: ModuleId, nextSelection?: InspectorSelection | null, openInspector?: boolean) => void;
+  navigate: (
+    moduleId: ModuleId,
+    nextSelection?: InspectorSelection | null,
+    openInspector?: boolean,
+    subTabOverride?: string | null
+  ) => void;
   selectEntity: (sel: InspectorSelection | null, openInspector?: boolean) => void;
   goBack: () => void;
   goForward: () => void;
@@ -214,10 +142,21 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
     toggleDarkLight,
   } = useSettings();
 
-  const [snapshot, setSnapshot] = useState<ControlCenterSnapshot>(DEMO_SNAPSHOT);
-  const [history, setHistory] = useState<HistoryEntry[]>(() => [
-    { moduleId: settings.defaultLandingModule || 'M01_EXECUTIVE', selection: null },
-  ]);
+  const {
+    config: bridgeConfig,
+    liveSnapshot,
+    isHydratingLive,
+    refreshLiveSnapshot,
+  } = useAiosAdapter();
+
+  const [localSnapshot, setLocalSnapshot] = useState<ControlCenterSnapshot>(DEMO_SNAPSHOT);
+  const snapshot: ControlCenterSnapshot =
+    bridgeConfig.mode === 'LIVE' && liveSnapshot ? liveSnapshot : localSnapshot;
+  const setSnapshot = setLocalSnapshot;
+  const [history, setHistory] = useState<HistoryEntry[]>(() => {
+    const initRoute = resolveCanonicalModuleRoute(settings.defaultLandingModule || 'M01_EXECUTIVE');
+    return [{ moduleId: initRoute.moduleId, selection: null, subTab: initRoute.subTab }];
+  });
   const [historyIndex, setHistoryIndex] = useState(0);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [inspectorWidth, setInspectorWidthState] = useState<number>(() =>
@@ -237,8 +176,13 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const currentEntry = history[historyIndex] ?? { moduleId: 'M01_EXECUTIVE' as ModuleId, selection: null };
+  const currentEntry = history[historyIndex] ?? {
+    moduleId: 'M01_EXECUTIVE' as ModuleId,
+    selection: null,
+    subTab: null,
+  };
   const activeModule = currentEntry.moduleId;
+  const activeSubTab = currentEntry.subTab ?? null;
   const selection = currentEntry.selection;
 
   const density: DensityMode = presentationMode
@@ -248,7 +192,15 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
       : settings.layoutDensity;
 
   const navigate = useCallback(
-    (moduleId: ModuleId, nextSelection?: InspectorSelection | null, openInspector?: boolean) => {
+    (
+      rawModuleId: ModuleId,
+      nextSelection?: InspectorSelection | null,
+      openInspector?: boolean,
+      subTabOverride?: string | null
+    ) => {
+      const resolved = resolveCanonicalModuleRoute(rawModuleId);
+      const moduleId = resolved.moduleId;
+      const subTab = subTabOverride !== undefined ? subTabOverride : resolved.subTab;
       const resolvedSelection = nextSelection === undefined ? selection : nextSelection;
       setHistory((prev) => {
         const sliced = prev.slice(0, historyIndex + 1);
@@ -256,12 +208,13 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
         if (
           last &&
           last.moduleId === moduleId &&
+          (last.subTab ?? null) === subTab &&
           last.selection?.id === resolvedSelection?.id &&
           last.selection?.type === resolvedSelection?.type
         ) {
           return sliced;
         }
-        return [...sliced, { moduleId, selection: resolvedSelection }];
+        return [...sliced, { moduleId, selection: resolvedSelection, subTab }];
       });
       setHistoryIndex((prev) => {
         const sliced = history.slice(0, prev + 1);
@@ -269,6 +222,7 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
         if (
           last &&
           last.moduleId === moduleId &&
+          (last.subTab ?? null) === subTab &&
           last.selection?.id === resolvedSelection?.id &&
           last.selection?.type === resolvedSelection?.type
         ) {
@@ -478,6 +432,10 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const refreshSnapshot = useCallback(async () => {
+    if (bridgeConfig.mode === 'LIVE') {
+      await refreshLiveSnapshot();
+      return;
+    }
     if (snapshot.meta.dataMode === 'CONNECTED') {
       await connectToEndpoint(snapshot.meta.connectedBaseUrl);
       return;
@@ -493,7 +451,7 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
       },
     }));
     setIsRefreshing(false);
-  }, [connectToEndpoint, snapshot.meta.connectedBaseUrl, snapshot.meta.dataMode]);
+  }, [bridgeConfig.mode, connectToEndpoint, refreshLiveSnapshot, snapshot.meta.connectedBaseUrl, snapshot.meta.dataMode]);
 
   // Honor Auto-Refresh Interval in CONNECTED mode
   useEffect(() => {
@@ -532,6 +490,7 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
     () => ({
       snapshot,
       activeModule,
+      activeSubTab,
       selection,
       inspectorOpen,
       inspectorWidth,
@@ -545,7 +504,7 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
       favorites,
       commandPaletteOpen,
       importModalOpen,
-      isRefreshing,
+      isRefreshing: isRefreshing || isHydratingLive,
       canGoBack: historyIndex > 0,
       canGoForward: historyIndex < history.length - 1,
       navigate,
@@ -573,6 +532,7 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
     [
       snapshot,
       activeModule,
+      activeSubTab,
       selection,
       inspectorOpen,
       inspectorWidth,
@@ -587,6 +547,7 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
       commandPaletteOpen,
       importModalOpen,
       isRefreshing,
+      isHydratingLive,
       historyIndex,
       history.length,
       navigate,
@@ -620,5 +581,6 @@ export function useControlCenter(): ControlCenterContextValue {
 }
 
 export function getModuleMeta(id: ModuleId): ModuleMetadata {
-  return MODULE_CATALOG.find((m) => m.id === id) || MODULE_CATALOG[0];
+  const canonical = resolveCanonicalModuleRoute(id).moduleId;
+  return MODULE_CATALOG.find((m) => m.id === canonical) || MODULE_CATALOG[0];
 }

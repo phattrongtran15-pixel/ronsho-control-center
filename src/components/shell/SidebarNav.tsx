@@ -1,59 +1,63 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity,
-  BookOpen,
-  Bot,
-  CheckSquare,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
-  Cpu,
   Database,
   Download,
-  FileBarChart2,
-  FolderArchive,
   Globe,
-  KanbanSquare,
   Keyboard,
-  LayoutDashboard,
   LogIn,
   LogOut,
   Maximize2,
   Minimize2,
   Moon,
-  Palette,
   RefreshCw,
-  Scale,
-  Settings,
-  ShieldCheck,
   Star,
   Sun,
 } from 'lucide-react';
 import { BrandLogo } from '../BrandLogo';
 import { MODULE_CATALOG, useControlCenter } from '../../state/ControlCenterContext';
+import {
+  WORKSPACE_DOMAINS,
+  getClustersByDomain,
+  getModuleWorkspaceDomain,
+  getWorkspaceDomainMeta,
+  type WorkspaceDomainId,
+} from '../../data/moduleTaxonomy';
 import { useSettings } from '../../state/SettingsContext';
 import { useAuth } from '../../state/AuthContext';
 import { useI18n } from '../../i18n/I18nContext';
+import {
+  renderAppleModuleIcon,
+  SfAppleCpu,
+  SfGearShape,
+  SfMagnifyingGlass,
+  SfMotionSparkle,
+  SfPaintPalette,
+  SfProjectFolder,
+  SfSquareGrid,
+} from '../icons/AppleSymbols';
+import { PROJECT_HUB_CHANGE_EVENT, readStoredProjectCount } from '../../data/projectHub';
+import { useAiosAdapter } from '../../state/AiosAdapterContext';
 import type { ModuleId } from '../../types/controlCenter';
 
-const MODULE_ICONS: Record<ModuleId, React.ReactNode> = {
-  M01_EXECUTIVE: <LayoutDashboard className="w-4 h-4 shrink-0" />,
-  M02_DECISIONS: <Scale className="w-4 h-4 shrink-0" />,
-  M03_WORK: <KanbanSquare className="w-4 h-4 shrink-0" />,
-  M04_AI_FLEET: <Bot className="w-4 h-4 shrink-0" />,
-  M05_SAFETY_LOCKS: <ShieldCheck className="w-4 h-4 shrink-0" />,
-  M06_RUNTIME_OPS: <Activity className="w-4 h-4 shrink-0" />,
-  M07_VERIFICATION: <CheckSquare className="w-4 h-4 shrink-0" />,
-  M08_ARCHITECTURE: <Cpu className="w-4 h-4 shrink-0" />,
-  M09_ASSETS: <FolderArchive className="w-4 h-4 shrink-0" />,
-  M10_KNOWLEDGE: <BookOpen className="w-4 h-4 shrink-0" />,
-  M11_REPORTS: <FileBarChart2 className="w-4 h-4 shrink-0" />,
-};
+function renderDomainIcon(domainId: WorkspaceDomainId, size = 18): React.ReactNode {
+  switch (domainId) {
+    case 'REPORTS':
+      return <SfSquareGrid size={size} />;
+    case 'AI_WORKSPACE':
+      return <SfAppleCpu size={size} />;
+    case 'PROJECTS':
+      return <SfProjectFolder size={size} />;
+  }
+}
 
 export const SidebarNav: React.FC = () => {
   const { locale, toggleLocale, t, bi } = useI18n();
   const { settings, openSettings, openShortcutsOverlay, exportConfigJson } = useSettings();
   const { user, signInWithGoogle, signOutUser } = useAuth();
+  const { diagnosticReport, config: bridgeConfig, connectionBadge, adapter } = useAiosAdapter();
   const {
     snapshot,
     activeModule,
@@ -69,12 +73,50 @@ export const SidebarNav: React.FC = () => {
     toggleTheme,
     toggleDeepFocusMode,
     togglePresentationMode,
+    setCommandPaletteOpen,
     setImportModalOpen,
     refreshSnapshot,
   } = useControlCenter();
 
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [liveProjectCount, setLiveProjectCount] = useState<number>(() => readStoredProjectCount());
   const profilePopoverRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const syncCount = () => {
+      if (bridgeConfig.mode === 'LIVE' && connectionBadge === 'LIVE_AIOS_DB') {
+        void adapter.listProjects().then((env) => {
+          if (!cancelled && env.ok && env.source === 'aios_db' && Array.isArray(env.data)) {
+            setLiveProjectCount(env.data.length);
+          }
+        });
+      } else {
+        setLiveProjectCount(readStoredProjectCount());
+      }
+    };
+    syncCount();
+    window.addEventListener(PROJECT_HUB_CHANGE_EVENT, syncCount);
+    window.addEventListener('storage', syncCount);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(PROJECT_HUB_CHANGE_EVENT, syncCount);
+      window.removeEventListener('storage', syncCount);
+    };
+  }, [adapter, bridgeConfig.mode, connectionBadge]);
+
+  const activeDomain: WorkspaceDomainId = useMemo(
+    () => getModuleWorkspaceDomain(activeModule),
+    [activeModule]
+  );
+  const activeDomainMeta = useMemo(
+    () => getWorkspaceDomainMeta(activeDomain),
+    [activeDomain]
+  );
+  const activeClusters = useMemo(
+    () => getClustersByDomain(activeDomain),
+    [activeDomain]
+  );
 
   useEffect(() => {
     if (!profileMenuOpen) return;
@@ -107,6 +149,11 @@ export const SidebarNav: React.FC = () => {
     [snapshot.gaps]
   );
 
+  const p0RiskDecisions = useMemo(
+    () => snapshot.decisions.filter((d) => d.priority === 'P0').length,
+    [snapshot.decisions]
+  );
+
   const shortVersion = useMemo(() => {
     const base = snapshot.meta.version.split('-')[0] || snapshot.meta.version;
     return base.startsWith('v') ? base : `v${base}`;
@@ -114,221 +161,459 @@ export const SidebarNav: React.FC = () => {
 
   const statusTag = useMemo(() => {
     if (snapshot.meta.freshness === 'STALE') return 'Stale';
-    if (snapshot.meta.dataMode === 'CONNECTED') return bi('Trực tiếp', 'Live');
-    if (snapshot.meta.dataMode === 'IMPORTED') return bi('Đã nhập', 'Imported');
+    if (snapshot.meta.dataMode === 'CONNECTED') return bi('Live', 'Live');
+    if (snapshot.meta.dataMode === 'IMPORTED') return bi('Nhập', 'Imported');
     return 'Fixture';
   }, [snapshot.meta.dataMode, snapshot.meta.freshness, bi]);
+
+  const hasDegradedService = useMemo(
+    () => snapshot.services.some((s) => s.semanticStatus === 'DEGRADED' || s.semanticStatus === 'ERROR_404'),
+    [snapshot.services]
+  );
+
+  const getDomainAlertCount = (domainId: WorkspaceDomainId): { text: string; critical?: boolean } | null => {
+    if (domainId === 'REPORTS' && p0RiskDecisions > 0) {
+      return { text: `${p0RiskDecisions}`, critical: true };
+    }
+    if (domainId === 'AI_WORKSPACE') {
+      return { text: `${snapshot.sessions.length}` };
+    }
+    if (domainId === 'PROJECTS' && liveProjectCount > 0) {
+      return { text: `${liveProjectCount}` };
+    }
+    return null;
+  };
 
   const getMetricSuffix = (id: ModuleId): { text: string; warn?: boolean; critical?: boolean } | null => {
     switch (id) {
       case 'M02_DECISIONS':
-        return { text: `${snapshot.counts.needsRon}`, warn: snapshot.counts.needsRon > 0 };
+        return { text: `${p0RiskDecisions}`, critical: p0RiskDecisions > 0 };
       case 'M03_WORK':
         return { text: `${snapshot.counts.totalWorks}` };
       case 'M04_AI_FLEET':
-        return { text: `${snapshot.sessions.length}` };
+        return { text: `${snapshot.sessions.length} AI` };
       case 'M05_SAFETY_LOCKS':
         return { text: `${p0GapCount}`, critical: p0GapCount > 0 };
       case 'M06_RUNTIME_OPS':
-        return { text: 'DEG', critical: true };
-      case 'M07_VERIFICATION':
-        return { text: `${snapshot.counts.openVerifierQueue}` };
+        return hasDegradedService ? { text: 'DEG', critical: true } : { text: 'OK' };
       case 'M08_ARCHITECTURE':
-        return { text: `${snapshot.counts.coreBlocks}` };
-      case 'M09_ASSETS':
-        return { text: `${snapshot.counts.hubAssets}` };
+        return { text: `${snapshot.blocks.length} Blk` };
       case 'M10_KNOWLEDGE':
-        return { text: `${snapshot.workflows.length}` };
+        return { text: `${snapshot.workflows.length} OW` };
+      case 'M12_A2A_INSPECTOR':
+        return { text: 'A2A' };
+      case 'M14_AGENT_LIVE_TRACE':
+        return { text: 'SSE' };
+      case 'M15_PROJECT_HUB':
+        return { text: liveProjectCount > 0 ? `${liveProjectCount}` : bi('Trống', 'Empty') };
+      case 'M16_SELF_HEALTH':
+        if (diagnosticReport.sick_count > 0) {
+          return { text: `${diagnosticReport.sick_count} ${bi('lỗi', 'sick')}`, critical: true };
+        }
+        if (diagnosticReport.degraded_count > 0) {
+          return { text: `${diagnosticReport.degraded_count} warn`, warn: true };
+        }
+        return { text: bridgeConfig.mode === 'LIVE' ? 'LIVE' : 'MOCK' };
+      case 'M17_AI_STEWARD':
+        return { text: 'AI' };
+      case 'M18_AI_NOTES':
+        return { text: 'Note' };
       default:
         return null;
     }
   };
 
-  const groupKeys = Array.from(new Set(MODULE_CATALOG.map((m) => m.groupKey)));
   const favoriteItems = MODULE_CATALOG.filter((m) => favorites.includes(m.id));
   const collapsed = sidebarCollapsed;
 
+  const handleSelectDomain = (domainId: WorkspaceDomainId) => {
+    if (domainId === activeDomain && collapsed) {
+      setSidebarCollapsed(false);
+      return;
+    }
+    const meta = getWorkspaceDomainMeta(domainId);
+    navigate(meta.defaultModuleId, null, false);
+    if (collapsed) {
+      setSidebarCollapsed(false);
+    }
+  };
+
   return (
     <aside
+      data-testid="ronsho-two-tier-sidebar"
       className={`no-print hidden md:block shrink-0 border-r border-[var(--border-hairline)] transition-[width] duration-150 ${
-        collapsed ? 'w-14' : 'w-[240px] xl:w-[252px]'
+        collapsed ? 'w-[54px]' : 'w-[232px] xl:w-[242px]'
       }`}
     >
-      <div className="sticky top-0 h-screen flex flex-col bg-[var(--bg-surface)]">
-        {/* Standardized Sidebar Brand Header (h-14 flush with CommandBar hairline) */}
+      <div className="sticky top-0 h-screen flex bg-[var(--bg-surface)]">
+        {/* TIER 1 · FAR-LEFT SCALABLE WORKSPACE DOMAIN RAIL */}
         <div
-          data-testid="sidebar-brand-header"
-          className={`h-14 border-b border-[var(--border-hairline)] flex items-center shrink-0 ${
-            collapsed ? 'justify-center px-0' : 'justify-between gap-2 px-3.5'
-          }`}
+          data-testid="workspace-domain-rail"
+          className="w-[54px] shrink-0 h-full flex flex-col items-center bg-[var(--bg-canvas)] border-r border-[var(--border-hairline)]"
         >
-          <button
-            type="button"
-            onClick={() => navigate('M01_EXECUTIVE')}
-            aria-label="RON-SHO Control Center Home"
-            className="inline-flex items-center min-w-0 text-left hover:opacity-85 transition-opacity cursor-pointer"
-          >
-            <BrandLogo
-              compact={collapsed}
-              size={collapsed ? 26 : 28}
-              versionTag={shortVersion}
-              statusLabel={statusTag}
-            />
-          </button>
-
-          {!collapsed && (
+          {/* Brand Emblem (flush h-11 with slim CommandBar) */}
+          <div className="h-11 w-full border-b border-[var(--border-hairline)] flex items-center justify-center shrink-0">
             <button
               type="button"
-              onClick={() => setSidebarCollapsed(true)}
-              aria-label="Collapse sidebar"
-              title={bi('Thu gọn thanh bên', 'Collapse sidebar')}
-              className="w-7 h-7 inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors shrink-0 cursor-pointer"
+              onClick={() => navigate('M01_EXECUTIVE')}
+              aria-label="RONSHO-CENTER CONTROL Home"
+              title="RONSHO-CENTER CONTROL"
+              className="w-8 h-8 rounded-[9px] inline-flex items-center justify-center hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <BrandLogo compact size={24} />
             </button>
-          )}
+          </div>
+
+          {/* 3 Scalable Top-Level Domains */}
+          <nav
+            aria-label={bi('Miền chức năng chính', 'Primary workspace domains')}
+            className="flex-1 w-full py-2.5 px-1.5 flex flex-col items-center gap-2 overflow-y-auto"
+          >
+            {/* Quick Global Search trigger when sidebar is collapsed */}
+            {collapsed && (
+              <button
+                type="button"
+                data-testid="sidebar-rail-search"
+                onClick={() => setCommandPaletteOpen(true)}
+                aria-label="Command Palette (Ctrl+K)"
+                title={`${bi('Tìm toàn hệ thống', 'Global Search')} (Ctrl+K)`}
+                className="w-9 h-9 rounded-[9px] inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] border border-[var(--border-hairline)] transition-colors cursor-pointer"
+              >
+                <SfMagnifyingGlass size={15} />
+              </button>
+            )}
+
+            {WORKSPACE_DOMAINS.map((domain) => {
+              const isSelected = domain.id === activeDomain;
+              const badge = getDomainAlertCount(domain.id);
+              const domainLabel = bi(domain.labelVi, domain.labelEn);
+              const domainTagline = bi(domain.taglineVi, domain.taglineEn);
+              return (
+                <button
+                  key={domain.id}
+                  type="button"
+                  data-testid={`domain-rail-btn-${domain.id}`}
+                  onClick={() => handleSelectDomain(domain.id)}
+                  aria-current={isSelected ? 'true' : undefined}
+                  title={`${domainLabel} — ${domainTagline}`}
+                  className={`relative w-full py-2 px-1 rounded-[10px] flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
+                    isSelected
+                      ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] shadow-sm'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
+                  }`}
+                >
+                  {renderDomainIcon(domain.id, 18)}
+                  <span className="font-mono-tech text-[9.5px] font-bold tracking-[0.06em] leading-none">
+                    {domain.shortCode}
+                  </span>
+                  {badge && !isSelected && (
+                    <span
+                      className={`absolute top-1 right-1 min-w-[15px] h-[15px] px-1 rounded-full font-mono-tech text-[8.5px] font-bold inline-flex items-center justify-center tabular-nums ${
+                        badge.critical
+                          ? 'bg-[var(--data-coral)] text-white'
+                          : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border border-[var(--border-hairline)]'
+                      }`}
+                    >
+                      {badge.text}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+
+            {/* Expand Drawer Button when Tier-2 is collapsed */}
+            {collapsed && (
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed(false)}
+                aria-label="Expand domain panel"
+                title={bi('Mở rộng danh mục miền', 'Expand domain sidebar')}
+                className="mt-1 w-9 h-9 rounded-[9px] inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] border border-[var(--border-hairline)] transition-colors cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            )}
+          </nav>
+
+          {/* Bottom Rail Utilities — EXACT h-[92px] matching Tier 2 footer seam */}
+          <div
+            data-testid="sidebar-tier1-footer"
+            className="w-full h-[92px] px-1.5 border-t border-[var(--border-hairline)] flex flex-col items-center justify-center gap-1.5 shrink-0"
+          >
+            <button
+              type="button"
+              onClick={() => openSettings('general')}
+              aria-label={`${t('nav.settings')} (Ctrl+,)`}
+              title={`${t('nav.settings')} (Ctrl+,)`}
+              className="w-9 h-9 rounded-[9px] inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] transition-colors cursor-pointer"
+            >
+              <SfGearShape size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setProfileMenuOpen((v) => !v)}
+              aria-expanded={profileMenuOpen}
+              aria-label={`${settings.profile.displayName} · ${t('nav.settings')}`}
+              title={`${settings.profile.displayName} · ${bi('Tiện ích nhanh', 'Quick utilities')}`}
+              className="w-9 h-9 rounded-[9px] inline-flex items-center justify-center font-mono-tech text-[11px] font-bold transition-opacity hover:opacity-90 cursor-pointer"
+              style={{
+                backgroundColor: 'var(--accent-primary)',
+                color: 'var(--accent-primary-ink)',
+              }}
+            >
+              {initials}
+            </button>
+          </div>
         </div>
 
-        {/* Expand control when sidebar is collapsed */}
-        {collapsed && (
-          <div className="h-9 border-b border-[var(--border-hairline)] flex items-center justify-center shrink-0">
-            <button
-              type="button"
-              onClick={() => setSidebarCollapsed(false)}
-              aria-label="Expand sidebar"
-              title={bi('Mở rộng thanh bên', 'Expand sidebar')}
-              className="w-8 h-7 inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+        {/* TIER 2 · CONTEXTUAL DOMAIN NAVIGATION PANEL */}
+        {!collapsed && (
+          <div
+            data-testid="workspace-domain-panel"
+            className="flex-1 min-w-0 h-full flex flex-col bg-[var(--bg-surface)]"
+          >
+            {/* Active Domain Header (h-11 flush with slim CommandBar hairline) */}
+            <div
+              data-testid="sidebar-brand-header"
+              className="h-11 border-b border-[var(--border-hairline)] px-3 flex items-center justify-between gap-2 shrink-0"
             >
-              <ChevronRight className="w-4 h-4" />
-            </button>
+              <div className="min-w-0 flex-1 flex items-center gap-1.5">
+                <span className="text-[13px] font-bold text-[var(--text-primary)] truncate leading-none">
+                  {bi(activeDomainMeta.labelVi, activeDomainMeta.labelEn)}
+                </span>
+                <span className="font-mono-tech text-[9.5px] text-[var(--text-muted)] shrink-0">
+                  {shortVersion}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed(true)}
+                aria-label="Collapse sidebar"
+                title={bi('Thu gọn bảng danh mục', 'Collapse domain sidebar')}
+                className="w-7 h-7 rounded-[7px] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors shrink-0 cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Global System Search Bar (Anchored inside Sidebar for entire RONSHO-CENTER) */}
+            <div className="px-2.5 pt-2.5 pb-1.5 shrink-0">
+              <button
+                type="button"
+                data-testid="sidebar-global-search"
+                onClick={() => setCommandPaletteOpen(true)}
+                aria-label="Command Palette (Ctrl+K)"
+                title={t('nav.searchPlaceholder')}
+                className="w-full h-8 px-2.5 flex items-center justify-between gap-1.5 rounded-[var(--ui-radius-sm)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors min-w-0 cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5 truncate min-w-0">
+                  <SfMagnifyingGlass size={13} className="text-[var(--text-muted)] shrink-0" />
+                  <span className="truncate">{bi('Tìm toàn hệ thống...', 'Search system...')}</span>
+                </span>
+                <kbd className="font-mono-tech text-[9.5px] px-1 py-0.5 rounded-[var(--ui-radius-xs)] bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-[var(--text-muted)] shrink-0">
+                  Ctrl+K
+                </kbd>
+              </button>
+            </div>
+
+            {/* Domain Navigation Tree */}
+            <nav aria-label={t('nav.operationalModules')} className="flex-1 overflow-y-auto py-2 px-2.5 space-y-3.5">
+              {/* Pinned Shortcuts (Cross-Domain) */}
+              {favoriteItems.length > 0 && (
+                <div className="pb-2.5 border-b border-[var(--border-hairline)]">
+                  <div className="px-1.5 mb-1.5 text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1.5">
+                    <Star className="w-3 h-3 text-[var(--accent-primary)]" aria-hidden="true" />
+                    <span>{t('nav.pinned')}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1 px-0.5">
+                    {favoriteItems.map((m) => {
+                      const isActive = activeModule === m.id;
+                      return (
+                        <button
+                          key={`fav-${m.id}`}
+                          type="button"
+                          onClick={() => navigate(m.id)}
+                          className={`px-2 py-1 rounded-[var(--ui-radius-xs)] text-[11.5px] border transition-colors cursor-pointer ${
+                            isActive
+                              ? 'bg-[var(--filter-active-bg)] text-[var(--filter-active-ink)] border-[var(--filter-active-bg)] font-semibold'
+                              : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border-[var(--border-hairline)]'
+                          }`}
+                        >
+                          {t(`mod.${m.id}.short`)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Active Domain Clusters & Modules */}
+              {activeClusters.map((cluster) => {
+                const items = MODULE_CATALOG.filter((m) => m.clusterId === cluster.id);
+                return (
+                  <div key={cluster.id} data-testid={`sidebar-cluster-${cluster.id}`}>
+                    <div className="px-1.5 mb-1.5 flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-[var(--text-muted)] truncate">
+                        {bi(cluster.labelVi, cluster.labelEn)}
+                      </span>
+                      <span className="font-mono-tech text-[9.5px] text-[var(--text-muted)] opacity-70 shrink-0">
+                        {items.length}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1">
+                      {items.map((m) => {
+                        const isActive = activeModule === m.id;
+                        const metric = getMetricSuffix(m.id);
+                        const isFav = favorites.includes(m.id);
+                        const label = t(`mod.${m.id}.short`);
+                        return (
+                          <div key={m.id} className="group/item flex items-center gap-0.5">
+                            <button
+                              type="button"
+                              data-testid={`sidebar-nav-${m.id}`}
+                              onClick={() => navigate(m.id)}
+                              title={`${m.domainId} · ${t(`mod.${m.id}.title`)}`}
+                              aria-current={isActive ? 'page' : undefined}
+                              className={`flex-1 min-w-0 flex items-center justify-between gap-2 px-2 py-1.5 rounded-[var(--ui-radius-sm)] text-[12.5px] transition-colors text-left border cursor-pointer ${
+                                isActive
+                                  ? 'bg-[var(--bg-hover)] text-[var(--text-primary)] font-semibold border-[var(--border-strong)]'
+                                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] border-transparent'
+                              }`}
+                            >
+                              <span className="flex items-center gap-2 min-w-0">
+                                <span
+                                  className={`w-6 h-6 rounded-[7px] inline-flex items-center justify-center shrink-0 transition-colors ${
+                                    isActive
+                                      ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] shadow-xs'
+                                      : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] border border-[var(--border-hairline)]/80 group-hover/item:text-[var(--text-primary)]'
+                                  }`}
+                                >
+                                  {renderAppleModuleIcon(m.id, 14)}
+                                </span>
+                                <span className="truncate">{label}</span>
+                              </span>
+                              {metric && (
+                                <span
+                                  className={`font-mono-tech text-[10.5px] tabular-nums shrink-0 ${
+                                    metric.critical
+                                      ? 'text-[var(--data-coral)] font-bold'
+                                      : metric.warn
+                                        ? 'text-[var(--accent-kicker)] font-bold'
+                                        : 'text-[var(--text-muted)]'
+                                  }`}
+                                >
+                                  {metric.text}
+                                </span>
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleFavorite(m.id)}
+                              aria-label={isFav ? `Unpin ${label}` : `Pin ${label}`}
+                              className={`p-1 opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer ${
+                                isFav
+                                  ? 'opacity-100 text-[var(--accent-primary)]'
+                                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                              }`}
+                            >
+                              <Star className="w-3 h-3" fill={isFav ? 'currentColor' : 'none'} />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+
+              {/* Quick Cross-Domain Switcher Hint */}
+              <div className="pt-3 border-t border-[var(--border-hairline)]">
+                <div className="px-1.5 mb-1.5 text-[10.5px] font-semibold text-[var(--text-muted)]">
+                  {bi('Chuyển Miền nhanh', 'Other Domains')}
+                </div>
+                <div className="space-y-1">
+                  {WORKSPACE_DOMAINS.filter((d) => d.id !== activeDomain).map((other) => (
+                    <button
+                      key={`jump-${other.id}`}
+                      type="button"
+                      onClick={() => handleSelectDomain(other.id)}
+                      className="w-full px-2 py-1.5 rounded-[var(--ui-radius-xs)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <span className="text-[var(--text-muted)] shrink-0">
+                          {renderDomainIcon(other.id, 13)}
+                        </span>
+                        <span className="truncate">{bi(other.labelVi, other.labelEn)}</span>
+                      </span>
+                      <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </nav>
+
+            {/* Bottom Domain Status & Profile Strip — EXACT h-[92px] flush with Tier 1 footer border */}
+            <div
+              data-testid="sidebar-tier2-footer"
+              className="h-[92px] p-2 border-t border-[var(--border-hairline)] flex flex-col justify-between gap-1.5 shrink-0"
+            >
+              <div className="h-[24px] px-1 flex items-center justify-between gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setImportModalOpen(true)}
+                  className="font-mono-tech text-[10px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 truncate cursor-pointer"
+                  title={t('nav.sourceBtn')}
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-primary)] shrink-0" />
+                  <span className="truncate">{statusTag}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openSettings('appearance')}
+                  className="font-mono-tech text-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)] whitespace-nowrap cursor-pointer"
+                >
+                  {t('nav.settings')}
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setProfileMenuOpen((v) => !v)}
+                aria-expanded={profileMenuOpen}
+                aria-label={`${settings.profile.displayName} · ${bi('Tiện ích nhanh', 'Quick Utilities')}`}
+                className="w-full h-[46px] px-2.5 rounded-[var(--ui-radius-sm)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="text-[12.5px] font-semibold text-[var(--text-primary)] truncate leading-tight">
+                    {settings.profile.displayName}
+                  </div>
+                  <div className="font-mono-tech text-[10px] text-[var(--text-muted)] truncate mt-0.5">
+                    {t('nav.profileRole')}
+                  </div>
+                </div>
+                <ChevronUp
+                  className={`w-3.5 h-3.5 text-[var(--text-muted)] shrink-0 transition-transform ${
+                    profileMenuOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+            </div>
           </div>
         )}
 
-        {/* Navigation List */}
-        <nav aria-label={t('nav.operationalModules')} className="flex-1 overflow-y-auto py-2.5 px-2 space-y-3">
-          {!collapsed && favoriteItems.length > 0 && (
-            <div className="pb-2.5 border-b border-[var(--border-hairline)]">
-              <div className="px-2 mb-1.5 text-[12.5px] font-semibold text-[var(--text-muted)] flex items-center gap-1.5">
-                <Star className="w-3.5 h-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-                <span>{t('nav.pinned')}</span>
-              </div>
-              <div className="flex flex-wrap gap-1 px-1">
-                {favoriteItems.map((m) => {
-                  const isActive = activeModule === m.id;
-                  return (
-                    <button
-                      key={`fav-${m.id}`}
-                      type="button"
-                      onClick={() => navigate(m.id)}
-                      className={`px-2 py-1 text-[12.5px] border transition-colors cursor-pointer ${
-                        isActive
-                          ? 'bg-[var(--filter-active-bg)] text-[var(--filter-active-ink)] border-[var(--filter-active-bg)] font-semibold'
-                          : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border-[var(--border-hairline)]'
-                      }`}
-                    >
-                      {m.code} {t(`mod.${m.id}.short`)}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {groupKeys.map((gKey) => {
-            const items = MODULE_CATALOG.filter((m) => m.groupKey === gKey);
-            return (
-              <div key={gKey}>
-                {!collapsed && (
-                  <div className="px-2 mb-1 text-[12.5px] font-semibold text-[var(--text-muted)] truncate">
-                    {t(gKey)}
-                  </div>
-                )}
-                <div className="space-y-0.5">
-                  {items.map((m) => {
-                    const isActive = activeModule === m.id;
-                    const metric = getMetricSuffix(m.id);
-                    const isFav = favorites.includes(m.id);
-                    const label = t(`mod.${m.id}.short`);
-                    return (
-                      <div key={m.id} className="group/item flex items-center gap-0.5">
-                        <button
-                          type="button"
-                          onClick={() => navigate(m.id)}
-                          title={`${m.code}. ${t(`mod.${m.id}.title`)}`}
-                          aria-current={isActive ? 'page' : undefined}
-                          className={`flex-1 min-w-0 flex items-center justify-between gap-2 px-2.5 py-2 text-[13px] transition-colors text-left border cursor-pointer ${
-                            isActive
-                              ? 'bg-[var(--bg-hover)] text-[var(--text-primary)] font-semibold border-[var(--border-strong)]'
-                              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] border-transparent'
-                          }`}
-                          style={isActive ? { borderLeft: '2px solid var(--accent-primary)' } : undefined}
-                        >
-                          <span className="flex items-center gap-2 min-w-0">
-                            <span className={isActive ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'}>
-                              {MODULE_ICONS[m.id]}
-                            </span>
-                            {!collapsed && (
-                              <span className="truncate">
-                                <span className="font-mono-tech text-[12px] text-[var(--text-muted)] mr-1.5">
-                                  {m.code}
-                                </span>
-                                {label}
-                              </span>
-                            )}
-                          </span>
-                          {!collapsed && metric && (
-                            <span
-                              className={`text-[12.5px] tabular-nums shrink-0 ${
-                                metric.critical
-                                  ? 'text-[var(--data-coral)] font-bold'
-                                  : metric.warn
-                                    ? 'text-[var(--accent-kicker)] font-bold'
-                                    : 'text-[var(--text-muted)]'
-                              }`}
-                            >
-                              {metric.text}
-                            </span>
-                          )}
-                        </button>
-                        {!collapsed && (
-                          <button
-                            type="button"
-                            onClick={() => toggleFavorite(m.id)}
-                            aria-label={isFav ? `Unpin ${label}` : `Pin ${label}`}
-                            className={`p-1 opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer ${
-                              isFav ? 'opacity-100 text-[var(--accent-primary)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                            }`}
-                          >
-                            <Star className="w-3 h-3" fill={isFav ? 'currentColor' : 'none'} />
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-        </nav>
-
-        {/* Bottom-Left Consolidated Settings & Workspace Controls Dock */}
-        <div
-          ref={profilePopoverRef}
-          data-testid="sidebar-settings-dock"
-          className="relative p-2 border-t border-[var(--border-hairline)] shrink-0"
-        >
+        {/* Shared Profile & Utilities Popover anchored cleanly to Bottom-Left */}
+        <div ref={profilePopoverRef} className="relative">
           {profileMenuOpen && (
             <div
               role="menu"
               data-testid="sidebar-settings-menu"
-              className={`absolute bottom-full mb-2 w-[240px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] shadow-2xl z-40 ${
-                collapsed ? 'left-2' : 'left-2 right-2 w-auto min-w-[228px]'
-              }`}
+              className="fixed bottom-14 left-3 w-[248px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] rounded-[var(--ui-radius-sm)] shadow-2xl z-50 overflow-hidden"
             >
               {/* Popover Identity Header */}
               <div className="px-3 py-2.5 border-b border-[var(--border-hairline)] flex items-center gap-2.5">
                 <div
-                  className="w-7 h-7 shrink-0 flex items-center justify-center font-mono-tech text-[11px] font-bold"
+                  className="w-7 h-7 rounded-[7px] shrink-0 flex items-center justify-center font-mono-tech text-[11px] font-bold"
                   style={{
                     backgroundColor: 'var(--accent-primary)',
                     color: 'var(--accent-primary-ink)',
@@ -346,9 +631,8 @@ export const SidebarNav: React.FC = () => {
                 </div>
               </div>
 
-              {/* Quick Workspace Controls (moved from topbar to reduce clutter) */}
+              {/* Quick Workspace Controls */}
               <div className="py-1 border-b border-[var(--border-hairline)]">
-                {/* Data Source + Inline Refresh */}
                 <div className="flex items-center hover:bg-[var(--bg-hover)]">
                   <button
                     type="button"
@@ -380,7 +664,6 @@ export const SidebarNav: React.FC = () => {
                   </button>
                 </div>
 
-                {/* Theme Toggle */}
                 <button
                   type="button"
                   role="menuitem"
@@ -400,7 +683,6 @@ export const SidebarNav: React.FC = () => {
                   </span>
                 </button>
 
-                {/* Language Switcher */}
                 <button
                   type="button"
                   role="menuitem"
@@ -416,7 +698,6 @@ export const SidebarNav: React.FC = () => {
                   </span>
                 </button>
 
-                {/* Deep Focus Mode */}
                 <button
                   type="button"
                   role="menuitem"
@@ -442,7 +723,7 @@ export const SidebarNav: React.FC = () => {
                 </button>
               </div>
 
-              {/* Full Settings & Workspace Actions */}
+              {/* Full Settings & Auth */}
               <div className="py-1">
                 <button
                   type="button"
@@ -454,7 +735,7 @@ export const SidebarNav: React.FC = () => {
                   className="w-full px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 text-left cursor-pointer"
                 >
                   <span className="flex items-center gap-2.5">
-                    <Settings className="w-4 h-4 text-[var(--text-muted)]" />
+                    <SfGearShape size={16} className="text-[var(--text-muted)]" />
                     <span>{t('nav.settings')}</span>
                   </span>
                   <kbd className="font-mono-tech text-[10.5px] text-[var(--text-muted)]">Ctrl+,</kbd>
@@ -467,10 +748,13 @@ export const SidebarNav: React.FC = () => {
                     setProfileMenuOpen(false);
                     openSettings('appearance');
                   }}
-                  className="w-full px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2.5 text-left cursor-pointer"
+                  className="w-full px-3 py-2 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 text-left cursor-pointer"
                 >
-                  <Palette className="w-4 h-4 text-[var(--text-muted)]" />
-                  <span>{t('nav.personalization')}</span>
+                  <span className="flex items-center gap-2.5">
+                    <SfPaintPalette size={16} className="text-[var(--text-muted)]" />
+                    <span>{t('nav.personalization')}</span>
+                  </span>
+                  <SfMotionSparkle size={14} className="text-[var(--accent-kicker)]" />
                 </button>
 
                 <button
@@ -537,84 +821,6 @@ export const SidebarNav: React.FC = () => {
                   </button>
                 )}
               </div>
-            </div>
-          )}
-
-          {/* Unified Bottom-Left Dock Bar (Matches Linear / Notion / VS Code convention) */}
-          {collapsed ? (
-            <div className="flex flex-col items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => openSettings('general')}
-                aria-label={`${t('nav.settings')} (Ctrl+,)`}
-                title={`${t('nav.settings')} (Ctrl+,)`}
-                className="w-9 h-9 inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
-              >
-                <Settings className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setProfileMenuOpen((v) => !v)}
-                aria-expanded={profileMenuOpen}
-                aria-label={`${settings.profile.displayName} · ${t('nav.settings')}`}
-                title={`${settings.profile.displayName} · ${t('nav.settings')}`}
-                className="w-9 h-9 inline-flex items-center justify-center font-mono-tech text-[11px] font-bold transition-opacity hover:opacity-90 cursor-pointer"
-                style={{
-                  backgroundColor: 'var(--accent-primary)',
-                  color: 'var(--accent-primary-ink)',
-                }}
-              >
-                {initials}
-              </button>
-            </div>
-          ) : (
-            <div
-              className={`flex items-center border transition-colors ${
-                profileMenuOpen
-                  ? 'bg-[var(--bg-elevated)] border-[var(--border-strong)]'
-                  : 'bg-[var(--bg-canvas)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
-              }`}
-            >
-              <button
-                type="button"
-                onClick={() => setProfileMenuOpen((v) => !v)}
-                aria-expanded={profileMenuOpen}
-                aria-label={`${settings.profile.displayName} · ${bi('Tiện ích & Cài đặt nhanh', 'Quick Settings & Utilities')}`}
-                className="flex-1 min-w-0 p-2 flex items-center gap-2.5 text-left cursor-pointer"
-              >
-                <div
-                  className="w-7 h-7 shrink-0 flex items-center justify-center font-mono-tech text-[11px] font-bold"
-                  style={{
-                    backgroundColor: 'var(--accent-primary)',
-                    color: 'var(--accent-primary-ink)',
-                  }}
-                >
-                  {initials}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-[13px] font-semibold text-[var(--text-primary)] leading-tight truncate">
-                    {settings.profile.displayName}
-                  </div>
-                  <div className="text-[11.5px] text-[var(--text-muted)] leading-tight truncate mt-0.5">
-                    {t('nav.profileRole')}
-                  </div>
-                </div>
-                <ChevronUp
-                  className={`w-3.5 h-3.5 text-[var(--text-muted)] shrink-0 transition-transform ${
-                    profileMenuOpen ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => openSettings('general')}
-                aria-label={`${t('nav.settings')} (Ctrl+,)`}
-                title={`${t('nav.settings')} (Ctrl+,)`}
-                className="h-11 w-10 shrink-0 inline-flex items-center justify-center border-l border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
-              >
-                <Settings className="w-4 h-4" />
-              </button>
             </div>
           )}
         </div>

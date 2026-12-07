@@ -332,7 +332,7 @@ export interface OperationalTimelineChartProps {
   isLive?: boolean;
   canSimulateLive?: boolean;
   appendedCount?: number;
-  latestThroughputRpm?: number;
+  latestThroughputRpm?: number | null;
   onToggleLive?: () => void;
   onResetLive?: () => void;
 }
@@ -1049,7 +1049,7 @@ export const OperationalTimelineChart: React.FC<OperationalTimelineChartProps> =
         </div>
         <span className="text-[12px] text-[var(--text-muted)]">
           {bi(
-            'Di chuột xem Agent/Duration/Error · Nhấn sự kiện để mở Thanh soi',
+            'Di chuột xem Agent/Duration/Error · Nhấn sự kiện để mở Chi tiết & Đối chiếu',
             'Hover for Agent/Duration/Error · Click any event to open Inspector'
           )}
         </span>

@@ -16,6 +16,7 @@ export interface SystemHealthPulseProps {
   onToggleLive: () => void;
   isScanning?: boolean;
   isDemo: boolean;
+  compact?: boolean;
 }
 
 const METRIC_ORDER: readonly HealthMetricKey[] = ['cpu', 'memory', 'network'];
@@ -103,6 +104,7 @@ export const SystemHealthPulse: React.FC<SystemHealthPulseProps> = ({
   onToggleLive,
   isScanning = false,
   isDemo,
+  compact = false,
 }) => {
   const { locale } = useI18n();
   const isVi = locale === 'vi';
@@ -171,8 +173,12 @@ export const SystemHealthPulse: React.FC<SystemHealthPulseProps> = ({
         </button>
       </div>
 
-      {/* 3-Column Color-Coded Telemetry Sparkline Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+      {/* Color-Coded Telemetry Sparkline Grid (adapts to compact half-width panes) */}
+      <div
+        className={`grid grid-cols-1 ${
+          compact ? 'xl:grid-cols-2' : 'md:grid-cols-3'
+        } gap-3.5`}
+      >
         {METRIC_ORDER.map((key) => {
           const metric = telemetry.metrics[key];
           const { title, sparkCaption, metricLabel, Icon } = getMetricMeta(key, locale);
@@ -181,7 +187,9 @@ export const SystemHealthPulse: React.FC<SystemHealthPulseProps> = ({
           return (
             <SpotlightCard
               key={key}
-              className="p-4 flex flex-col justify-between gap-2.5"
+              className={`p-4 flex flex-col justify-between gap-2.5 ${
+                compact && key === 'network' ? 'xl:col-span-2' : ''
+              }`}
             >
               {/* Card Header: Metric Title + Explicit Status Text */}
               <div

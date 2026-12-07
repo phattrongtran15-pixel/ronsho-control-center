@@ -10,8 +10,27 @@ import type {
 } from './systemHealthPulse';
 
 export const RECENT_LOGS_LIMIT = 5;
+export const AGENT_GROUPED_LOGS_LIMIT = 14;
+
+export interface AgentLogGroup {
+  agentId: string;
+  totalCount: number;
+  errorCount: number;
+  warnCount: number;
+  infoCount: number;
+  highestSeverity: LogLevel;
+  latestTimestamp: string;
+  entries: RuntimeLogEntry[];
+}
 
 const METRIC_ORDER: readonly HealthMetricKey[] = ['cpu', 'memory', 'network'];
+
+const SEVERITY_RANK: Record<LogLevel, number> = {
+  ERROR: 3,
+  WARN: 2,
+  INFO: 1,
+  DEBUG: 0,
+};
 
 function escapeCsvCell(value: string | number | boolean | null | undefined): string {
   const raw = value === null || value === undefined ? '' : String(value);
@@ -44,6 +63,102 @@ export function selectRecentSystemLogs(
   return merged
     .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
     .slice(0, Math.max(1, limit));
+}
+
+/**
+ * Resolves a canonical RON AIOS Agent ID / sub-process identifier for a log entry
+ * using snapshot session/conflict/incident/service metadata or embedded ACTOR tags.
+ */
+export function resolveLogAgentId(
+  entry: RuntimeLogEntry,
+  snapshot: ControlCenterSnapshot
+): string {
+  const [prefix, refId] = entry.sourceRef.split(':');
+
+  if (prefix === 'session' && refId) {
+    const ses = snapshot.sessions.find((s) => s.id === refId);
+    if (ses?.actorId) return ses.actorId;
+  }
+
+  if (prefix === 'conflict' && refId) {
+    const cnf = snapshot.conflictLogs.find((c) => c.id === refId);
+    if (cnf?.actorId) return cnf.actorId;
+  }
+
+  if (prefix === 'incident' && refId) {
+    const inc = snapshot.incidents.find((i) => i.id === refId);
+    if (inc?.owner) return inc.owner.toUpperCase().replace(/[^A-Z0-9_-]+/g, '-');
+  }
+
+  const actorMatch = entry.message.match(/\b(ACTOR-[A-Z0-9-]+)\b/);
+  if (actorMatch) return actorMatch[1];
+
+  if (prefix === 'service' && entry.port) {
+    return `SVC-PORT-${entry.port}`;
+  }
+
+  if (prefix === 'gap') {
+    return `GOV-${entry.service.toUpperCase().replace(/[^A-Z0-9_-]+/g, '-')}`;
+  }
+
+  return entry.service.toUpperCase().replace(/[^A-Z0-9_-]+/g, '-');
+}
+
+/**
+ * Groups operational log entries by resolved Agent ID, ordered by highest severity
+ * first and then newest event timestamp so failing sub-processes surface immediately.
+ */
+export function groupLogsByAgentId(
+  entries: RuntimeLogEntry[],
+  snapshot: ControlCenterSnapshot
+): AgentLogGroup[] {
+  const map = new Map<string, RuntimeLogEntry[]>();
+
+  for (const entry of entries) {
+    const agentId = resolveLogAgentId(entry, snapshot);
+    const list = map.get(agentId) ?? [];
+    list.push(entry);
+    map.set(agentId, list);
+  }
+
+  const groups: AgentLogGroup[] = [];
+  for (const [agentId, groupEntries] of map.entries()) {
+    const sorted = [...groupEntries].sort(
+      (a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp)
+    );
+    let errorCount = 0;
+    let warnCount = 0;
+    let infoCount = 0;
+    let highestSeverity: LogLevel = 'DEBUG';
+
+    for (const item of sorted) {
+      if (item.level === 'ERROR') errorCount += 1;
+      else if (item.level === 'WARN') warnCount += 1;
+      else infoCount += 1;
+
+      if (SEVERITY_RANK[item.level] > SEVERITY_RANK[highestSeverity]) {
+        highestSeverity = item.level;
+      }
+    }
+
+    groups.push({
+      agentId,
+      totalCount: sorted.length,
+      errorCount,
+      warnCount,
+      infoCount,
+      highestSeverity,
+      latestTimestamp: sorted[0]?.timestamp ?? '',
+      entries: sorted,
+    });
+  }
+
+  return groups.sort((a, b) => {
+    const sevDiff = SEVERITY_RANK[b.highestSeverity] - SEVERITY_RANK[a.highestSeverity];
+    if (sevDiff !== 0) return sevDiff;
+    if (b.errorCount !== a.errorCount) return b.errorCount - a.errorCount;
+    return Date.parse(b.latestTimestamp) - Date.parse(a.latestTimestamp);
+  });
 }
 
 /**

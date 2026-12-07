@@ -50,10 +50,10 @@ export const M09AssetLibrary: React.FC = () => {
   );
 
   const largestAssets = [...snapshot.assets]
-    .filter((a) => a.bytes !== null)
-    .sort((a, b) => (b.bytes ?? 0) - (a.bytes ?? 0))
+    .filter((a): a is HubAsset & { bytes: number } => typeof a.bytes === 'number' && Number.isFinite(a.bytes))
+    .sort((a, b) => b.bytes - a.bytes)
     .slice(0, 5);
-  const maxBytes = Math.max(1, ...largestAssets.map((a) => a.bytes ?? 0));
+  const maxBytes = Math.max(1, ...largestAssets.map((a) => a.bytes));
 
   return (
     <div className="space-y-5">
@@ -179,7 +179,7 @@ export const M09AssetLibrary: React.FC = () => {
           items={largestAssets.map((a) => ({
             id: a.id,
             label: `${a.id} · ${a.name}`,
-            value: Math.round((a.bytes ?? 0) / 1024),
+            value: Math.round(a.bytes / 1024),
             maxValue: Math.max(1, Math.round(maxBytes / 1024)),
             unit: ' KB',
             color: 'var(--data-cyan)',

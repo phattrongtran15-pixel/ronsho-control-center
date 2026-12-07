@@ -438,7 +438,7 @@ const SIMULATED_TICK_TEMPLATES: SimulatedTickTemplate[] = [
     agentId: 'claude-code-cli',
     durationMs: 118,
     errorCode: null,
-    titleVi: 'Nhịp thông lượng đội tàu AI ổn định (162 ops/m)',
+    titleVi: 'Nhịp thông lượng tác nhân AI ổn định (162 ops/m)',
     titleEn: 'AI fleet throughput steady (162 ops/m)',
     detailVi: 'Mô phỏng luồng trực tiếp: hàng đợi thực thi duy trì dưới ngưỡng cảnh báo.',
     detailEn: 'Live simulation tick: execution queue holds below latency budget.',

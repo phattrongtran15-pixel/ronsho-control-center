@@ -9,7 +9,14 @@ export type ModuleId =
   | 'M08_ARCHITECTURE'
   | 'M09_ASSETS'
   | 'M10_KNOWLEDGE'
-  | 'M11_REPORTS';
+  | 'M11_REPORTS'
+  | 'M12_A2A_INSPECTOR'
+  | 'M13_A2A_FLEET_COMMAND'
+  | 'M14_AGENT_LIVE_TRACE'
+  | 'M15_PROJECT_HUB'
+  | 'M16_SELF_HEALTH'
+  | 'M17_AI_STEWARD'
+  | 'M18_AI_NOTES';
 
 export type ThemeMode = 'dark' | 'light';
 export type DensityMode = 'compact' | 'comfortable' | 'presentation';

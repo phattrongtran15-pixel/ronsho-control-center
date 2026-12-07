@@ -1,25 +1,55 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ModuleId } from '../types/controlCenter';
+import type { AnomalyAudioVolume } from '../components/editorial/anomalyAudioAlert';
+import {
+  normalizePageTransition,
+  normalizeTransitionSpeed,
+  type PageTransitionId,
+  type TransitionSpeedId,
+} from './pageTransitions';
+import {
+  clampGlowIntensity,
+  normalizeHoverSpringLift,
+  normalizePointerGlowPreset,
+  resolveHoverCssVars,
+  type HoverSpringLiftId,
+  type PointerGlowPresetId,
+} from './hoverEffects';
 
 export type ThemePreference = 'dark' | 'light' | 'system';
 export type ColorPaletteId =
   | 'obsidian-signal'
-  | 'swiss-monochrome'
-  | 'emerald-terminal'
+  | 'sakura-rose'
+  | 'royal-violet'
+  | 'cyber-mint'
+  | 'sunset-coral'
   | 'arctic-cobalt'
-  | 'warm-editorial';
+  | 'emerald-terminal'
+  | 'warm-editorial'
+  | 'swiss-monochrome';
+export type SurfaceStyleId = 'soft' | 'sharp';
 export type FontFamilyId = 'plus-jakarta-sans' | 'jetbrains-mono' | 'system-ui';
 export type FontSizeScaleId = 'small' | 'default' | 'large' | 'xl';
 export type LayoutDensityId = 'compact' | 'comfortable' | 'spacious';
 export type TimezoneFormatId = 'LOCAL_ICT' | 'UTC';
 export type SettingsSectionId =
   | 'profile'
-  | 'ai-providers'
   | 'general'
   | 'appearance'
+  | 'shortcuts'
   | 'data'
   | 'integrations'
-  | 'shortcuts';
+  | 'ai-providers'
+  | 'ai-models'
+  | 'ai-routing'
+  | 'ai-agents'
+  | 'ai-runtime'
+  | 'ai-tools'
+  | 'ai-memory'
+  | 'ai-security'
+  | 'ai-automation'
+  | 'ai-usage'
+  | 'ai-diagnostics';
 
 export interface LocalServiceEndpoint {
   id: string;
@@ -43,18 +73,29 @@ export interface ControlCenterSettings {
   timezoneFormat: TimezoneFormatId;
   themePreference: ThemePreference;
   palette: ColorPaletteId;
+  surfaceStyle: SurfaceStyleId;
   fontFamily: FontFamilyId;
   fontSizeScale: FontSizeScaleId;
   layoutDensity: LayoutDensityId;
   hoverEffects: boolean;
+  pointerGlowPreset: PointerGlowPresetId;
+  pointerGlowIntensity: number;
+  hoverSpringLift: HoverSpringLiftId;
+  clickPressBounce: boolean;
+  pageTransition: PageTransitionId;
+  transitionSpeed: TransitionSpeedId;
   reducedMotion: boolean;
   highContrastFocus: boolean;
+  anomalyAudioAlerts: boolean;
+  anomalyAudioVolume: AnomalyAudioVolume;
   endpoints: LocalServiceEndpoint[];
 }
 
 export interface PalettePresetMeta {
   id: ColorPaletteId;
   name: string;
+  moodVi: string;
+  moodEn: string;
   descriptionVi: string;
   descriptionEn: string;
   swatches: [string, string, string];
@@ -64,37 +105,83 @@ export const PALETTE_PRESETS: PalettePresetMeta[] = [
   {
     id: 'obsidian-signal',
     name: 'Obsidian Signal',
-    descriptionVi: 'Mặc định · Đen Obsidian + Cam Tín hiệu #F97316 + Ngà ấm',
-    descriptionEn: 'Default · Deep Obsidian + Signal Orange #F97316 + Warm Ivory',
+    moodVi: 'Kỹ thuật chuẩn mực',
+    moodEn: 'Signature Tech',
+    descriptionVi: 'Đen Obsidian sâu + Cam Tín hiệu #F97316 + Ngà ấm sắc nét',
+    descriptionEn: 'Deep Obsidian + Signal Orange #F97316 + Warm Ivory',
     swatches: ['#08080A', '#F97316', '#F4F4EF'],
   },
   {
-    id: 'swiss-monochrome',
-    name: 'Swiss Monochrome',
-    descriptionVi: 'Đen/Trắng thuần túy + Xám Graphite + Đỏ Crimson tối giản',
-    descriptionEn: 'Pure Black/White + Graphite + Minimal Crimson accent',
-    swatches: ['#08080A', '#DC2626', '#FAFAF8'],
+    id: 'sakura-rose',
+    name: 'Sakura Rose',
+    moodVi: 'Thanh lịch · Dịu mắt',
+    moodEn: 'Vibrant Rose',
+    descriptionVi: 'Tím than nhung + Hồng Sakura #F43F5E + Nền phớt hồng sáng nhẹ',
+    descriptionEn: 'Velvet Plum-Black + Sakura Rose #F43F5E + Soft Blush Paper',
+    swatches: ['#120B12', '#F43F5E', '#FFF1F2'],
   },
   {
-    id: 'emerald-terminal',
-    name: 'Emerald Terminal',
-    descriptionVi: 'Obsidian + Xanh Matrix Emerald #10B981 + Slate kỹ thuật',
-    descriptionEn: 'Obsidian + Matrix Emerald #10B981 + Technical Slate',
-    swatches: ['#08080A', '#10B981', '#D0D0C8'],
+    id: 'royal-violet',
+    name: 'Royal Violet',
+    moodVi: 'Cá tính · Sáng tạo',
+    moodEn: 'Royal Amethyst',
+    descriptionVi: 'Xanh đêm Indigo + Tím Thạch anh #A855F7 + Oải hương nhạt',
+    descriptionEn: 'Midnight Indigo + Amethyst Violet #A855F7 + Soft Lavender',
+    swatches: ['#0B0A16', '#A855F7', '#F5F3FF'],
+  },
+  {
+    id: 'cyber-mint',
+    name: 'Cyber Mint',
+    moodVi: 'Tươi mát · Hiện đại',
+    moodEn: 'Fresh Aurora',
+    descriptionVi: 'Phiến đá Ngọc lam sâu + Bạc hà #2DD4BF + Trắng băng dịu',
+    descriptionEn: 'Deep Teal Slate + Aurora Mint #2DD4BF + Crisp Ice',
+    swatches: ['#071214', '#2DD4BF', '#F0FDFA'],
+  },
+  {
+    id: 'sunset-coral',
+    name: 'Sunset Coral',
+    moodVi: 'Ấm áp · Năng lượng',
+    moodEn: 'Warm Coral',
+    descriptionVi: 'Than hoàng hôn + San hô đào #FB7185 + Kem nắng dịu mắt',
+    descriptionEn: 'Dusk Charcoal + Coral Peach #FB7185 + Warm Cream',
+    swatches: ['#140E0D', '#FB7185', '#FFF7ED'],
   },
   {
     id: 'arctic-cobalt',
     name: 'Arctic Cobalt',
+    moodVi: 'Bắc Cực · Tinh gọn',
+    moodEn: 'Arctic Sky',
     descriptionVi: 'Xanh Navy sâu + Ice Cyan #38BDF8 + Trắng sắc nét',
     descriptionEn: 'Deep Navy-Black + Ice Cyan #38BDF8 + Crisp White',
-    swatches: ['#060912', '#38BDF8', '#FAFAF8'],
+    swatches: ['#060912', '#38BDF8', '#F0F9FF'],
+  },
+  {
+    id: 'emerald-terminal',
+    name: 'Emerald Terminal',
+    moodVi: 'Hệ thống · Chính xác',
+    moodEn: 'Matrix Ops',
+    descriptionVi: 'Obsidian + Xanh Ngọc lục bảo #10B981 + Slate kỹ thuật',
+    descriptionEn: 'Obsidian + Matrix Emerald #10B981 + Technical Slate',
+    swatches: ['#080B0A', '#10B981', '#ECFDF5'],
   },
   {
     id: 'warm-editorial',
     name: 'Warm Editorial',
+    moodVi: 'Tạp chí · Hổ phách',
+    moodEn: 'Amber Press',
     descriptionVi: 'Nâu Charcoal Espresso + Hổ phách #F59E0B + Cát Ngà',
     descriptionEn: 'Charcoal Espresso + Amber Gold #F59E0B + Sand Ivory',
-    swatches: ['#0C0A08', '#F59E0B', '#F4F4EF'],
+    swatches: ['#0C0A08', '#F59E0B', '#FEFCE8'],
+  },
+  {
+    id: 'swiss-monochrome',
+    name: 'Swiss Monochrome',
+    moodVi: 'Tối giản Thụy Sĩ',
+    moodEn: 'Pure Swiss',
+    descriptionVi: 'Đen/Trắng thuần túy + Xám Graphite + Đỏ Crimson sắc bén',
+    descriptionEn: 'Pure Black/White + Graphite + Minimal Crimson accent',
+    swatches: ['#08080A', '#DC2626', '#FAFAF8'],
   },
 ];
 
@@ -126,12 +213,21 @@ export const DEFAULT_SETTINGS: ControlCenterSettings = {
   timezoneFormat: 'LOCAL_ICT',
   themePreference: 'dark',
   palette: 'obsidian-signal',
+  surfaceStyle: 'soft',
   fontFamily: 'plus-jakarta-sans',
   fontSizeScale: 'default',
   layoutDensity: 'comfortable',
   hoverEffects: true,
+  pointerGlowPreset: 'spotlight',
+  pointerGlowIntensity: 65,
+  hoverSpringLift: 'snappy',
+  clickPressBounce: true,
+  pageTransition: 'apple-spring',
+  transitionSpeed: 'normal',
   reducedMotion: false,
   highContrastFocus: false,
+  anomalyAudioAlerts: true,
+  anomalyAudioVolume: 'low',
   endpoints: DEFAULT_ENDPOINTS,
 };
 
@@ -146,10 +242,31 @@ function loadSettings(): ControlCenterSettings {
       parsed.fontFamily === 'jetbrains-mono' || parsed.fontFamily === 'system-ui'
         ? parsed.fontFamily
         : 'plus-jakarta-sans';
+    const normalizedVolume: AnomalyAudioVolume =
+      parsed.anomalyAudioVolume === 'medium' || parsed.anomalyAudioVolume === 'high'
+        ? parsed.anomalyAudioVolume
+        : 'low';
+    const normalizedSurface: SurfaceStyleId =
+      parsed.surfaceStyle === 'sharp' ? 'sharp' : 'soft';
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
       fontFamily: normalizedFont,
+      surfaceStyle: normalizedSurface,
+      pointerGlowPreset: normalizePointerGlowPreset(parsed.pointerGlowPreset),
+      pointerGlowIntensity: clampGlowIntensity(parsed.pointerGlowIntensity),
+      hoverSpringLift: normalizeHoverSpringLift(parsed.hoverSpringLift),
+      clickPressBounce:
+        typeof parsed.clickPressBounce === 'boolean'
+          ? parsed.clickPressBounce
+          : DEFAULT_SETTINGS.clickPressBounce,
+      pageTransition: normalizePageTransition(parsed.pageTransition),
+      transitionSpeed: normalizeTransitionSpeed(parsed.transitionSpeed),
+      anomalyAudioAlerts:
+        typeof parsed.anomalyAudioAlerts === 'boolean'
+          ? parsed.anomalyAudioAlerts
+          : DEFAULT_SETTINGS.anomalyAudioAlerts,
+      anomalyAudioVolume: normalizedVolume,
       profile: {
         ...DEFAULT_SETTINGS.profile,
         ...(parsed.profile || {}),
@@ -220,12 +337,31 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       root.classList.remove('dark');
     }
     root.setAttribute('data-palette', settings.palette);
+    root.setAttribute('data-surface-style', settings.surfaceStyle);
     root.setAttribute('data-font', settings.fontFamily);
     root.setAttribute('data-density', settings.layoutDensity);
     root.setAttribute('data-hover-effects', settings.hoverEffects && !settings.reducedMotion ? 'on' : 'off');
+    root.setAttribute('data-pointer-glow', settings.reducedMotion || !settings.hoverEffects ? 'off' : settings.pointerGlowPreset);
+    root.setAttribute('data-hover-spring', settings.reducedMotion || !settings.hoverEffects ? 'none' : settings.hoverSpringLift);
+    root.setAttribute('data-click-bounce', settings.clickPressBounce && settings.hoverEffects && !settings.reducedMotion ? 'on' : 'off');
+    root.setAttribute('data-page-transition', settings.reducedMotion ? 'none' : settings.pageTransition);
+    root.setAttribute('data-transition-speed', settings.transitionSpeed);
     root.setAttribute('data-reduced-motion', settings.reducedMotion ? 'on' : 'off');
     root.setAttribute('data-high-contrast-focus', settings.highContrastFocus ? 'on' : 'off');
     root.style.setProperty('--ui-font-size', FONT_SIZE_PX[settings.fontSizeScale]);
+
+    const hoverVars = resolveHoverCssVars({
+      hoverEffects: settings.hoverEffects,
+      reducedMotion: settings.reducedMotion,
+      resolvedTheme,
+      pointerGlowPreset: settings.pointerGlowPreset,
+      pointerGlowIntensity: settings.pointerGlowIntensity,
+      hoverSpringLift: settings.hoverSpringLift,
+      clickPressBounce: settings.clickPressBounce,
+    });
+    (Object.entries(hoverVars) as Array<[string, string]>).forEach(([key, val]) => {
+      root.style.setProperty(key, val);
+    });
 
     try {
       window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
@@ -233,6 +369,26 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       // ignore storage quota errors
     }
   }, [resolvedTheme, settings]);
+
+  // Lightweight delegated pointer tracking for all interactive cards, bento tiles, and blocks
+  useEffect(() => {
+    if (!settings.hoverEffects || settings.reducedMotion || settings.pointerGlowPreset === 'off') {
+      return;
+    }
+    const handlePointerMove = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target || typeof target.closest !== 'function') return;
+      const surface = target.closest('.editorial-card, .bento-tile, .interactive-surface') as HTMLElement | null;
+      if (!surface) return;
+      const rect = surface.getBoundingClientRect();
+      surface.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+      surface.style.setProperty('--my', `${e.clientY - rect.top}px`);
+    };
+    document.addEventListener('pointermove', handlePointerMove, { passive: true });
+    return () => {
+      document.removeEventListener('pointermove', handlePointerMove);
+    };
+  }, [settings.hoverEffects, settings.reducedMotion, settings.pointerGlowPreset]);
 
   const openSettings = useCallback((section?: SettingsSectionId) => {
     if (section) setSettingsSection(section);

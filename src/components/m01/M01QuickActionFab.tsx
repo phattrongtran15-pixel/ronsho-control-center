@@ -12,6 +12,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
+import { useSteward } from '../../state/StewardContext';
 import type { ModuleId } from '../../types/controlCenter';
 import type {
   DiagnosticCheckStatus,
@@ -61,13 +62,21 @@ export const M01QuickActionFab: React.FC<M01QuickActionFabProps> = ({
   onNavigateModule,
 }) => {
   const { locale } = useI18n();
+  const { dockMode } = useSteward();
   const isVi = locale === 'vi';
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
+
+  // Step aside cleanly when RON-SHO Assistant panel is open so FAB never overlaps the composer
+  if (dockMode !== 'closed') return null;
 
   return (
     <div
       data-testid="m01-quick-action-fab"
-      className="fixed right-4 sm:right-6 bottom-[88px] md:bottom-11 z-30 no-print flex flex-col items-end gap-2.5 pointer-events-none"
+      onMouseEnter={() => setExpanded(true)}
+      onMouseLeave={() => {
+        if (!isScanning && !scanReport) setExpanded(false);
+      }}
+      className="fixed right-4 sm:right-6 bottom-[144px] md:bottom-[104px] z-30 no-print flex flex-col items-end gap-2.5 pointer-events-none"
     >
       {/* Anchored Diagnostic Scan Report Popover (shown during scan or when results exist) */}
       {(isScanning || scanReport) && (

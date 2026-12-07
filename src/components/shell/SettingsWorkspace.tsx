@@ -1,24 +1,39 @@
 import React, { useMemo, useState } from 'react';
 import {
   Activity,
+  Bot,
   Check,
+  Cpu,
   Database,
+  DollarSign,
   Download,
   Globe,
   Keyboard,
+  Layers,
   Maximize2,
-  Palette,
+  Plug,
   RefreshCw,
   RotateCcw,
+  Route,
   Search,
   Server,
+  ShieldCheck,
   Sliders,
   Trash2,
   Upload,
   User,
+  Volume2,
+  VolumeX,
+  Wrench,
   X,
+  Zap,
 } from 'lucide-react';
+import { AiPlatformSettingsPanel } from './AiPlatformSettingsPanel';
 import { AccessibilityShortcutsOverlay, ShortcutTwoColumnGrid } from './AccessibilityShortcutsOverlay';
+import {
+  playSubtlePeakAlertChime,
+  type AnomalyAudioVolume,
+} from '../editorial/anomalyAudioAlert';
 import { useI18n } from '../../i18n/I18nContext';
 import {
   PALETTE_PRESETS,
@@ -31,6 +46,19 @@ import {
   type TimezoneFormatId,
 } from '../../state/SettingsContext';
 import { MODULE_CATALOG, useControlCenter } from '../../state/ControlCenterContext';
+import {
+  PAGE_TRANSITION_PRESETS,
+  getPageTransitionClassName,
+  getPageTransitionDurationMs,
+  getTransitionPreset,
+  resolveEffectiveTransition,
+  type TransitionSpeedId,
+} from '../../state/pageTransitions';
+import {
+  HOVER_SPRING_PRESETS,
+  POINTER_GLOW_PRESETS,
+} from '../../state/hoverEffects';
+import { SfMotionSparkle, SfPaintPalette } from '../icons/AppleSymbols';
 import type { ModuleId } from '../../types/controlCenter';
 
 interface PingState {
@@ -74,6 +102,7 @@ export const SettingsWorkspace: React.FC = () => {
   const [pingMap, setPingMap] = useState<Record<string, PingState>>({});
   const [feedback, setFeedback] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [previewNonce, setPreviewNonce] = useState(0);
 
   const initials = useMemo(() => {
     const clean = settings.profile.displayName.trim();
@@ -89,13 +118,79 @@ export const SettingsWorkspace: React.FC = () => {
   }[] = useMemo(
     () => [
       {
-        groupLabel: t('settings.group.account'),
+        groupLabel: 'AI PLATFORM (01–12)',
         items: [
           {
-            id: 'profile',
-            label: t('settings.section.profile'),
-            icon: <User className="w-4 h-4 shrink-0" />,
-            keywords: 'profile identity name handle role authority sovereign account hồ sơ danh tính',
+            id: 'general',
+            label: '01. General & Profile',
+            icon: <Sliders className="w-4 h-4 shrink-0" />,
+            keywords: '01 general profile language vi en timezone audio ngôn ngữ chung',
+          },
+          {
+            id: 'ai-providers',
+            label: '02. AI Providers',
+            icon: <Plug className="w-4 h-4 shrink-0" />,
+            keywords: '02 providers openai gemini anthropic openrouter ollama lm studio gateway api key credential',
+          },
+          {
+            id: 'ai-models',
+            label: '03. Model Management',
+            icon: <Cpu className="w-4 h-4 shrink-0" />,
+            keywords: '03 model registry discovery manual context window vision reasoning coding',
+          },
+          {
+            id: 'ai-routing',
+            label: '04. Model Routing',
+            icon: <Route className="w-4 h-4 shrink-0" />,
+            keywords: '04 routing auto model fallback privacy cost latency priority',
+          },
+          {
+            id: 'ai-agents',
+            label: '05. Assistant & Agents',
+            icon: <Bot className="w-4 h-4 shrink-0" />,
+            keywords: '05 assistant agents steward verifier personality instructions authority',
+          },
+          {
+            id: 'ai-runtime',
+            label: '06. Runtime & Connections',
+            icon: <Server className="w-4 h-4 shrink-0" />,
+            keywords: '06 runtime connections local cloud mcp cli api gateway a2a bridge 8001',
+          },
+          {
+            id: 'ai-tools',
+            label: '07. Tools & Skills',
+            icon: <Wrench className="w-4 h-4 shrink-0" />,
+            keywords: '07 tools skills capability matrix slash audit health',
+          },
+          {
+            id: 'ai-memory',
+            label: '08. Knowledge & Memory',
+            icon: <Layers className="w-4 h-4 shrink-0" />,
+            keywords: '08 knowledge memory 4 layer context dossier pinned',
+          },
+          {
+            id: 'ai-security',
+            label: '09. Security & Permissions',
+            icon: <ShieldCheck className="w-4 h-4 shrink-0" />,
+            keywords: '09 security permissions secret vault credentials ssrf t4 sovereign',
+          },
+          {
+            id: 'ai-automation',
+            label: '10. Automation & Triggers',
+            icon: <Zap className="w-4 h-4 shrink-0" />,
+            keywords: '10 automation triggers schedule event approval',
+          },
+          {
+            id: 'ai-usage',
+            label: '11. Usage & Cost',
+            icon: <DollarSign className="w-4 h-4 shrink-0" />,
+            keywords: '11 usage cost token quota budget latency telemetry',
+          },
+          {
+            id: 'ai-diagnostics',
+            label: '12. Diagnostics & Activity',
+            icon: <Activity className="w-4 h-4 shrink-0" />,
+            keywords: '12 diagnostics activity health check persistence readback evidence log',
           },
         ],
       },
@@ -103,16 +198,16 @@ export const SettingsWorkspace: React.FC = () => {
         groupLabel: t('settings.group.app'),
         items: [
           {
-            id: 'general',
-            label: t('settings.section.general'),
-            icon: <Sliders className="w-4 h-4 shrink-0" />,
-            keywords: 'general language vi en english vietnamese landing auto refresh timezone ngôn ngữ',
+            id: 'profile',
+            label: t('settings.section.profile'),
+            icon: <User className="w-4 h-4 shrink-0" />,
+            keywords: 'profile identity name handle role authority sovereign account hồ sơ danh tính',
           },
           {
             id: 'appearance',
             label: t('settings.section.appearance'),
-            icon: <Palette className="w-4 h-4 shrink-0" />,
-            keywords: 'appearance theme dark light system palette color font size density hover motion giao diện màu chữ',
+            icon: <SfPaintPalette size={16} />,
+            keywords: 'appearance theme dark light system palette color font size density hover motion transition animation chuyển cảnh hiệu ứng giao diện màu chữ',
           },
           {
             id: 'shortcuts',
@@ -120,11 +215,6 @@ export const SettingsWorkspace: React.FC = () => {
             icon: <Keyboard className="w-4 h-4 shrink-0" />,
             keywords: 'accessibility keyboard shortcuts hotkeys a11y ctrl k comma esc focus motion trợ năng phím tắt',
           },
-        ],
-      },
-      {
-        groupLabel: t('settings.group.system'),
-        items: [
           {
             id: 'data',
             label: t('settings.section.data'),
@@ -217,9 +307,9 @@ export const SettingsWorkspace: React.FC = () => {
       <div className="hidden md:block fixed inset-0" onClick={closeSettings} aria-hidden="true" />
 
       {/* Full-height 2-column Settings Workspace Shell */}
-      <div className="relative z-10 w-full md:max-w-[1060px] md:my-6 md:mx-4 bg-[var(--bg-canvas)] border border-[var(--border-strong)] flex flex-col md:flex-row overflow-hidden">
+      <div className="relative z-10 w-full md:max-w-[1140px] md:my-6 md:mx-4 bg-[var(--bg-canvas)] border border-[var(--border-strong)] flex flex-col md:flex-row overflow-hidden">
         {/* LEFT COLUMN: Sidebar Navigation (Desktop) */}
-        <aside className="hidden md:flex w-[264px] shrink-0 flex-col bg-[var(--bg-surface)] border-r border-[var(--border-hairline)]">
+        <aside className="hidden md:flex w-[276px] shrink-0 flex-col bg-[var(--bg-surface)] border-r border-[var(--border-hairline)]">
           <div className="px-4 pt-4 pb-3 border-b border-[var(--border-hairline)] space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-[17px] font-bold text-[var(--text-primary)]">
@@ -388,7 +478,7 @@ export const SettingsWorkspace: React.FC = () => {
 
           {/* Main Scrollable Settings Body */}
           <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-            <div className="max-w-2xl space-y-6">
+            <div className="max-w-3xl space-y-6">
               {/* SECTION 1: PROFILE & IDENTITY */}
               {settingsSection === 'profile' && (
                 <>
@@ -592,6 +682,118 @@ export const SettingsWorkspace: React.FC = () => {
                         ))}
                       </div>
                     </div>
+
+                    {/* Peak Anomaly Audio Alerts (Web Audio API) */}
+                    <div
+                      data-testid="settings-audio-alerts-row"
+                      className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-[14px] font-semibold text-[var(--text-primary)] flex items-center gap-2">
+                          {settings.anomalyAudioAlerts ? (
+                            <Volume2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+                          ) : (
+                            <VolumeX className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                          )}
+                          <span>{t('settings.general.audioAlerts')}</span>
+                        </div>
+                        <div className="text-[12.5px] text-[var(--text-muted)] mt-0.5">
+                          {t('settings.general.audioAlertsDesc')}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {/* Subtle Volume Level Selector */}
+                        <div
+                          role="group"
+                          aria-label={t('settings.general.audioAlerts')}
+                          className={`flex items-center border border-[var(--border-hairline)] ${
+                            settings.anomalyAudioAlerts ? 'opacity-100' : 'opacity-45'
+                          }`}
+                        >
+                          {(
+                            [
+                              { id: 'low', label: t('settings.general.audioVolLow') },
+                              { id: 'medium', label: t('settings.general.audioVolMedium') },
+                              { id: 'high', label: t('settings.general.audioVolHigh') },
+                            ] as Array<{ id: AnomalyAudioVolume; label: string }>
+                          ).map((vol, idx) => (
+                            <button
+                              key={vol.id}
+                              type="button"
+                              disabled={!settings.anomalyAudioAlerts}
+                              onClick={() => updateSettings({ anomalyAudioVolume: vol.id })}
+                              data-testid={`settings-audio-volume-${vol.id}`}
+                              aria-pressed={settings.anomalyAudioVolume === vol.id}
+                              className={`h-9 px-2.5 font-mono-tech text-[11px] font-semibold uppercase transition-colors cursor-pointer disabled:cursor-not-allowed ${
+                                idx > 0 ? 'border-l border-[var(--border-hairline)]' : ''
+                              } ${
+                                settings.anomalyAudioVolume === vol.id
+                                  ? 'bg-[var(--filter-active-bg)] text-[var(--filter-active-ink)]'
+                                  : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                              }`}
+                            >
+                              {vol.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        {/* Preview Subtle Chime */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void playSubtlePeakAlertChime({
+                              volume: settings.anomalyAudioVolume,
+                              reason: 'test',
+                            }).then((res) => {
+                              flash(
+                                res.played
+                                  ? t('settings.general.audioPlayed')
+                                  : t('settings.general.audioBlocked')
+                              );
+                            });
+                          }}
+                          data-testid="settings-audio-alerts-test"
+                          className="h-9 px-3 font-mono-tech text-[11px] font-semibold uppercase border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors whitespace-nowrap cursor-pointer"
+                        >
+                          {t('settings.general.audioTest')}
+                        </button>
+
+                        {/* Enable / Mute Toggle Switch */}
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={settings.anomalyAudioAlerts}
+                          onClick={() => {
+                            const next = !settings.anomalyAudioAlerts;
+                            updateSettings({ anomalyAudioAlerts: next });
+                            flash(
+                              next
+                                ? t('settings.general.audioOn')
+                                : t('settings.general.audioOff')
+                            );
+                          }}
+                          data-testid="settings-audio-alerts-toggle"
+                          className={`h-9 px-3.5 font-mono-tech text-[11px] font-semibold uppercase border inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+                            settings.anomalyAudioAlerts
+                              ? 'bg-[var(--filter-active-bg)] text-[var(--filter-active-ink)] border-[var(--filter-active-bg)]'
+                              : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
+                          }`}
+                        >
+                          {settings.anomalyAudioAlerts ? (
+                            <Volume2 className="w-3.5 h-3.5 shrink-0" />
+                          ) : (
+                            <VolumeX className="w-3.5 h-3.5 shrink-0" />
+                          )}
+                          <span>
+                            {settings.anomalyAudioAlerts
+                              ? t('settings.general.audioOn')
+                              : t('settings.general.audioOff')}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+
                     {/* Deep Focus Mode */}
                     <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div>
@@ -672,17 +874,43 @@ export const SettingsWorkspace: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* 5 Curated Color Palettes */}
+                    {/* 9 Expressive Color Palettes */}
                     <div className="pb-5 border-b border-[var(--border-hairline)] space-y-3">
-                      <div>
-                        <div className="text-[14px] font-semibold text-[var(--text-primary)]">
-                          {t('settings.appearance.palette')}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <div className="text-[14px] font-semibold text-[var(--text-primary)]">
+                            {t('settings.appearance.palette')}
+                          </div>
+                          <div className="text-[12.5px] text-[var(--text-muted)]">
+                            {t('settings.appearance.paletteDesc')}
+                          </div>
                         </div>
-                        <div className="text-[12.5px] text-[var(--text-muted)]">
-                          {t('settings.appearance.paletteDesc')}
+                        <div className="inline-flex rounded-[var(--ui-radius-xs)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5">
+                          <button
+                            type="button"
+                            onClick={() => updateSettings({ surfaceStyle: 'soft' })}
+                            className={`h-8 px-3 text-[11.5px] font-semibold rounded-[var(--ui-radius-xs)] cursor-pointer ${
+                              settings.surfaceStyle === 'soft'
+                                ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
+                                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            {bi('Bo góc mềm', 'Soft Rounded')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateSettings({ surfaceStyle: 'sharp' })}
+                            className={`h-8 px-3 text-[11.5px] font-semibold rounded-[var(--ui-radius-xs)] cursor-pointer ${
+                              settings.surfaceStyle === 'sharp'
+                                ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
+                                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            {bi('Góc vuông Swiss', 'Sharp Swiss')}
+                          </button>
                         </div>
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                         {PALETTE_PRESETS.map((preset) => {
                           const active = settings.palette === preset.id;
                           return (
@@ -690,27 +918,30 @@ export const SettingsWorkspace: React.FC = () => {
                               key={preset.id}
                               type="button"
                               onClick={() => updateSettings({ palette: preset.id })}
-                              className={`p-3.5 text-left border transition-colors flex flex-col gap-2 ${
+                              className={`p-3 rounded-[var(--ui-radius-sm)] text-left border transition-colors flex flex-col gap-1.5 cursor-pointer ${
                                 active
                                   ? 'bg-[var(--bg-elevated)] border-[var(--accent-primary)]'
                                   : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
                               }`}
                             >
                               <div className="flex items-center justify-between gap-2">
-                                <span className="text-[13.5px] font-bold text-[var(--text-primary)]">
+                                <span className="text-[13px] font-bold text-[var(--text-primary)] truncate">
                                   {preset.name}
                                 </span>
-                                <div className="flex items-center gap-1 shrink-0">
+                                <div className="flex items-center -space-x-1 shrink-0">
                                   {preset.swatches.map((hex, i) => (
                                     <span
                                       key={`${preset.id}-sw-${i}`}
-                                      className="w-4 h-4 border border-[var(--border-strong)]"
+                                      className="w-3.5 h-3.5 rounded-full border border-black/30"
                                       style={{ backgroundColor: hex }}
                                     />
                                   ))}
                                 </div>
                               </div>
-                              <div className="text-[12px] text-[var(--text-secondary)] leading-snug">
+                              <div className="text-[11px] font-semibold text-[var(--accent-kicker)]">
+                                {locale === 'en' ? preset.moodEn : preset.moodVi}
+                              </div>
+                              <div className="text-[11.5px] text-[var(--text-secondary)] leading-snug">
                                 {locale === 'en' ? preset.descriptionEn : preset.descriptionVi}
                               </div>
                             </button>
@@ -824,23 +1055,198 @@ export const SettingsWorkspace: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* Hover Effects & Reduced Motion toggles */}
-                    <div className="divide-y divide-[var(--border-hairline)] border-b border-[var(--border-hairline)]">
-                      <div className="py-3.5 flex items-center justify-between gap-4">
+                    {/* Page Transitions (8 modes + 3 speeds + Live Preview Stage) */}
+                    <div
+                      data-testid="settings-transitions-section"
+                      className="pb-5 border-b border-[var(--border-hairline)] space-y-3.5"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
-                          <div className="text-[14px] font-semibold text-[var(--text-primary)]">
-                            {t('settings.appearance.hoverEffects')}
+                          <div className="text-[14px] font-semibold text-[var(--text-primary)] flex items-center gap-2">
+                            <SfMotionSparkle size={16} className="text-[var(--accent-primary)]" />
+                            <span>{t('settings.appearance.transition')}</span>
                           </div>
-                          <div className="text-[12.5px] text-[var(--text-muted)]">
-                            {t('settings.appearance.hoverEffectsDesc')}
+                          <div className="text-[12.5px] text-[var(--text-muted)] mt-0.5">
+                            {t('settings.appearance.transitionDesc')}
+                          </div>
+                        </div>
+
+                        {/* 3 Transition Speeds */}
+                        <div className="inline-flex rounded-[var(--ui-radius-xs)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5 shrink-0">
+                          {(
+                            [
+                              { id: 'fast', label: t('settings.appearance.speedFast') },
+                              { id: 'normal', label: t('settings.appearance.speedNormal') },
+                              { id: 'smooth', label: t('settings.appearance.speedSmooth') },
+                            ] as { id: TransitionSpeedId; label: string }[]
+                          ).map((sp) => {
+                            const active = settings.transitionSpeed === sp.id;
+                            return (
+                              <button
+                                key={sp.id}
+                                type="button"
+                                data-testid={`settings-transition-speed-${sp.id}`}
+                                onClick={() => {
+                                  updateSettings({ transitionSpeed: sp.id });
+                                  setPreviewNonce((n) => n + 1);
+                                }}
+                                className={`h-8 px-2.5 font-mono-tech text-[10.5px] font-semibold rounded-[var(--ui-radius-xs)] transition-colors cursor-pointer ${
+                                  active
+                                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
+                                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                                }`}
+                              >
+                                {sp.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* 8 Selectable Transition Preset Cards */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {PAGE_TRANSITION_PRESETS.map((preset) => {
+                          const active = settings.pageTransition === preset.id;
+                          return (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              data-testid={`settings-transition-${preset.id}`}
+                              onClick={() => {
+                                updateSettings({
+                                  pageTransition: preset.id,
+                                  ...(preset.id !== 'none' && settings.reducedMotion ? { reducedMotion: false } : {}),
+                                });
+                                setPreviewNonce((n) => n + 1);
+                              }}
+                              className={`p-2.5 rounded-[var(--ui-radius-sm)] text-left border transition-colors flex flex-col gap-1 cursor-pointer ${
+                                active
+                                  ? 'bg-[var(--bg-elevated)] border-[var(--accent-primary)]'
+                                  : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1.5">
+                                <span className="text-[12.5px] font-bold text-[var(--text-primary)] truncate">
+                                  {locale === 'en' ? preset.nameEn : preset.nameVi}
+                                </span>
+                                <span
+                                  className={`font-mono-tech text-[9.5px] font-bold px-1.5 py-0.5 rounded-[var(--ui-radius-xs)] shrink-0 ${
+                                    active
+                                      ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
+                                      : 'bg-[var(--bg-canvas)] text-[var(--text-muted)] border border-[var(--border-hairline)]'
+                                  }`}
+                                >
+                                  {preset.previewBadge}
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-[var(--text-muted)] leading-snug line-clamp-2">
+                                {locale === 'en' ? preset.taglineEn : preset.taglineVi}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Interactive Live Preview Stage */}
+                      {(() => {
+                        const effectivePreviewTx = resolveEffectiveTransition(
+                          settings.pageTransition,
+                          settings.reducedMotion
+                        );
+                        const previewPreset = getTransitionPreset(effectivePreviewTx);
+                        const previewClass = getPageTransitionClassName(
+                          settings.pageTransition,
+                          previewNonce % 2 === 0 ? 'forward' : 'backward',
+                          settings.reducedMotion
+                        );
+                        const previewMs = getPageTransitionDurationMs(
+                          settings.pageTransition,
+                          settings.transitionSpeed,
+                          settings.reducedMotion
+                        );
+                        return (
+                          <div className="p-3 rounded-[var(--ui-radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] space-y-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-mono-tech text-[10.5px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                                {t('settings.appearance.transitionPreview')} ·{' '}
+                                <strong className="text-[var(--accent-kicker)]">
+                                  {locale === 'en' ? previewPreset.nameEn : previewPreset.nameVi}
+                                </strong>{' '}
+                                ({previewMs}ms)
+                              </span>
+                              <button
+                                type="button"
+                                data-testid="transition-replay-btn"
+                                onClick={() => setPreviewNonce((n) => n + 1)}
+                                className="h-7 px-2.5 rounded-[var(--ui-radius-xs)] border border-[var(--border-strong)] bg-[var(--bg-canvas)] hover:border-[var(--accent-primary)] font-mono-tech text-[10.5px] font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <RefreshCw className="w-3 h-3" />
+                                <span>{t('settings.appearance.transitionReplay')}</span>
+                              </button>
+                            </div>
+                            <div className="overflow-hidden rounded-[var(--ui-radius-xs)] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
+                              <div
+                                key={`${effectivePreviewTx}-${settings.transitionSpeed}-${previewNonce}`}
+                                data-testid="transition-live-preview-stage"
+                                data-preview-transition={effectivePreviewTx}
+                                className={`grid grid-cols-3 gap-2 ${previewClass}`}
+                                style={
+                                  {
+                                    '--page-tx-duration': `${previewMs}ms`,
+                                    '--page-tx-ease': previewPreset.easing,
+                                  } as React.CSSProperties
+                                }
+                              >
+                                <div className="p-2.5 rounded-[var(--ui-radius-xs)] border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+                                  <div className="font-mono-tech text-[9.5px] text-[var(--accent-kicker)]">CMD-01</div>
+                                  <div className="font-display text-[15px] font-bold text-[var(--text-primary)] mt-0.5">
+                                    91%
+                                  </div>
+                                </div>
+                                <div className="p-2.5 rounded-[var(--ui-radius-xs)] border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+                                  <div className="font-mono-tech text-[9.5px] text-[var(--data-emerald)]">RUN-01</div>
+                                  <div className="font-display text-[15px] font-bold text-[var(--text-primary)] mt-0.5">
+                                    170
+                                  </div>
+                                </div>
+                                <div className="p-2.5 rounded-[var(--ui-radius-xs)] border border-[var(--accent-primary)]/40 bg-[var(--bg-elevated)]">
+                                  <div className="font-mono-tech text-[9.5px] text-[var(--accent-kicker)]">OBS-03</div>
+                                  <div className="font-display text-[15px] font-bold text-[var(--text-primary)] mt-0.5">
+                                    LIVE
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </div>
+
+                    {/* Pointer Spotlight Glow, Spring Elevation & Click Bounce Studio */}
+                    <div
+                      data-testid="settings-hover-studio"
+                      className="pb-5 border-b border-[var(--border-hairline)] space-y-4"
+                    >
+                      <div className="flex items-start justify-between gap-4">
+                        <div>
+                          <div className="text-[14px] font-semibold text-[var(--text-primary)] flex items-center gap-2">
+                            <SfMotionSparkle size={15} className="text-[var(--accent-primary)]" />
+                            <span>{bi('Hiệu ứng Con trỏ, Ánh sáng & Độ nảy', 'Pointer Glow, Spring Lift & Bounce')}</span>
+                          </div>
+                          <div className="text-[12.5px] text-[var(--text-muted)] mt-0.5">
+                            {bi(
+                              'Tùy chỉnh ánh đèn rọi theo con trỏ, độ bật nổi lò xo và độ nảy khi nhấn trên mọi khối giao diện.',
+                              'Customize cursor-tracking spotlight light, spring elevation, and tactile press bounce across all cards.'
+                            )}
                           </div>
                         </div>
                         <button
                           type="button"
                           role="switch"
+                          data-testid="settings-hover-effects-toggle"
                           aria-checked={settings.hoverEffects}
                           onClick={() => updateSettings({ hoverEffects: !settings.hoverEffects })}
-                          className={`h-9 px-4 font-mono-tech text-[11px] font-bold uppercase border shrink-0 ${
+                          className={`h-8 px-3.5 rounded-[var(--ui-radius-xs)] font-mono-tech text-[11px] font-bold uppercase border shrink-0 cursor-pointer transition-colors ${
                             settings.hoverEffects
                               ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
                               : 'bg-[var(--bg-surface)] text-[var(--text-muted)] border-[var(--border-hairline)]'
@@ -850,6 +1256,177 @@ export const SettingsWorkspace: React.FC = () => {
                         </button>
                       </div>
 
+                      <div className={`space-y-4 transition-opacity ${settings.hoverEffects ? 'opacity-100' : 'opacity-45 pointer-events-none'}`}>
+                        {/* 1. Pointer Glow Preset */}
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[12.5px] font-semibold text-[var(--text-primary)]">
+                              {bi('1. Ánh sáng rọi theo con trỏ', '1. Cursor Spotlight Glow')}
+                            </span>
+                            <span className="font-mono-tech text-[11px] text-[var(--accent-kicker)] tabular-nums">
+                              {bi('Cường độ', 'Intensity')}: {settings.pointerGlowIntensity}%
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            {POINTER_GLOW_PRESETS.map((preset) => {
+                              const active = settings.pointerGlowPreset === preset.id;
+                              return (
+                                <button
+                                  key={preset.id}
+                                  type="button"
+                                  data-testid={`settings-glow-${preset.id}`}
+                                  onClick={() =>
+                                    updateSettings({
+                                      pointerGlowPreset: preset.id,
+                                      ...(preset.id !== 'off' && settings.reducedMotion ? { reducedMotion: false } : {}),
+                                    })
+                                  }
+                                  className={`p-2.5 rounded-[var(--ui-radius-sm)] text-left border transition-colors cursor-pointer ${
+                                    active
+                                      ? 'bg-[var(--bg-elevated)] border-[var(--accent-primary)]'
+                                      : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
+                                  }`}
+                                >
+                                  <div className="text-[12px] font-bold text-[var(--text-primary)]">
+                                    {locale === 'en' ? preset.nameEn : preset.nameVi}
+                                  </div>
+                                  <div className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug">
+                                    {locale === 'en' ? preset.taglineEn : preset.taglineVi}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          {/* Glow Intensity Slider */}
+                          <div className="flex items-center gap-3 pt-1">
+                            <span className="font-mono-tech text-[10.5px] text-[var(--text-muted)] w-8">0%</span>
+                            <input
+                              type="range"
+                              min={0}
+                              max={100}
+                              step={5}
+                              data-testid="settings-glow-intensity-slider"
+                              aria-label={bi('Cường độ ánh sáng con trỏ', 'Pointer glow intensity')}
+                              disabled={settings.pointerGlowPreset === 'off'}
+                              value={settings.pointerGlowIntensity}
+                              onChange={(e) =>
+                                updateSettings({ pointerGlowIntensity: Number(e.target.value) })
+                              }
+                              className="flex-1 accent-[var(--accent-primary)] cursor-pointer disabled:opacity-40"
+                            />
+                            <span className="font-mono-tech text-[10.5px] text-[var(--text-muted)] w-10 text-right">
+                              100%
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* 2. Spring Lift & Bounce Preset */}
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[12.5px] font-semibold text-[var(--text-primary)]">
+                              {bi('2. Độ nâng & bật lò xo khi trỏ khối', '2. Spring Lift & Elastic Bounce')}
+                            </span>
+                            <button
+                              type="button"
+                              role="switch"
+                              data-testid="settings-click-bounce-toggle"
+                              aria-checked={settings.clickPressBounce}
+                              onClick={() => updateSettings({ clickPressBounce: !settings.clickPressBounce })}
+                              className={`h-7 px-2.5 rounded-[var(--ui-radius-xs)] border font-mono-tech text-[10.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                                settings.clickPressBounce
+                                  ? 'bg-[var(--bg-elevated)] border-[var(--accent-primary)] text-[var(--accent-kicker)]'
+                                  : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--text-muted)]'
+                              }`}
+                            >
+                              <span>{bi('Độ nảy khi nhấn', 'Click Bounce')}:</span>
+                              <strong>{settings.clickPressBounce ? 'ON' : 'OFF'}</strong>
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            {HOVER_SPRING_PRESETS.map((spring) => {
+                              const active = settings.hoverSpringLift === spring.id;
+                              return (
+                                <button
+                                  key={spring.id}
+                                  type="button"
+                                  data-testid={`settings-spring-${spring.id}`}
+                                  onClick={() =>
+                                    updateSettings({
+                                      hoverSpringLift: spring.id,
+                                      ...(spring.id !== 'none' && settings.reducedMotion ? { reducedMotion: false } : {}),
+                                    })
+                                  }
+                                  className={`p-2.5 rounded-[var(--ui-radius-sm)] text-left border transition-colors cursor-pointer ${
+                                    active
+                                      ? 'bg-[var(--bg-elevated)] border-[var(--accent-primary)]'
+                                      : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span className="text-[12px] font-bold text-[var(--text-primary)]">
+                                      {locale === 'en' ? spring.nameEn : spring.nameVi}
+                                    </span>
+                                    <span className="font-mono-tech text-[10px] text-[var(--accent-kicker)]">
+                                      {spring.liftPx}px
+                                    </span>
+                                  </div>
+                                  <div className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug">
+                                    {locale === 'en' ? spring.taglineEn : spring.taglineVi}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* 3. Live Interactive Test Stage */}
+                        <div className="p-3 rounded-[var(--ui-radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] space-y-2">
+                          <div className="font-mono-tech text-[10.5px] uppercase tracking-[0.06em] text-[var(--text-muted)]">
+                            {bi(
+                              'Thử trực tiếp — Di chuột & nhấn vào 2 thẻ bên dưới để cảm nhận ánh sáng và độ bật',
+                              'Live Test — Hover & click the cards below to feel the spotlight & spring bounce'
+                            )}
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" data-testid="hover-live-preview-cards">
+                            <button
+                              type="button"
+                              className="editorial-card overflow-hidden p-3.5 text-left cursor-pointer"
+                            >
+                              <div className="font-mono-tech text-[10px] font-bold text-[var(--accent-kicker)] uppercase">
+                                SPOTLIGHT CARD
+                              </div>
+                              <div className="font-display text-[15px] font-bold text-[var(--text-primary)] mt-1">
+                                {bi('Khối điều hành RON-SHO', 'RON-SHO Command Block')}
+                              </div>
+                              <div className="text-[11.5px] text-[var(--text-secondary)] mt-0.5">
+                                {bi('Rê chuột để xem đèn rọi + bật nổi', 'Move cursor to feel glow + lift')}
+                              </div>
+                            </button>
+
+                            <button
+                              type="button"
+                              className="interactive-surface overflow-hidden p-3.5 text-left border border-[var(--border-hairline)] bg-[var(--bg-canvas)] cursor-pointer"
+                            >
+                              <div className="font-mono-tech text-[10px] font-bold text-[var(--data-emerald)] uppercase">
+                                TACTILE KPI TILE
+                              </div>
+                              <div className="font-display text-[15px] font-bold text-[var(--text-primary)] mt-1 tabular-nums">
+                                98.4% · 142ms
+                              </div>
+                              <div className="text-[11.5px] text-[var(--text-secondary)] mt-0.5">
+                                {bi('Nhấn giữ để kiểm tra độ nảy bấm', 'Click to test press-down bounce')}
+                              </div>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Reduced Motion toggle */}
+                    <div className="divide-y divide-[var(--border-hairline)] border-b border-[var(--border-hairline)]">
                       <div className="py-3.5 flex items-center justify-between gap-4">
                         <div>
                           <div className="text-[14px] font-semibold text-[var(--text-primary)]">
@@ -864,7 +1441,7 @@ export const SettingsWorkspace: React.FC = () => {
                           role="switch"
                           aria-checked={settings.reducedMotion}
                           onClick={() => updateSettings({ reducedMotion: !settings.reducedMotion })}
-                          className={`h-9 px-4 font-mono-tech text-[11px] font-bold uppercase border shrink-0 ${
+                          className={`h-9 px-4 font-mono-tech text-[11px] font-bold uppercase border shrink-0 cursor-pointer ${
                             settings.reducedMotion
                               ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
                               : 'bg-[var(--bg-surface)] text-[var(--text-muted)] border-[var(--border-hairline)]'
@@ -1192,6 +1769,11 @@ export const SettingsWorkspace: React.FC = () => {
                   {/* Sharp 2-Column Action | Key Combo Grid */}
                   <ShortcutTwoColumnGrid compact />
                 </>
+              )}
+
+              {/* SECTIONS 02–12: RON-SHO AI PLATFORM SETTINGS */}
+              {settingsSection.startsWith('ai-') && (
+                <AiPlatformSettingsPanel section={settingsSection} onFlash={flash} />
               )}
             </div>
           </div>

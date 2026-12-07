@@ -16,7 +16,7 @@ export const StatusBar: React.FC = () => {
         : bi('Đã kết nối', 'Connected');
 
   return (
-    <footer className="no-print hidden md:flex sticky bottom-0 z-20 h-9 bg-[var(--bg-surface)] border-t border-[var(--border-hairline)] px-4 items-center justify-between gap-4 text-[12.5px] text-[var(--text-secondary)]">
+    <footer className="no-print hidden md:flex sticky bottom-0 z-20 h-9 bg-[var(--bg-surface)] border-t border-[var(--border-hairline)] px-4 items-center justify-between gap-4 text-[12.5px] text-[var(--text-secondary)] min-w-0 overflow-hidden">
       <div className="flex items-center gap-3 min-w-0 overflow-hidden whitespace-nowrap">
         <button
           type="button"
@@ -29,15 +29,15 @@ export const StatusBar: React.FC = () => {
         <span className="truncate tabular-nums">
           Snapshot: {formatVietnamTime(meta.captureAt)}
         </span>
-        <span aria-hidden="true" className="text-[var(--border-strong)]">·</span>
-        <span className="font-mono-tech text-[12px] shrink-0">HEAD {shortHash(meta.gitHead, 10)}</span>
+        <span aria-hidden="true" className="hidden lg:inline text-[var(--border-strong)]">·</span>
+        <span className="hidden lg:inline font-mono-tech text-[12px] shrink-0">HEAD {shortHash(meta.gitHead, 10)}</span>
       </div>
 
       <div className="flex items-center gap-3 shrink-0 whitespace-nowrap">
-        <span className="hidden lg:inline">
+        <span className="hidden xl:inline">
           Baseline: <span className="font-mono-tech text-[12px]">{meta.baseline}</span> ({meta.baselineVerified ? bi('Đã xác minh', 'Verified') : bi('Chưa xác minh trong Sandbox', 'Unverified in Sandbox')})
         </span>
-        <span aria-hidden="true" className="hidden lg:inline text-[var(--border-strong)]">·</span>
+        <span aria-hidden="true" className="hidden xl:inline text-[var(--border-strong)]">·</span>
         <span className="tabular-nums">v{meta.version}</span>
         <span aria-hidden="true" className="text-[var(--border-strong)]">·</span>
         <span

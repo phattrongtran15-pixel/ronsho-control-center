@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import { DEMO_SNAPSHOT } from '../../data/demoSnapshot';
 import { buildInitialHealthTelemetry } from './systemHealthPulse';
 import {
+  AGENT_GROUPED_LOGS_LIMIT,
   RECENT_LOGS_LIMIT,
   buildTelemetryCsvFilename,
   countLogsBySeverity,
   formatTelemetrySnapshotCsv,
+  groupLogsByAgentId,
+  resolveLogAgentId,
   resolveLogInspectorSelection,
   selectRecentSystemLogs,
 } from './telemetryExport';
@@ -38,6 +41,35 @@ test('selectRecentSystemLogs returns newest 5 operational events and merges live
   const withLive = selectRecentSystemLogs(DEMO_SNAPSHOT, [liveEvent]);
   assert.equal(withLive.length, RECENT_LOGS_LIMIT);
   assert.equal(withLive[0].id, 'LOG-LIVE-001');
+});
+
+test('resolveLogAgentId and groupLogsByAgentId cluster logs by Agent ID with highest severity first', () => {
+  const entries = selectRecentSystemLogs(DEMO_SNAPSHOT, [], AGENT_GROUPED_LOGS_LIMIT);
+  const groups = groupLogsByAgentId(entries, DEMO_SNAPSHOT);
+
+  assert.ok(groups.length >= 2, 'Expected multiple distinct Agent IDs');
+  const summed = groups.reduce((acc, g) => acc + g.totalCount, 0);
+  assert.equal(summed, entries.length);
+
+  // First group must carry highest severity (ERROR)
+  assert.equal(groups[0].highestSeverity, 'ERROR');
+
+  // Verify direct session actorId resolution
+  const firstSession = DEMO_SNAPSHOT.sessions[0];
+  const resolved = resolveLogAgentId(
+    {
+      id: 'LOG-SES-CHECK',
+      timestamp: new Date().toISOString(),
+      level: 'DEBUG',
+      service: firstSession.aiHome,
+      port: null,
+      code: 'EPOCH',
+      message: 'Session checkpoint',
+      sourceRef: `session:${firstSession.id}`,
+    },
+    DEMO_SNAPSHOT
+  );
+  assert.equal(resolved, firstSession.actorId);
 });
 
 test('countLogsBySeverity tallies ERROR, WARN, INFO, DEBUG accurately', () => {

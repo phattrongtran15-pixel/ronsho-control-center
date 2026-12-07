@@ -123,7 +123,7 @@ export const SemanticSearchPanel: React.FC<{ onSaved?: () => void }> = ({ onSave
       body: JSON.stringify({
         featureType: 'semantic_match',
         title: (queryText || mediaFile?.name || 'Multimodal match').slice(0, 120),
-        inputSummary: `Top match: ${result.matches[0]?.id ?? 'N/A'} (${result.matches[0]?.similarityPct ?? 0}%)`,
+        inputSummary: `Top match: ${result.matches[0]?.id ?? 'N/A'} (${result.matches[0]?.similarityPct != null ? `${result.matches[0].similarityPct}%` : '—'})`,
         resultJson: JSON.stringify(result),
       }),
     });

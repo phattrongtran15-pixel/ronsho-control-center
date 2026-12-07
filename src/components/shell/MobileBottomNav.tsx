@@ -1,36 +1,27 @@
 import React, { useState } from 'react';
-import {
-  Activity,
-  BookOpen,
-  Bot,
-  CheckSquare,
-  Cpu,
-  Database,
-  FileBarChart2,
-  FolderArchive,
-  Globe,
-  KanbanSquare,
-  LayoutDashboard,
-  MoreHorizontal,
-  PanelRight,
-  Scale,
-  Settings,
-  ShieldCheck,
-  X,
-} from 'lucide-react';
+import { Database, Globe, X } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
 import { MODULE_CATALOG, useControlCenter } from '../../state/ControlCenterContext';
 import { useSettings } from '../../state/SettingsContext';
+import {
+  renderAppleModuleIcon,
+  SfEllipsisCircle,
+  SfGearShape,
+  SfSidebarRight,
+} from '../icons/AppleSymbols';
 import type { ModuleId } from '../../types/controlCenter';
 
-const MORE_MODULES: { id: ModuleId; icon: React.ReactNode }[] = [
-  { id: 'M02_DECISIONS', icon: <Scale className="w-4 h-4" /> },
-  { id: 'M04_AI_FLEET', icon: <Bot className="w-4 h-4" /> },
-  { id: 'M05_SAFETY_LOCKS', icon: <ShieldCheck className="w-4 h-4" /> },
-  { id: 'M07_VERIFICATION', icon: <CheckSquare className="w-4 h-4" /> },
-  { id: 'M08_ARCHITECTURE', icon: <Cpu className="w-4 h-4" /> },
-  { id: 'M09_ASSETS', icon: <FolderArchive className="w-4 h-4" /> },
-  { id: 'M10_KNOWLEDGE', icon: <BookOpen className="w-4 h-4" /> },
+const MORE_MODULE_IDS: ModuleId[] = [
+  'M17_AI_STEWARD',
+  'M18_AI_NOTES',
+  'M02_DECISIONS',
+  'M04_AI_FLEET',
+  'M12_A2A_INSPECTOR',
+  'M14_AGENT_LIVE_TRACE',
+  'M08_ARCHITECTURE',
+  'M10_KNOWLEDGE',
+  'M16_SELF_HEALTH',
+  'M15_PROJECT_HUB',
 ];
 
 export const MobileBottomNav: React.FC = () => {
@@ -45,7 +36,7 @@ export const MobileBottomNav: React.FC = () => {
   const { openSettings } = useSettings();
   const [moreOpen, setMoreOpen] = useState(false);
 
-  const isMoreActive = MORE_MODULES.some((m) => m.id === activeModule);
+  const isMoreActive = MORE_MODULE_IDS.includes(activeModule);
 
   const tabs: {
     id: string;
@@ -57,7 +48,7 @@ export const MobileBottomNav: React.FC = () => {
     {
       id: 'exec',
       label: t('mobile.tab.exec'),
-      icon: <LayoutDashboard className="w-[18px] h-[18px]" />,
+      icon: renderAppleModuleIcon('M01_EXECUTIVE', 18),
       active: activeModule === 'M01_EXECUTIVE',
       onClick: () => {
         setMoreOpen(false);
@@ -67,7 +58,7 @@ export const MobileBottomNav: React.FC = () => {
     {
       id: 'work',
       label: t('mobile.tab.work'),
-      icon: <KanbanSquare className="w-[18px] h-[18px]" />,
+      icon: renderAppleModuleIcon('M03_WORK', 18),
       active: activeModule === 'M03_WORK',
       onClick: () => {
         setMoreOpen(false);
@@ -77,7 +68,7 @@ export const MobileBottomNav: React.FC = () => {
     {
       id: 'ops',
       label: t('mobile.tab.ops'),
-      icon: <Activity className="w-[18px] h-[18px]" />,
+      icon: renderAppleModuleIcon('M06_RUNTIME_OPS', 18),
       active: activeModule === 'M06_RUNTIME_OPS',
       onClick: () => {
         setMoreOpen(false);
@@ -87,7 +78,7 @@ export const MobileBottomNav: React.FC = () => {
     {
       id: 'reports',
       label: t('mobile.tab.reports'),
-      icon: <FileBarChart2 className="w-[18px] h-[18px]" />,
+      icon: renderAppleModuleIcon('M11_REPORTS', 18),
       active: activeModule === 'M11_REPORTS',
       onClick: () => {
         setMoreOpen(false);
@@ -97,7 +88,7 @@ export const MobileBottomNav: React.FC = () => {
     {
       id: 'more',
       label: t('mobile.tab.more'),
-      icon: <MoreHorizontal className="w-[18px] h-[18px]" />,
+      icon: <SfEllipsisCircle size={18} />,
       active: moreOpen || isMoreActive,
       onClick: () => setMoreOpen((v) => !v),
     },
@@ -134,18 +125,18 @@ export const MobileBottomNav: React.FC = () => {
             </div>
 
             <div className="overflow-y-auto p-3 space-y-4">
-              {/* Remaining 7 Modules */}
+              {/* Remaining 7 Modules (ordered by 4-cluster taxonomy) */}
               <div className="grid grid-cols-1 gap-1.5">
-                {MORE_MODULES.map((item) => {
-                  const meta = MODULE_CATALOG.find((m) => m.id === item.id)!;
-                  const active = activeModule === item.id;
+                {MORE_MODULE_IDS.map((moduleId) => {
+                  const meta = MODULE_CATALOG.find((m) => m.id === moduleId)!;
+                  const active = activeModule === moduleId;
                   return (
                     <button
-                      key={item.id}
+                      key={moduleId}
                       type="button"
                       onClick={() => {
                         setMoreOpen(false);
-                        navigate(item.id);
+                        navigate(moduleId);
                       }}
                       className={`min-h-[46px] px-3.5 py-2.5 flex items-center justify-between gap-3 border text-left transition-colors ${
                         active
@@ -154,14 +145,20 @@ export const MobileBottomNav: React.FC = () => {
                       }`}
                     >
                       <span className="flex items-center gap-3 min-w-0">
-                        <span className={active ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'}>
-                          {item.icon}
+                        <span
+                          className={`w-7 h-7 rounded-[7px] inline-flex items-center justify-center shrink-0 ${
+                            active
+                              ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
+                              : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-hairline)]'
+                          }`}
+                        >
+                          {renderAppleModuleIcon(moduleId, 15)}
                         </span>
                         <span className="truncate text-[14px]">
-                          <span className="font-mono-tech text-[12px] text-[var(--text-muted)] mr-2">
-                            {meta.code}
+                          <span className="font-mono-tech text-[11px] text-[var(--accent-kicker)] mr-2">
+                            {meta.domainId}
                           </span>
-                          {t(`mod.${item.id}.short`)}
+                          {t(`mod.${moduleId}.short`)}
                         </span>
                       </span>
                     </button>
@@ -200,7 +197,7 @@ export const MobileBottomNav: React.FC = () => {
                   }}
                   className="min-h-[44px] px-3 py-2 border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[12px] font-mono-tech uppercase text-[var(--text-primary)] flex items-center gap-2"
                 >
-                  <PanelRight className="w-3.5 h-3.5 text-[var(--text-secondary)] shrink-0" />
+                  <SfSidebarRight size={15} className="text-[var(--text-secondary)]" />
                   <span>{t('nav.inspector')}</span>
                 </button>
 
@@ -212,7 +209,7 @@ export const MobileBottomNav: React.FC = () => {
                   }}
                   className="min-h-[44px] px-3 py-2 border border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] text-[12px] font-mono-tech font-bold uppercase flex items-center gap-2"
                 >
-                  <Settings className="w-3.5 h-3.5 shrink-0" />
+                  <SfGearShape size={15} />
                   <span>{t('nav.settings')}</span>
                 </button>
               </div>

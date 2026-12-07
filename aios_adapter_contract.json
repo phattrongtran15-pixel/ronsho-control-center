@@ -1,0 +1,783 @@
+{
+  "meta": {
+    "app_name": "RONSHO-CENTER CONTROL",
+    "tech_stack": [
+      "React 19",
+      "TypeScript 5",
+      "Vite 6",
+      "Tailwind CSS 4",
+      "Express (dev proxy)",
+      "RON-SHO HTTP Bridge -> SQLite AIOS.db"
+    ],
+    "bridge_prefix": "/api/v2/aios-adapter",
+    "default_bridge_url": "http://127.0.0.1:8001",
+    "timeout_ms": 15000,
+    "auto_retry_on_timeout": 1,
+    "auth_headers_supported": [
+      "X-API-Key",
+      "Authorization: Bearer <token>"
+    ],
+    "contract_version": "2.1",
+    "envelope_schema": {
+      "ok": "boolean",
+      "source": "aios_db | mock | unknown",
+      "truth_state": "VERIFIED | MOCK | UNKNOWN | STALE | ERROR",
+      "updated_at_utc": "ISO-8601 UTC string",
+      "data": "T | null",
+      "error": "string (optional)",
+      "latency_ms": "number (optional)"
+    }
+  },
+  "data_invariants": {
+    "unknown_not_equal_zero": true,
+    "unknown_not_equal_pass": true,
+    "unknown_display_token": "—",
+    "empty_vs_unknown_separation": {
+      "verified_empty": "source=aios_db && truth_state=VERIFIED && items.length===0 -> 'Không có bản ghi'",
+      "unknown_or_offline": "truth_state=UNKNOWN || items===null -> 'UNKNOWN / Chưa có dữ liệu từ AIOS.db'"
+    },
+    "action_lifecycle_separation": {
+      "executed": "Frontend sent command and Bridge accepted HTTP request",
+      "verified": "Bridge read back persisted row from AIOS.db (readback_ok=true)",
+      "accepted": "Sovereign Ron T4 human sign-off recorded in AIOS.db",
+      "offline_write_policy": "READ_ONLY_FALLBACK (strictly block writes in LIVE mode when Bridge offline; never claim saved to AIOS.db)"
+    },
+    "status_enum": [
+      "PENDING",
+      "IN_PROCESS",
+      "DONE",
+      "VERIFIED",
+      "HOLD",
+      "BLOCKED",
+      "UNKNOWN",
+      "ACCEPTED"
+    ],
+    "timezone": "UTC_ISO8601",
+    "no_client_generated_work_id": true,
+    "no_raw_sql_from_frontend": true
+  },
+  "entities": [
+    {
+      "name": "OverviewCounts",
+      "suggested_aios_db_tables": ["works", "decision_packets", "ai_sessions", "file_locks", "runtime_probes", "core_blocks"],
+      "fields": [
+        { "name": "totalWorks", "type": "number", "nullable": true, "meaning": "Tổng số Work trong sổ cái AIOS.db" },
+        { "name": "done", "type": "number", "nullable": true, "meaning": "Số Work đạt trạng thái DONE" },
+        { "name": "verified", "type": "number", "nullable": true, "meaning": "Số Work đã qua kiểm định GP-07 (VERIFIED)" },
+        { "name": "accepted", "type": "number", "nullable": true, "meaning": "Số Work đã được Ron T4 ký nghiệm thu (ACCEPTED)" },
+        { "name": "holdPending", "type": "number", "nullable": true, "meaning": "Số Work đang HOLD / PENDING" },
+        { "name": "needsRon", "type": "number", "nullable": true, "meaning": "Số hồ sơ rủi ro/xung đột P0 cần Ron phán quyết T4" },
+        { "name": "openVerifierQueue", "type": "number", "nullable": true, "meaning": "Số mục chờ kiểm định chéo GP-07" },
+        { "name": "activeLocks", "type": "number", "nullable": true, "meaning": "Số khóa tệp FCFS đang hiệu lực" },
+        { "name": "killSwitchEnabled", "type": "boolean", "nullable": true, "meaning": "Trạng thái khóa khẩn cấp toàn hệ thống" },
+        { "name": "dbWalPresent", "type": "boolean", "nullable": true, "meaning": "Trạng thái kích hoạt WAL journal trên AIOS.db" }
+      ]
+    },
+    {
+      "name": "DecisionPacket",
+      "suggested_aios_db_tables": ["decision_packets", "decision_verdicts", "audit_gaps"],
+      "fields": [
+        { "name": "id", "type": "string", "nullable": false, "meaning": "Mã hồ sơ phán quyết (DEC-*)" },
+        { "name": "workId", "type": "string", "nullable": false, "meaning": "Mã Work liên kết do AIOS.db cấp" },
+        { "name": "group", "type": "P0_GOVERNANCE_CONFLICT | SOVEREIGN_ACCEPTANCE | OPERATIONAL_ESCALATION", "nullable": false, "meaning": "Nhóm hồ sơ" },
+        { "name": "priority", "type": "P0 | P1 | P2", "nullable": false, "meaning": "Mức độ ưu tiên rủi ro" },
+        { "name": "mission", "type": "string", "nullable": false, "meaning": "Tóm tắt nhiệm vụ cần phán quyết" },
+        { "name": "problem", "type": "string", "nullable": false, "meaning": "Xung đột hoặc rủi ro phát hiện" },
+        { "name": "authorityRequired", "type": "string", "nullable": false, "meaning": "Cấp thẩm quyền yêu cầu (T4 Sovereign)" },
+        { "name": "authorityVerified", "type": "boolean", "nullable": false, "meaning": "Đã xác thực chủ quyền hay chưa" },
+        { "name": "capturedAt", "type": "ISO-8601 UTC", "nullable": false, "meaning": "Thời điểm ghi nhận hồ sơ" }
+      ]
+    },
+    {
+      "name": "WorkItem",
+      "suggested_aios_db_tables": ["works", "work_dependencies", "work_verifications"],
+      "fields": [
+        { "name": "id", "type": "string", "nullable": false, "meaning": "Mã WRK-* duy nhất do AIOS.db cấp (cấm frontend tự sinh)" },
+        { "name": "title", "type": "string", "nullable": false, "meaning": "Tiêu đề gói công việc" },
+        { "name": "state", "type": "PENDING | IN_PROCESS | DONE | VERIFIED | HOLD | BLOCKED | UNKNOWN | ACCEPTED", "nullable": false, "meaning": "Trạng thái chuẩn 8 giá trị" },
+        { "name": "needsRon", "type": "boolean", "nullable": false, "meaning": "Cờ cần Ron T4 phê duyệt" },
+        { "name": "priority", "type": "P0 | P1 | P2", "nullable": false, "meaning": "Độ ưu tiên" },
+        { "name": "ownerActorId", "type": "string", "nullable": false, "meaning": "AI/Actor chủ trì thực thi" },
+        { "name": "verifierId", "type": "string", "nullable": true, "meaning": "AI kiểm định chéo khác họ (GP-07)" },
+        { "name": "workflowId", "type": "string", "nullable": false, "meaning": "Mã quy trình OW01–OW24" },
+        { "name": "evidenceLevel", "type": "E0 | E1 | E2 | E3 | E4 | E5", "nullable": false, "meaning": "Cấp bằng chứng nghiệm thu" },
+        { "name": "updatedAt", "type": "ISO-8601 UTC", "nullable": false, "meaning": "Thời điểm cập nhật cuối" }
+      ]
+    },
+    {
+      "name": "CoreBlock",
+      "suggested_aios_db_tables": ["core_blocks", "block_hashes"],
+      "fields": [
+        { "name": "id", "type": "string", "nullable": false, "meaning": "Mã Core Block (B01–B10)" },
+        { "name": "name", "type": "string", "nullable": false, "meaning": "Tên khối lõi" },
+        { "name": "layer", "type": "T1 | T2", "nullable": false, "meaning": "Tầng kiến trúc" },
+        { "name": "sha256", "type": "string", "nullable": false, "meaning": "Mã băm SHA-256 vật lý hiện tại" },
+        { "name": "comparison", "type": "MATCH_PREFIX | DRIFT | NO_EXPLICIT_PREFIX_FOUND", "nullable": false, "meaning": "Kết quả đối chiếu SHA-256" },
+        { "name": "pythonFiles", "type": "number", "nullable": true, "meaning": "Số tệp mã nguồn Python thuộc khối" }
+      ]
+    },
+    {
+      "name": "GapRecord",
+      "suggested_aios_db_tables": ["audit_gaps"],
+      "fields": [
+        { "name": "id", "type": "string", "nullable": false, "meaning": "Mã lỗ hổng kiểm toán (GAP01..)" },
+        { "name": "severity", "type": "P0 | P1 | P2", "nullable": false, "meaning": "Mức nghiêm trọng" },
+        { "name": "title", "type": "string", "nullable": false, "meaning": "Tiêu đề lỗ hổng" },
+        { "name": "requiredAction", "type": "string", "nullable": false, "meaning": "Hành động khắc phục bắt buộc" }
+      ]
+    },
+    {
+      "name": "AISession",
+      "suggested_aios_db_tables": ["ai_sessions", "agent_heartbeats"],
+      "fields": [
+        { "name": "id", "type": "string", "nullable": false, "meaning": "Mã phiên AI" },
+        { "name": "actorId", "type": "string", "nullable": false, "meaning": "Định danh tác nhân (GEMINI_EXEC, CODEX_EXEC...)" },
+        { "name": "platform", "type": "WEB | APP | CLI | DAEMON", "nullable": false, "meaning": "Môi trường chạy" },
+        { "name": "workId", "type": "string", "nullable": true, "meaning": "Work ID đang gắn kết" },
+        { "name": "contextPercent", "type": "number", "nullable": true, "meaning": "% sử dụng ngữ cảnh (null nếu chưa đo)" },
+        { "name": "status", "type": "ONLINE | IDLE | DEGRADED | UNKNOWN", "nullable": false, "meaning": "Trạng thái sức khỏe phiên" }
+      ]
+    },
+    {
+      "name": "A2AAgentCard",
+      "suggested_aios_db_tables": ["a2a_agent_cards", "a2a_tasks", "a2a_dlq"],
+      "fields": [
+        { "name": "actor_id", "type": "string", "nullable": false, "meaning": "Định danh Agent A2A" },
+        { "name": "model_family", "type": "string", "nullable": false, "meaning": "Họ mô hình để kiểm tra GP-07 độc lập" },
+        { "name": "authority_tier", "type": "string", "nullable": false, "meaning": "Trần quyền hạn" },
+        { "name": "endpoint", "type": "string", "nullable": false, "meaning": "Cổng JSON-RPC/SSE của Agent" },
+        { "name": "status", "type": "ONLINE | BUSY | DEGRADED | OFFLINE", "nullable": false, "meaning": "Trạng thái sẵn sàng" }
+      ]
+    },
+    {
+      "name": "A2ALiveLock",
+      "suggested_aios_db_tables": ["file_locks"],
+      "fields": [
+        { "name": "lock_id", "type": "string", "nullable": false, "meaning": "Mã khóa FCFS" },
+        { "name": "scope_path", "type": "string", "nullable": false, "meaning": "Đường dẫn tệp/tài nguyên bị khóa" },
+        { "name": "actor_id", "type": "string", "nullable": false, "meaning": "Tác nhân giữ khóa" },
+        { "name": "fencing_token", "type": "string", "nullable": false, "meaning": "Mã fencing chống ghi đè" },
+        { "name": "ttl_seconds", "type": "number", "nullable": true, "meaning": "Thời gian sống còn lại (giây)" }
+      ]
+    },
+    {
+      "name": "AgentTraceRecord",
+      "suggested_aios_db_tables": ["agent_traces", "work_verifications", "wire_events"],
+      "fields": [
+        { "name": "trace_id", "type": "string", "nullable": false, "meaning": "Mã bản ghi truy vết" },
+        { "name": "ai_source", "type": "string", "nullable": false, "meaning": "Nguồn AI (GEMINI, CODEX, GPT, KILO...)" },
+        { "name": "env", "type": "BROWSER | WEB | CLI | LOCAL | BRIDGE | SANDBOX", "nullable": false, "meaning": "Môi trường chạy thực tế" },
+        { "name": "actor_id", "type": "string", "nullable": false, "meaning": "Platform actor/session hash (1fb2..fa02 hoặc UNKNOWN)" },
+        { "name": "chat_name", "type": "string", "nullable": true, "meaning": "Tên cuộc hội thoại AI gốc (null -> '—')" },
+        { "name": "id_ai", "type": "string", "nullable": false, "meaning": "Định danh AI nội bộ nhà RON-SHO (vd: AI-CHAT-100, AGY-CHAT-01)" },
+        { "name": "permission", "type": "R+W+X | R+VRF | RO", "nullable": false, "meaning": "Quyền thực thi" },
+        { "name": "tools_count", "type": "number", "nullable": true, "meaning": "Số lượng công cụ được cấp phép cho phiên AI (vd: 55)" },
+        { "name": "status", "type": "SUCCESS | RUNNING | ERROR | BLOCKED", "nullable": false, "meaning": "Trạng thái thực thi" },
+        { "name": "tool", "type": "string", "nullable": false, "meaning": "Tên công cụ MCP/A2A đã gọi" },
+        { "name": "target", "type": "string", "nullable": true, "meaning": "Đường dẫn tệp/đích thực thi thật (null -> '—', không gán giả AIOS.db)" },
+        { "name": "work_id", "type": "string", "nullable": false, "meaning": "Mã Work ID liên kết" },
+        { "name": "duration_ms", "type": "number", "nullable": true, "meaning": "Thời lượng thực thi ms (null = UNKNOWN, cấm ép 0)" },
+        { "name": "timestamp_iso", "type": "ISO-8601 UTC", "nullable": false, "meaning": "Mốc thời gian chuẩn UTC" }
+      ]
+    },
+    {
+      "name": "WorkflowContract",
+      "suggested_aios_db_tables": ["workflow_contracts", "sop_runs"],
+      "fields": [
+        { "name": "workflowId", "type": "string", "nullable": false, "meaning": "Mã quy trình OW01–OW24" },
+        { "name": "name", "type": "string", "nullable": false, "meaning": "Tên quy trình chuẩn" },
+        { "name": "priority", "type": "P0 | P1 | P2", "nullable": false, "meaning": "Độ ưu tiên" },
+        { "name": "auditLevel", "type": "E0 | E1 | E2 | E3 | E4 | E5", "nullable": false, "meaning": "Mức bằng chứng kiểm định" },
+        { "name": "workflowState", "type": "string", "nullable": false, "meaning": "Trạng thái triển khai quy trình" }
+      ]
+    },
+    {
+      "name": "LiveProject",
+      "suggested_aios_db_tables": ["live_projects", "project_tasks", "project_pipeline_events"],
+      "fields": [
+        { "name": "id", "type": "string", "nullable": false, "meaning": "Mã dự án sống (PRJ-*)" },
+        { "name": "code", "type": "string", "nullable": false, "meaning": "Mã viết tắt dự án" },
+        { "name": "name", "type": "string", "nullable": false, "meaning": "Tên dự án" },
+        { "name": "leadAgent", "type": "string", "nullable": false, "meaning": "Tác nhân AI chủ trì" },
+        { "name": "verifierAgent", "type": "string", "nullable": false, "meaning": "Tác nhân kiểm định độc lập (GP-07)" },
+        { "name": "sopTemplate", "type": "string", "nullable": false, "meaning": "Mẫu quy trình OW áp dụng" },
+        { "name": "tasks", "type": "ProjectTask[]", "nullable": false, "meaning": "Danh sách đầu việc (workRef do AIOS.db cấp)" }
+      ]
+    },
+    {
+      "name": "SelfHealthDiagnosticReport",
+      "suggested_aios_db_tables": ["bridge_health_logs", "runtime_probes", "aios_pre_journal"],
+      "fields": [
+        { "name": "checked_at_utc", "type": "ISO-8601 UTC", "nullable": false, "meaning": "Mốc thời gian chạy tự chẩn đoán" },
+        { "name": "connection_badge", "type": "LIVE_AIOS_DB | MOCK_ACTIVE | MOCK_FALLBACK | UNKNOWN_OFFLINE", "nullable": false, "meaning": "Nhãn kết nối hiện tại" },
+        { "name": "bridge_latency_ms", "type": "number", "nullable": true, "meaning": "Độ trễ Bridge ms (null -> '—')" },
+        { "name": "data_freshness", "type": "DataFreshnessResult", "nullable": false, "meaning": "Đánh giá dữ liệu On-Time / Stale / Unknown theo SLA" },
+        { "name": "button_probes", "type": "ButtonHealthProbeResult[]", "nullable": false, "meaning": "Sức khỏe từng nút bấm trong 19 hành động UI" },
+        { "name": "workflow_pipelines", "type": "WorkflowPipelineHealth[]", "nullable": false, "meaning": "Sức khỏe từng chốt trong 4 luồng quy trình 5-Trụ" },
+        { "name": "sick_count", "type": "number", "nullable": false, "meaning": "Tổng số nút/chốt đang bị bệnh hoặc khóa" }
+      ]
+    }
+  ],
+  "ui_tables_and_charts": [
+    {
+      "widget_id": "M01_EXEC_KPI_STRIP",
+      "title": "Thanh KPI Điều hành Tổng quan (M01)",
+      "widget_type": "KPI_CARD_GROUP",
+      "source_endpoint": "GET /api/v2/aios-adapter/overview",
+      "columns_or_series": ["totalWorks", "needsRon", "openVerifierQueue", "activeLocks", "acceptedRate"],
+      "filters": ["domain"],
+      "sort": "fixed",
+      "pagination": "none",
+      "zero_vs_unknown_rule": "null hoặc truth_state=UNKNOWN hiển thị '—', tuyệt đối không hiển thị 0",
+      "empty_vs_unknown_rule": "0 thật chỉ hiển thị khi source=aios_db && truth_state=VERIFIED"
+    },
+    {
+      "widget_id": "M01_OPERATIONAL_TIMELINE",
+      "title": "Dòng thời gian Vận hành & Thông lượng (M01)",
+      "widget_type": "LINE_TIMELINE_CHART",
+      "source_endpoint": "GET /api/v2/aios-adapter/overview",
+      "columns_or_series": ["timestampUtcMs", "throughputRpm", "severity", "label"],
+      "filters": ["simulationToggle"],
+      "sort": "timestampUtcMs ASC",
+      "pagination": "sliding_window_36",
+      "zero_vs_unknown_rule": "latestThroughputRpm kiểu number | null; null hiển thị '—'",
+      "empty_vs_unknown_rule": "Mảng rỗng VERIFIED -> 'Không có bản ghi'; null/UNKNOWN -> 'UNKNOWN / Chưa có dữ liệu từ AIOS.db'"
+    },
+    {
+      "widget_id": "M02_DECISIONS_TABLE",
+      "title": "Danh sách Hồ sơ Rủi ro & Phán quyết T4 (M02)",
+      "widget_type": "TABLE",
+      "source_endpoint": "GET /api/v2/aios-adapter/decisions",
+      "columns_or_series": ["id", "workId", "priority", "group", "mission", "authorityRequired", "status"],
+      "filters": ["statusFilter", "groupFilter", "searchText"],
+      "sort": "priority ASC, capturedAt DESC",
+      "pagination": "client_scroll",
+      "zero_vs_unknown_rule": "Số hồ sơ chưa rõ nguồn -> '—'",
+      "empty_vs_unknown_rule": "0 hồ sơ thật -> 'Không có bản ghi'; offline -> 'UNKNOWN / Chưa có dữ liệu từ AIOS.db'"
+    },
+    {
+      "widget_id": "M03_WORK_LEDGER",
+      "title": "Sổ cái 170 Work Hệ thống — List / Kanban / DAG (M03)",
+      "widget_type": "TABLE_AND_KANBAN",
+      "source_endpoint": "GET /api/v2/aios-adapter/works",
+      "columns_or_series": ["id", "title", "state", "priority", "ownerActorId", "verifierId", "workflowId", "evidenceLevel", "updatedAt"],
+      "filters": ["status (8-State Enum)", "priority", "search"],
+      "sort": "updatedAt DESC",
+      "pagination": "limit_offset",
+      "zero_vs_unknown_rule": "State ngoài chuẩn 8 giá trị ánh xạ thành UNKNOWN",
+      "empty_vs_unknown_rule": "VERIFIED [] -> 'Không có bản ghi'; UNKNOWN -> cảnh báo mất nguồn AIOS.db"
+    },
+    {
+      "widget_id": "M06_RUNTIME_SERVICES_AND_LOGS",
+      "title": "Giám sát 10 Cổng, CPU/RAM/Mạng & Nhật ký Hạ tầng (M06)",
+      "widget_type": "TABLE_AND_TELEMETRY_CHART",
+      "source_endpoint": "GET /api/v2/aios-adapter/runtime/services",
+      "columns_or_series": ["port", "name", "httpStatus", "semanticStatus", "listening", "responseSha256"],
+      "filters": ["semanticStatus"],
+      "sort": "port ASC",
+      "pagination": "none",
+      "zero_vs_unknown_rule": "httpStatus/listening=null hiển thị '—' (NOT_OBSERVED), không coi là PASS",
+      "empty_vs_unknown_rule": "Phân tách rõ DEGRADED / NOT_OBSERVED / UNKNOWN"
+    },
+    {
+      "widget_id": "M08_CORE_BLOCKS_SHA256",
+      "title": "10 Core Blocks & Đối chiếu Mã băm SHA-256 (M08)",
+      "widget_type": "MATRIX_AND_BAR_CHART",
+      "source_endpoint": "GET /api/v2/aios-adapter/architecture/blocks",
+      "columns_or_series": ["id", "name", "layer", "sha256", "comparison", "pythonFiles"],
+      "filters": ["layer", "comparison"],
+      "sort": "id ASC",
+      "pagination": "none",
+      "zero_vs_unknown_rule": "Kích thước tài sản bytes=null bị loại khỏi phép chia/hiển thị UNKNOWN, cấm ép 0 KB",
+      "empty_vs_unknown_rule": "NO_EXPLICIT_PREFIX_FOUND != PASS"
+    },
+    {
+      "widget_id": "M04_M12_A2A_FLEET_AND_LOCKS",
+      "title": "Đội hình 6 AI, Tasks/DLQ & Khóa tệp FCFS (M04 & M12)",
+      "widget_type": "CARD_GRID_AND_TABLE",
+      "source_endpoint": "GET /api/v2/aios-adapter/a2a/state",
+      "columns_or_series": ["actor_id", "model_family", "status", "scope_path", "fencing_token", "ttl_seconds"],
+      "filters": ["actor_id", "status"],
+      "sort": "fcfsOrder ASC",
+      "pagination": "none",
+      "zero_vs_unknown_rule": "ttl_seconds=null hiển thị '—'",
+      "empty_vs_unknown_rule": "0 locks thật -> 'Không có khóa đang giữ'; offline -> UNKNOWN"
+    },
+    {
+      "widget_id": "M14_AGENT_LIVE_TRACE_LEDGER",
+      "title": "Sổ cái Truy vết Live SSE v2.9.2 (M14)",
+      "widget_type": "STREAM_TABLE",
+      "source_endpoint": "GET /api/v2/aios-adapter/traces",
+      "columns_or_series": ["ai_source", "env", "actor_id", "id_ai", "permission", "status", "action", "tool", "target", "work_id", "duration_ms", "time_display"],
+      "filters": ["aiSource", "statusFilter", "env", "action", "timeWindow", "searchQuery"],
+      "sort": "TIME_DESC | DURATION_DESC | ANOMALY_FIRST | AI_SOURCE_ASC",
+      "pagination": "limit_offset_and_sse",
+      "zero_vs_unknown_rule": "duration_ms kiểu number | null; null hiển thị '—' và KHÔNG tự đạt chuẩn P95 PASS",
+      "empty_vs_unknown_rule": "Phân biệt 0 dòng khớp bộ lọc với mất kết nối SSE :8001"
+    },
+    {
+      "widget_id": "M15_PROJECT_KANBAN",
+      "title": "Bảng Kanban Dự án Sống → A2A Auto-Verify → Ron T4 (M15)",
+      "widget_type": "KANBAN_BOARD",
+      "source_endpoint": "GET /api/v2/aios-adapter/projects",
+      "columns_or_series": ["BACKLOG", "IN_PROGRESS", "A2A_VERIFY", "RON_T4", "ACCEPTED"],
+      "filters": ["selectedProjectId"],
+      "sort": "updatedAt DESC",
+      "pagination": "none",
+      "zero_vs_unknown_rule": "Không có dự án thật hiển thị màn hình trống sẵn sàng nạp",
+      "empty_vs_unknown_rule": "LIVE offline khóa toàn bộ thao tác tạo/kéo thả bằng READ_ONLY_FALLBACK"
+    },
+    {
+      "widget_id": "M16_SELF_HEALTH_MATRIX",
+      "title": "Bảng Tự Chẩn đoán 4 Luồng 5-Trụ & 19 Nút bấm (M16)",
+      "widget_type": "DIAGNOSTIC_PIPELINE_AND_TABLE",
+      "source_endpoint": "GET /api/v2/aios-adapter/diagnostics/self-health",
+      "columns_or_series": ["pipeline_id", "steps[1..5]", "action_id", "authority_level", "health", "writable_now", "data_freshness"],
+      "filters": ["ALL", "SICK", "DEGRADED", "T4"],
+      "sort": "SICK_FIRST",
+      "pagination": "none",
+      "zero_vs_unknown_rule": "bridge_latency_ms=null hiển thị '—'; data_freshness thiếu timestamp -> UNKNOWN (không coi ON-TIME)",
+      "empty_vs_unknown_rule": "Highlight màu đỏ coral tức thì khi sick_count > 0 hoặc có bước quy trình lỗi"
+    }
+  ],
+  "ui_buttons_and_actions": [
+    {
+      "action_id": "ACT_SYS_BRIDGE_HEALTH",
+      "button_label": "Kiểm tra kết nối Bridge (Test Connection)",
+      "screen_location": "CommandBar / M16 Self-Health",
+      "authority_level": "READ_ONLY",
+      "method": "GET",
+      "endpoint": "/api/v2/aios-adapter/health",
+      "request_payload_schema": {},
+      "response_schema": { "bridge_version": "string|null", "db_path": "string|null", "db_wal_mode": "boolean|null", "read_only_fallback": "boolean", "server_time_utc": "ISO-8601" },
+      "offline_or_mock_behavior": "Timeout 5000ms -> chuyển nhãn MOCK (Fallback) hoặc UNKNOWN, không crash UI.",
+      "requires_readback_verify": false
+    },
+    {
+      "action_id": "ACT_SYS_SELF_DIAGNOSTICS",
+      "button_label": "Chạy Tự Chẩn đoán Toàn hệ thống",
+      "screen_location": "M16 Tự Chẩn đoán & Hợp đồng AIOS",
+      "authority_level": "READ_ONLY",
+      "method": "GET",
+      "endpoint": "/api/v2/aios-adapter/diagnostics/self-health",
+      "request_payload_schema": { "stale_threshold_seconds": "number (default 300)" },
+      "response_schema": { "sick_count": "number", "button_probes": "ButtonHealthProbeResult[]", "workflow_pipelines": "WorkflowPipelineHealth[]" },
+      "offline_or_mock_behavior": "Đánh dấu SICK cho toàn bộ nút ghi bị READ_ONLY_FALLBACK và chỉ rõ bước lỗi trên 4 quy trình.",
+      "requires_readback_verify": false
+    },
+    {
+      "action_id": "ACT_M01_DIAGNOSTIC_SCAN",
+      "button_label": "Quét chẩn đoán nhanh (M01/M06)",
+      "screen_location": "M01 Tổng quan / M06 Hạ tầng",
+      "authority_level": "READ_ONLY",
+      "method": "POST",
+      "endpoint": "/api/v2/aios-adapter/runtime/diagnostic-scan",
+      "request_payload_schema": { "scope": "all | services | blocks" },
+      "response_schema": { "action_id": "string", "executed": "boolean", "verified": "boolean", "findings_count": "number|null" },
+      "offline_or_mock_behavior": "Chạy quét trên fixture snapshot gắn nhãn truth_state=MOCK.",
+      "requires_readback_verify": false
+    },
+    {
+      "action_id": "ACT_M02_DECISION_VERDICT",
+      "button_label": "Phê duyệt / Từ chối / Ủy quyền Hồ sơ T4",
+      "screen_location": "M02 Rủi ro & Phán quyết",
+      "authority_level": "SOVEREIGN_APPROVAL_REQUIRED",
+      "method": "POST",
+      "endpoint": "/api/v2/aios-adapter/decisions/:decision_id/verdict",
+      "request_payload_schema": { "verdict": "APPROVE | REJECT | DELEGATE", "sovereign_confirmed": "boolean (required true)", "note": "string" },
+      "response_schema": { "executed": "boolean", "verified": "boolean", "accepted": "boolean", "readback_ok": "boolean", "requires_sovereign_approval": true },
+      "offline_or_mock_behavior": "LIVE offline -> CHẶN (READ_ONLY_FALLBACK). MOCK -> lưu tạm cục bộ với verified=false, accepted=false.",
+      "requires_readback_verify": true
+    },
+    {
+      "action_id": "ACT_M02_AUTO_VERIFY_SWEEP",
+      "button_label": "Chạy A2A Auto-Verify (Kiểm định tự động)",
+      "screen_location": "M02 Rủi ro & Phán quyết",
+      "authority_level": "MUTATION_SAFE",
+      "method": "POST",
+      "endpoint": "/api/v2/aios-adapter/decisions/a2a-auto-verify",
+      "request_payload_schema": { "trigger": "operator_sweep" },
+      "response_schema": { "executed": "boolean", "verified": "boolean", "escalated_p0_ids": "string[]" },
+      "offline_or_mock_behavior": "LIVE offline -> CHẶN (READ_ONLY_FALLBACK). MOCK -> chạy mô phỏng đẩy rủi ro P0 về Ron.",
+      "requires_readback_verify": true
+    },
+    {
+      "action_id": "ACT_M03_WORK_STATUS_TRANSITION",
+      "button_label": "Chuyển trạng thái Work (8-State Enum)",
+      "screen_location": "M03 Quản trị Work",
+      "authority_level": "SOVEREIGN_APPROVAL_REQUIRED",
+      "method": "PATCH",
+      "endpoint": "/api/v2/aios-adapter/works/:work_id/status",
+      "request_payload_schema": { "target_status": "PENDING | IN_PROCESS | DONE | VERIFIED | HOLD | BLOCKED | UNKNOWN | ACCEPTED", "sovereign_confirmed": "boolean" },
+      "response_schema": { "executed": "boolean", "verified": "boolean", "accepted": "boolean", "readback_ok": "boolean" },
+      "offline_or_mock_behavior": "Cấm tự chuyển sang ACCEPTED khi thiếu Ron T4 hoặc Bridge offline.",
+      "requires_readback_verify": true
+    },
+    {
+      "action_id": "ACT_M04_ORCHESTRATOR_DISPATCH",
+      "button_label": "Gửi lệnh Điều phối Đa Tác nhân A2A",
+      "screen_location": "M04 Tác nhân AI & Điều phối A2A",
+      "authority_level": "MUTATION_SAFE",
+      "method": "POST",
+      "endpoint": "/api/v2/aios-adapter/a2a/orchestrate",
+      "request_payload_schema": { "prompt": "string (required)", "lead_actor_id": "string" },
+      "response_schema": { "executed": "boolean", "verified": "boolean", "server_assigned_id": "string|null" },
+      "offline_or_mock_behavior": "LIVE offline -> CHẶN (READ_ONLY_FALLBACK); cấm frontend tự sinh WRK-*.",
+      "requires_readback_verify": true
+    },
+    {
+      "action_id": "ACT_M04_AGENT_PING",
+      "button_label": "Test Ping Agent Card",
+      "screen_location": "M04 Tác nhân AI & Điều phối A2A",
+      "authority_level": "READ_ONLY",
+      "method": "POST",
+      "endpoint": "/api/v2/aios-adapter/a2a/agents/:actor_id/ping",
+      "request_payload_schema": {},
+      "response_schema": { "reachable": "boolean", "latency_ms": "number|null" },
+      "offline_or_mock_behavior": "Trả RTT mô phỏng gắn nhãn MOCK hoặc latency_ms=null (UNKNOWN).",
+      "requires_readback_verify": false
+    },
+    {
+      "action_id": "ACT_M12_VALIDATE_AGENT_CARD",
+      "button_label": "Kiểm chuẩn Agent Card A2A",
+      "screen_location": "M12 Kiểm định Giao thức A2A",
+      "authority_level": "READ_ONLY",
+      "method": "POST",
+      "endpoint": "/api/v2/aios-adapter/a2a/agents/:actor_id/validate",
+      "request_payload_schema": {},
+      "response_schema": { "valid": "boolean", "issues": "string[]" },
+      "offline_or_mock_behavior": "Kiểm tra schema demo (truth_state=MOCK).",
+      "requires_readback_verify": false
+    },
+    {
+      "action_id": "ACT_M12_CANCEL_TASK",
+      "button_label": "Hủy tác vụ A2A (CancelTask)",
+      "screen_location": "M12 Kiểm định Giao thức A2A",
+      "authority_level": "MUTATION_SAFE",
+      "method": "POST",
+      "endpoint": "/api/v2/aios-adapter/a2a/tasks/:task_id/cancel",
+      "request_payload_schema": { "reason": "string" },
+      "response_schema": { "executed": "boolean", "verified": "boolean", "readback_ok": "boolean" },
+      "offline_or_mock_behavior": "LIVE offline -> READ_ONLY_FALLBACK.",
+      "requires_readback_verify": true
+    },
+    {
+      "action_id": "ACT_M12_RETRY_DLQ",
+      "button_label": "Thử lại hàng đợi lỗi (Retry DLQ)",
+      "screen_location": "M12 Kiểm định Giao thức A2A",
+      "authority_level": "MUTATION_SAFE",
+      "method": "POST",
+      "endpoint": "/api/v2/aios-adapter/a2a/dlq/:dlq_id/retry",
+      "request_payload_schema": {},
+      "response_schema": { "executed": "boolean", "verified": "boolean", "readback_ok": "boolean" },
+      "offline_or_mock_behavior": "LIVE offline -> READ_ONLY_FALLBACK.",
+      "requires_readback_verify": true
+    },
+    {
+      "action_id": "ACT_M12_FAIL_CLOSED_PROBE",
+      "button_label": "Mô phỏng kiểm thử tường lửa Fail-Closed",
+      "screen_location": "M12 Kiểm định Giao thức A2A",
+      "authority_level": "READ_ONLY",
+      "method": "POST",
+      "endpoint": "/api/v2/aios-adapter/a2a/guardrails/probe-fail-closed",
+      "request_payload_schema": { "scenario": "same_family | stale_fencing | tool_out_of_scope" },
+      "response_schema": { "blocked": "boolean", "rule_triggered": "string" },
+      "offline_or_mock_behavior": "Chạy kiểm thử tường lửa cục bộ gắn nhãn MOCK.",
+      "requires_readback_verify": false
+    },
+    {
+      "action_id": "ACT_M14_TRACE_COMPLIANCE_AUDIT",
+      "button_label": "Kiểm tra tuân thủ 5 quy tắc Trace",
+      "screen_location": "M14 Truy vết Live SSE",
+      "authority_level": "READ_ONLY",
+      "method": "POST",
+      "endpoint": "/api/v2/aios-adapter/traces/:trace_id/audit",
+      "request_payload_schema": {},
+      "response_schema": { "verdict": "PASS | WARN | FAIL", "checks": "TraceComplianceRuleResult[]" },
+      "offline_or_mock_behavior": "Chấm 5 quy tắc trên bản ghi hiện tại; duration_ms=null không tự PASS.",
+      "requires_readback_verify": false
+    },
+    {
+      "action_id": "ACT_M10_SOP_PLAYBOOK_RUN",
+      "button_label": "Chạy kiểm thử SOP (OW01–OW24)",
+      "screen_location": "M10 Quy trình & Tri thức",
+      "authority_level": "READ_ONLY",
+      "method": "POST",
+      "endpoint": "/api/v2/aios-adapter/workflows/:workflow_id/dry-run",
+      "request_payload_schema": {},
+      "response_schema": { "workflow_id": "string", "steps_checked": "number", "verdict": "PASS | WARN | UNKNOWN" },
+      "offline_or_mock_behavior": "Chạy khô trên dữ liệu mẫu (truth_state=MOCK).",
+      "requires_readback_verify": false
+    },
+    {
+      "action_id": "ACT_M15_CREATE_PROJECT",
+      "button_label": "Khởi tạo Dự án Sống mới",
+      "screen_location": "M15 Không gian Dự án Sống",
+      "authority_level": "MUTATION_SAFE",
+      "method": "POST",
+      "endpoint": "/api/v2/aios-adapter/projects",
+      "request_payload_schema": { "code": "string", "name": "string", "leadAgent": "string", "verifierAgent": "string", "sopTemplate": "string", "priority": "P0 | P1 | P2" },
+      "response_schema": { "executed": "boolean", "verified": "boolean", "server_assigned_id": "string|null", "readback_ok": "boolean" },
+      "offline_or_mock_behavior": "LIVE offline -> CHẶN ghi (READ_ONLY_FALLBACK). MOCK -> lưu tạm localStorage với nhãn MOCK.",
+      "requires_readback_verify": true
+    },
+    {
+      "action_id": "ACT_M15_ADD_PROJECT_TASK",
+      "button_label": "Thêm đầu việc Dự án (Backend cấp WRK-ID)",
+      "screen_location": "M15 Không gian Dự án Sống",
+      "authority_level": "MUTATION_SAFE",
+      "method": "POST",
+      "endpoint": "/api/v2/aios-adapter/projects/:project_id/tasks",
+      "request_payload_schema": { "title": "string", "priority": "P0 | P1 | P2", "riskLevel": "LOW | MEDIUM | HIGH", "assigneeAgent": "string", "verifierAgent": "string", "_forbidden_fields": ["work_id", "workId", "workRef"] },
+      "response_schema": { "executed": "boolean", "verified": "boolean", "server_assigned_id": "WRK-* assigned by AIOS.db", "readback_ok": "boolean" },
+      "offline_or_mock_behavior": "LIVE offline -> CHẶN ghi. Cấm tuyệt đối client tự sinh WRK-* trong body gửi lên Bridge.",
+      "requires_readback_verify": true
+    },
+    {
+      "action_id": "ACT_M15_MOVE_TASK_TO_DONE",
+      "button_label": "Xong → Chạy A2A Auto-Verify",
+      "screen_location": "M15 Không gian Dự án Sống",
+      "authority_level": "MUTATION_SAFE",
+      "method": "PATCH",
+      "endpoint": "/api/v2/aios-adapter/projects/:project_id/tasks/:task_id/transition",
+      "request_payload_schema": { "target_column": "BACKLOG | IN_PROGRESS | DONE" },
+      "response_schema": { "executed": "boolean", "verified": "boolean", "escalated_to_ron_t4": "boolean", "readback_ok": "boolean" },
+      "offline_or_mock_behavior": "LIVE offline -> CHẶN ghi (READ_ONLY_FALLBACK). Rủi ro CAO tự động chuyển hàng đợi RON_T4.",
+      "requires_readback_verify": true
+    },
+    {
+      "action_id": "ACT_M15_RON_APPROVE_T4",
+      "button_label": "Ron Duyệt T4 (Phê duyệt chủ quyền)",
+      "screen_location": "M15 Không gian Dự án Sống",
+      "authority_level": "SOVEREIGN_APPROVAL_REQUIRED",
+      "method": "POST",
+      "endpoint": "/api/v2/aios-adapter/projects/:project_id/tasks/:task_id/sovereign-approve",
+      "request_payload_schema": { "sovereign_confirmed": "boolean (required true)" },
+      "response_schema": { "executed": "boolean", "verified": "boolean", "accepted": "boolean", "readback_ok": "boolean", "requires_sovereign_approval": true },
+      "offline_or_mock_behavior": "LIVE offline hoặc thiếu sovereign_confirmed -> CHẶN tuyệt đối.",
+      "requires_readback_verify": true
+    },
+    {
+      "action_id": "ACT_M11_EXPORT_REPORT",
+      "button_label": "Xuất Báo cáo HTML / CSV / JSON / PDF",
+      "screen_location": "M11 Xuất bản Báo cáo",
+      "authority_level": "READ_ONLY",
+      "method": "POST",
+      "endpoint": "/api/v2/aios-adapter/reports/export",
+      "request_payload_schema": { "domain": "ALL | SYS | AI | PRJ", "mode": "string", "format": "HTML | CSV | JSON | PDF" },
+      "response_schema": { "source": "aios_db | mock", "truth_state": "VERIFIED | MOCK", "exported_at_utc": "ISO-8601" },
+      "offline_or_mock_behavior": "Xuất trực tiếp trên trình duyệt kèm đóng dấu nguồn gốc MOCK hoặc AIOS.db.",
+      "requires_readback_verify": false
+    }
+  ],
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/v2/aios-adapter/health",
+      "query_params": {},
+      "request_body_schema": null,
+      "response_envelope_schema": "AiosEnvelope<BridgeHealthPayload>",
+      "suggested_aios_db_tables": ["bridge_health_logs", "file_locks", "decision_packets"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/aios-adapter/diagnostics/self-health",
+      "query_params": { "stale_threshold_seconds": "number (optional)" },
+      "request_body_schema": null,
+      "response_envelope_schema": "AiosEnvelope<SelfHealthDiagnosticReport>",
+      "suggested_aios_db_tables": ["bridge_health_logs", "runtime_probes", "aios_pre_journal", "audit_gaps"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/aios-adapter/overview",
+      "query_params": {},
+      "request_body_schema": null,
+      "response_envelope_schema": "AiosEnvelope<ControlCenterSnapshot>",
+      "suggested_aios_db_tables": ["works", "decision_packets", "ai_sessions", "file_locks", "core_blocks", "audit_gaps", "runtime_probes"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/aios-adapter/decisions",
+      "query_params": { "priority": "P0|P1|P2 (optional)" },
+      "request_body_schema": null,
+      "response_envelope_schema": "AiosEnvelope<DecisionPacket[]>",
+      "suggested_aios_db_tables": ["decision_packets", "decision_verdicts"]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/aios-adapter/decisions/:decision_id/verdict",
+      "query_params": {},
+      "request_body_schema": { "verdict": "APPROVE|REJECT|DELEGATE", "sovereign_confirmed": "boolean", "note": "string" },
+      "response_envelope_schema": "AiosEnvelope<ActionReceipt>",
+      "suggested_aios_db_tables": ["decision_verdicts", "decision_packets", "aios_pre_journal"]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/aios-adapter/decisions/a2a-auto-verify",
+      "query_params": {},
+      "request_body_schema": { "trigger": "string" },
+      "response_envelope_schema": "AiosEnvelope<ActionReceipt>",
+      "suggested_aios_db_tables": ["work_verifications", "decision_packets", "wire_events"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/aios-adapter/works",
+      "query_params": { "status": "AiosWorkStatus (optional)", "priority": "P0|P1|P2 (optional)", "limit": "number", "offset": "number" },
+      "request_body_schema": null,
+      "response_envelope_schema": "AiosEnvelope<WorkItem[]>",
+      "suggested_aios_db_tables": ["works", "work_dependencies"]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v2/aios-adapter/works/:work_id/status",
+      "query_params": {},
+      "request_body_schema": { "target_status": "AiosWorkStatus", "sovereign_confirmed": "boolean" },
+      "response_envelope_schema": "AiosEnvelope<ActionReceipt>",
+      "suggested_aios_db_tables": ["works", "aios_pre_journal"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/aios-adapter/ai/sessions",
+      "query_params": {},
+      "request_body_schema": null,
+      "response_envelope_schema": "AiosEnvelope<AISession[]>",
+      "suggested_aios_db_tables": ["ai_sessions", "agent_heartbeats"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/aios-adapter/a2a/state",
+      "query_params": {},
+      "request_body_schema": null,
+      "response_envelope_schema": "AiosEnvelope<A2ADataset>",
+      "suggested_aios_db_tables": ["a2a_agent_cards", "a2a_tasks", "a2a_dlq", "file_locks", "wire_events"]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/aios-adapter/a2a/orchestrate",
+      "query_params": {},
+      "request_body_schema": { "prompt": "string", "lead_actor_id": "string" },
+      "response_envelope_schema": "AiosEnvelope<ActionReceipt>",
+      "suggested_aios_db_tables": ["a2a_tasks", "wire_events", "works"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/aios-adapter/traces",
+      "query_params": { "limit": "number", "offset": "number", "since_days": "1|7 (optional)" },
+      "request_body_schema": null,
+      "response_envelope_schema": "AiosEnvelope<AgentTraceRecord[]>",
+      "suggested_aios_db_tables": ["agent_traces", "work_verifications"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/aios-adapter/runtime/services",
+      "query_params": {},
+      "request_body_schema": null,
+      "response_envelope_schema": "AiosEnvelope<RuntimeService[]>",
+      "suggested_aios_db_tables": ["runtime_probes", "runtime_incidents"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/aios-adapter/architecture/blocks",
+      "query_params": {},
+      "request_body_schema": null,
+      "response_envelope_schema": "AiosEnvelope<CoreBlock[]>",
+      "suggested_aios_db_tables": ["core_blocks", "block_hashes", "hub_assets"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/aios-adapter/workflows",
+      "query_params": {},
+      "request_body_schema": null,
+      "response_envelope_schema": "AiosEnvelope<WorkflowContract[]>",
+      "suggested_aios_db_tables": ["workflow_contracts", "sop_runs"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/aios-adapter/projects",
+      "query_params": {},
+      "request_body_schema": null,
+      "response_envelope_schema": "AiosEnvelope<LiveProject[]>",
+      "suggested_aios_db_tables": ["live_projects", "project_tasks"]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/aios-adapter/projects",
+      "query_params": {},
+      "request_body_schema": { "code": "string", "name": "string", "description": "string", "repoOrPath": "string", "leadAgent": "string", "verifierAgent": "string", "sopTemplate": "string", "priority": "P0|P1|P2" },
+      "response_envelope_schema": "AiosEnvelope<ActionReceipt>",
+      "suggested_aios_db_tables": ["live_projects", "project_tasks", "aios_pre_journal"]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/aios-adapter/projects/:project_id/tasks",
+      "query_params": {},
+      "request_body_schema": { "title": "string", "priority": "P0|P1|P2", "riskLevel": "LOW|MEDIUM|HIGH", "assigneeAgent": "string", "verifierAgent": "string" },
+      "response_envelope_schema": "AiosEnvelope<ActionReceipt>",
+      "suggested_aios_db_tables": ["project_tasks", "works", "aios_pre_journal"]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v2/aios-adapter/projects/:project_id/tasks/:task_id/transition",
+      "query_params": {},
+      "request_body_schema": { "target_column": "BACKLOG|IN_PROGRESS|DONE" },
+      "response_envelope_schema": "AiosEnvelope<ActionReceipt>",
+      "suggested_aios_db_tables": ["project_tasks", "work_verifications", "aios_pre_journal"]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/aios-adapter/projects/:project_id/tasks/:task_id/sovereign-approve",
+      "query_params": {},
+      "request_body_schema": { "sovereign_confirmed": "boolean" },
+      "response_envelope_schema": "AiosEnvelope<ActionReceipt>",
+      "suggested_aios_db_tables": ["project_tasks", "decision_verdicts", "aios_pre_journal"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/aios-adapter/health/gatus",
+      "query_params": {},
+      "request_body_schema": null,
+      "response_envelope_schema": "AiosEnvelope<GatusHealthPayload>",
+      "suggested_aios_db_tables": ["gatus_uptime_ticks", "service_registry", "function_health_runs"]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/aios-adapter/services/ping",
+      "query_params": {},
+      "request_body_schema": { "service_id": "string" },
+      "response_envelope_schema": "AiosEnvelope<ServicePingResult>",
+      "suggested_aios_db_tables": ["service_registry", "runtime_probes"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/aios-adapter/explorer/folders",
+      "query_params": {},
+      "request_body_schema": null,
+      "response_envelope_schema": "AiosEnvelope<ExplorerFoldersPayload>",
+      "suggested_aios_db_tables": ["canonical_folder_scans"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/aios-adapter/explorer/functions",
+      "query_params": {},
+      "request_body_schema": null,
+      "response_envelope_schema": "AiosEnvelope<ExplorerFunctionsPayload>",
+      "suggested_aios_db_tables": ["ast_function_inventory", "function_health_runs"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/aios-adapter/explorer/reports",
+      "query_params": {},
+      "request_body_schema": null,
+      "response_envelope_schema": "AiosEnvelope<ExplorerReportsPayload>",
+      "suggested_aios_db_tables": ["report_integrity_checks"]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/aios-adapter/explorer/checklist",
+      "query_params": {},
+      "request_body_schema": { "item_id": "string", "checked": "boolean" },
+      "response_envelope_schema": "AiosEnvelope<ActionReceipt>",
+      "suggested_aios_db_tables": ["ron_explorer_checklists", "aios_pre_journal"]
+    }
+  ]
+}

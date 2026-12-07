@@ -202,6 +202,139 @@
   --accent-kicker: #B45309;
 }
 
+/* 6. Sakura Rose (Velvet Plum-Black / Soft Blush Paper + Rose Pink) */
+.dark[data-palette="sakura-rose"] {
+  --bg-canvas: #0F0A0F;
+  --bg-surface: #181119;
+  --bg-hover: #211824;
+  --bg-elevated: #261B29;
+  --bg-charcoal: #261B29;
+  --border-hairline: #36253A;
+  --border-strong: #533959;
+}
+:root:not(.dark)[data-palette="sakura-rose"] {
+  --bg-canvas: #FDF6F8;
+  --bg-surface: #FFFFFF;
+  --bg-hover: #FFF0F4;
+  --bg-elevated: #FCE8EE;
+  --border-hairline: #EACFD8;
+  --border-strong: #C99AA9;
+  --accent-primary: #E11D48;
+  --accent-primary-ink: #FFFFFF;
+  --accent-kicker: #BE123C;
+  --accent-orange: #E11D48;
+}
+.dark[data-palette="sakura-rose"] {
+  --accent-primary: #F43F5E;
+  --accent-primary-ink: #FFFFFF;
+  --accent-kicker: #FB7185;
+  --accent-orange: #F43F5E;
+}
+
+/* 7. Royal Violet (Midnight Indigo / Soft Lavender Paper + Electric Amethyst) */
+.dark[data-palette="royal-violet"] {
+  --bg-canvas: #090814;
+  --bg-surface: #121024;
+  --bg-hover: #1A1733;
+  --bg-elevated: #201C3D;
+  --bg-charcoal: #201C3D;
+  --border-hairline: #2C2752;
+  --border-strong: #463E7A;
+}
+:root:not(.dark)[data-palette="royal-violet"] {
+  --bg-canvas: #F6F5FC;
+  --bg-surface: #FFFFFF;
+  --bg-hover: #F1EEFB;
+  --bg-elevated: #E8E3FA;
+  --border-hairline: #D6D0EC;
+  --border-strong: #A398C9;
+  --accent-primary: #7C3AED;
+  --accent-primary-ink: #FFFFFF;
+  --accent-kicker: #6D28D9;
+  --accent-orange: #7C3AED;
+}
+.dark[data-palette="royal-violet"] {
+  --accent-primary: #8B5CF6;
+  --accent-primary-ink: #FFFFFF;
+  --accent-kicker: #C4B5FD;
+  --accent-orange: #8B5CF6;
+}
+
+/* 8. Cyber Mint (Deep Teal Slate / Crisp Ice Paper + Aurora Mint) */
+.dark[data-palette="cyber-mint"] {
+  --bg-canvas: #061012;
+  --bg-surface: #0D1A1E;
+  --bg-hover: #13252A;
+  --bg-elevated: #172C32;
+  --bg-charcoal: #172C32;
+  --border-hairline: #1F3940;
+  --border-strong: #325963;
+}
+:root:not(.dark)[data-palette="cyber-mint"] {
+  --bg-canvas: #F2FAF9;
+  --bg-surface: #FFFFFF;
+  --bg-hover: #E6F7F5;
+  --bg-elevated: #DAF2EF;
+  --border-hairline: #C2E0DC;
+  --border-strong: #87B8B2;
+  --accent-primary: #0D9488;
+  --accent-primary-ink: #FFFFFF;
+  --accent-kicker: #0F766E;
+  --accent-orange: #0D9488;
+}
+.dark[data-palette="cyber-mint"] {
+  --accent-primary: #2DD4BF;
+  --accent-primary-ink: #041918;
+  --accent-kicker: #5EEAD4;
+  --accent-orange: #2DD4BF;
+}
+
+/* 9. Sunset Coral (Dusk Charcoal / Warm Cream Paper + Coral Peach) */
+.dark[data-palette="sunset-coral"] {
+  --bg-canvas: #110C0B;
+  --bg-surface: #1B1312;
+  --bg-hover: #251B19;
+  --bg-elevated: #2C201E;
+  --bg-charcoal: #2C201E;
+  --border-hairline: #3C2C29;
+  --border-strong: #5B433E;
+}
+:root:not(.dark)[data-palette="sunset-coral"] {
+  --bg-canvas: #FDF8F4;
+  --bg-surface: #FFFFFF;
+  --bg-hover: #FEF1E8;
+  --bg-elevated: #FCE7DA;
+  --border-hairline: #EBD5C8;
+  --border-strong: #C9A592;
+  --accent-primary: #EA580C;
+  --accent-primary-ink: #FFFFFF;
+  --accent-kicker: #C2410C;
+  --accent-orange: #EA580C;
+}
+.dark[data-palette="sunset-coral"] {
+  --accent-primary: #FB7185;
+  --accent-primary-ink: #110C0B;
+  --accent-kicker: #FDA4AF;
+  --accent-orange: #FB7185;
+}
+
+/* ============================================================================
+   SURFACE CORNER GEOMETRY: SOFT ROUNDED (DEFAULT) VS SHARP SWISS
+   ============================================================================ */
+
+:root,
+[data-surface-style="soft"] {
+  --ui-radius: 8px;
+  --ui-radius-sm: 6px;
+  --ui-radius-xs: 4px;
+}
+
+[data-surface-style="sharp"] {
+  --ui-radius: 0px;
+  --ui-radius-sm: 0px;
+  --ui-radius-xs: 0px;
+}
+
 /* ============================================================================
    TYPOGRAPHY PRESETS & DENSITY SCALES
    ============================================================================ */
@@ -342,51 +475,89 @@ body {
 }
 
 /* ============================================================================
-   TACTILE HOVER ELEVATION · WHITE-SILVER SPOTLIGHT · 12px HUD CORNER BRACKETS
-   Zero muddy orange/brown hover tint on dark cards
+   CONFIGURABLE POINTER SPOTLIGHT GLOW · SPRING ELEVATION · CLICK PRESS BOUNCE
+   All parameters driven live from Settings (Cài đặt → Giao diện)
    ============================================================================ */
 
-.editorial-card {
+.editorial-card,
+.interactive-surface {
   position: relative;
-  border-radius: 0px;
+  border-radius: var(--ui-radius);
+  transition:
+    transform var(--hover-spring-duration, 240ms) var(--hover-spring-ease, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    border-color 180ms ease,
+    box-shadow 220ms ease,
+    background-color 180ms ease;
+  will-change: transform;
+}
+
+.editorial-card {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-hairline);
-  transition:
-    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 180ms ease,
-    box-shadow 180ms ease,
-    background-color 180ms ease;
+}
+
+[data-hover-effects="on"] .editorial-card:hover,
+[data-hover-effects="on"] .interactive-surface:hover {
+  transform: translate3d(0, var(--hover-lift-y, -4px), 0) scale(var(--hover-scale, 1.012));
+  border-color: color-mix(
+    in srgb,
+    var(--accent-primary) var(--pointer-glow-accent-mix, 45%),
+    var(--hover-border)
+  );
+  box-shadow:
+    var(--hover-shadow),
+    var(--hover-rim),
+    0 0 28px -8px color-mix(in srgb, var(--accent-primary) calc(var(--hover-glow-shadow-alpha, 0.16) * 100%), transparent);
 }
 
 [data-hover-effects="on"] .editorial-card:hover {
-  transform: translateY(-2px);
   background-color: var(--bg-hover);
-  border-color: var(--hover-border);
-  box-shadow: var(--hover-shadow), var(--hover-rim);
 }
 
-/* Subtle white-silver mouse-following spotlight */
-[data-hover-effects="on"] .editorial-card::before {
+[data-hover-effects="on"][data-click-bounce="on"] .editorial-card:active,
+[data-hover-effects="on"][data-click-bounce="on"] .interactive-surface:active,
+[data-hover-effects="on"][data-click-bounce="on"] .bento-tile:active {
+  transform: translate3d(0, 0px, 0) scale(var(--hover-press-scale, 0.982));
+  transition-duration: 95ms;
+}
+
+/* Pointer-following luminous spotlight aura on cards, KPI blocks & bento tiles */
+[data-hover-effects="on"] .editorial-card::before,
+[data-hover-effects="on"] .interactive-surface::before,
+[data-hover-effects="on"] .bento-tile::before {
   content: "";
   position: absolute;
   inset: 0;
+  border-radius: inherit;
   pointer-events: none;
   opacity: 0;
   background: radial-gradient(
-    420px circle at var(--mx, 50%) var(--my, 50%),
-    var(--hover-spotlight),
+    var(--pointer-glow-size, 420px) circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(
+      in srgb,
+      var(--accent-primary) var(--pointer-glow-accent-mix, 45%),
+      white
+    ),
     transparent 62%
   );
-  transition: opacity 180ms ease;
+  transition: opacity 200ms ease;
   z-index: 1;
 }
 
-[data-hover-effects="on"] .editorial-card:hover::before {
-  opacity: 1;
+[data-hover-effects="on"] .editorial-card:hover::before,
+[data-hover-effects="on"] .interactive-surface:hover::before,
+[data-hover-effects="on"] .bento-tile:hover::before {
+  opacity: var(--pointer-glow-alpha, 0.14);
 }
 
-/* Sharp 12px white HUD corner brackets at top-left and bottom-right */
-[data-hover-effects="on"] .editorial-card::after {
+[data-pointer-glow="off"] .editorial-card::before,
+[data-pointer-glow="off"] .interactive-surface::before,
+[data-pointer-glow="off"] .bento-tile::before {
+  opacity: 0 !important;
+}
+
+/* Sharp 12px white HUD corner brackets in Architectural Sharp mode */
+[data-hover-effects="on"][data-surface-style="sharp"] .editorial-card::after {
   content: "";
   position: absolute;
   inset: -1px;
@@ -401,11 +572,12 @@ body {
     linear-gradient(to top, var(--hud-bracket) 12px, transparent 12px) 100% 100% / 1.5px 12px no-repeat;
 }
 
-[data-hover-effects="on"] .editorial-card:hover::after {
+[data-hover-effects="on"][data-surface-style="sharp"] .editorial-card:hover::after {
   opacity: 1;
 }
 
-.editorial-card > :not(.editorial-watermark) {
+.editorial-card > :not(.editorial-watermark),
+.interactive-surface > * {
   position: relative;
   z-index: 3;
 }
@@ -417,20 +589,23 @@ body {
   user-select: none;
 }
 
-/* Bento tile tactile lift (no color tint override) */
+/* Bento tile tactile spring lift + pointer spotlight */
 .bento-tile {
   position: relative;
   container-type: inline-size;
-  border-radius: 0px;
+  border-radius: var(--ui-radius);
   transition:
-    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 180ms ease,
+    transform var(--hover-spring-duration, 240ms) var(--hover-spring-ease, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    box-shadow 220ms ease,
     border-color 180ms ease;
+  will-change: transform;
 }
 
 [data-hover-effects="on"] .bento-tile:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--hover-shadow);
+  transform: translate3d(0, var(--hover-lift-y, -4px), 0) scale(var(--hover-scale, 1.012));
+  box-shadow:
+    var(--hover-shadow),
+    0 0 26px -8px color-mix(in srgb, var(--accent-primary) calc(var(--hover-glow-shadow-alpha, 0.16) * 100%), transparent);
 }
 
 /* 7px glowing semantic status dot (strictly for real telemetry/status indicators) */
@@ -578,4 +753,135 @@ body {
   outline-offset: 2px !important;
   box-shadow: 0 0 0 4px var(--bg-canvas) !important;
 }
+
+/* ============================================================================
+   CONFIGURABLE PAGE TRANSITIONS (8 COMPOSITOR-ONLY MODES + 3 SPEEDS)
+   ============================================================================ */
+
+@keyframes ronTxAppleSpring {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.988);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes ronTxSlideXFwd {
+  0% {
+    opacity: 0;
+    transform: translate3d(26px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ronTxSlideXBack {
+  0% {
+    opacity: 0;
+    transform: translate3d(-26px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ronTxSlideY {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ronTxZoomScale {
+  0% {
+    opacity: 0;
+    transform: scale(0.955);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ronTxBlurMorph {
+  0% {
+    opacity: 0;
+    filter: blur(8px);
+    transform: scale(0.992);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0px);
+    transform: scale(1);
+  }
+}
+
+@keyframes ronTxPerspectiveFlip {
+  0% {
+    opacity: 0;
+    transform: perspective(1200px) rotateX(4.5deg) translate3d(0, 14px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1200px) rotateX(0deg) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ronTxFadeClean {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.page-tx-apple-spring {
+  animation: ronTxAppleSpring var(--page-tx-duration, 280ms) var(--page-tx-ease, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
+}
+
+.page-tx-slide-x-fwd {
+  animation: ronTxSlideXFwd var(--page-tx-duration, 280ms) var(--page-tx-ease, cubic-bezier(0.25, 0.9, 0.3, 1)) backwards;
+}
+
+.page-tx-slide-x-back {
+  animation: ronTxSlideXBack var(--page-tx-duration, 280ms) var(--page-tx-ease, cubic-bezier(0.25, 0.9, 0.3, 1)) backwards;
+}
+
+.page-tx-slide-y {
+  animation: ronTxSlideY var(--page-tx-duration, 280ms) var(--page-tx-ease, cubic-bezier(0.16, 1, 0.3, 1)) backwards;
+}
+
+.page-tx-zoom-scale {
+  animation: ronTxZoomScale var(--page-tx-duration, 280ms) var(--page-tx-ease, cubic-bezier(0.2, 0.9, 0.25, 1)) backwards;
+}
+
+.page-tx-blur-morph {
+  animation: ronTxBlurMorph var(--page-tx-duration, 280ms) var(--page-tx-ease, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
+}
+
+.page-tx-perspective-flip {
+  animation: ronTxPerspectiveFlip var(--page-tx-duration, 280ms) var(--page-tx-ease, cubic-bezier(0.19, 1, 0.22, 1)) backwards;
+  transform-origin: center top;
+}
+
+.page-tx-fade-clean {
+  animation: ronTxFadeClean var(--page-tx-duration, 280ms) var(--page-tx-ease, cubic-bezier(0.4, 0, 0.2, 1)) backwards;
+}
+
+/* Keep sticky page mastheads cleanly docked beneath the 36px Deep Focus bar when active */
+[data-deep-focus="on"] [data-testid="report-masthead"] {
+  top: 36px;
+}
+
 

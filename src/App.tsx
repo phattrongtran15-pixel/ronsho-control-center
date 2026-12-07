@@ -1,9 +1,17 @@
-import React from 'react';
-import { ArrowLeft, ArrowRight, ChevronRight, Minimize2 } from 'lucide-react';
+import React, { useEffect, useRef } from 'react';
+import { Minimize2 } from 'lucide-react';
 import { I18nProvider, useI18n } from './i18n/I18nContext';
-import { SettingsProvider } from './state/SettingsContext';
+import { SettingsProvider, useSettings } from './state/SettingsContext';
 import { AuthProvider } from './state/AuthContext';
 import { ControlCenterProvider, getModuleMeta, useControlCenter } from './state/ControlCenterContext';
+import { getCanonicalModuleIndex } from './data/moduleTaxonomy';
+import {
+  getPageTransitionClassName,
+  getPageTransitionDurationMs,
+  getTransitionPreset,
+  resolveEffectiveTransition,
+  type TransitionDirection,
+} from './state/pageTransitions';
 import { CommandBar } from './components/shell/CommandBar';
 import { SidebarNav } from './components/shell/SidebarNav';
 import { InspectorPanel } from './components/shell/InspectorPanel';
@@ -17,35 +25,51 @@ import { M01ExecutiveOverview } from './modules/M01ExecutiveOverview';
 import { M02DecisionCenter } from './modules/M02DecisionCenter';
 import { M03WorkControl } from './modules/M03WorkControl';
 import { M04AiFleet } from './modules/M04AiFleet';
-import { M05SafetyLocks } from './modules/M05SafetyLocks';
 import { M06RuntimeOps } from './modules/M06RuntimeOps';
-import { M07VerificationCenter } from './modules/M07VerificationCenter';
 import { M08LivingArchitecture } from './modules/M08LivingArchitecture';
-import { M09AssetLibrary } from './modules/M09AssetLibrary';
 import { M10KnowledgeWorkspace } from './modules/M10KnowledgeWorkspace';
 import { M11ReportStudio } from './modules/M11ReportStudio';
+import { M12A2AInspector } from './modules/M12A2AInspector';
+import { M14AgentLiveTrace } from './modules/M14AgentLiveTrace';
+import { M15ProjectHub } from './modules/M15ProjectHub';
+import { M16SelfHealthContract } from './modules/M16SelfHealthContract';
+import { M17AiSteward } from './modules/M17AiSteward';
+import { M18AiNotes } from './modules/M18AiNotes';
+import { A2AProtocolProvider } from './state/A2AProtocolContext';
+import { AiosAdapterProvider } from './state/AiosAdapterContext';
+import { StewardProvider } from './state/StewardContext';
+import { StewardCompanion } from './components/steward/StewardCompanion';
+import { ContextualSelectionBar } from './components/steward/ContextualSelectionBar';
 
 const ControlCenterShell: React.FC = () => {
-  const { t, bi } = useI18n();
+  const { t } = useI18n();
   const {
     snapshot,
     activeModule,
-    selection,
     focusMode,
     deepFocusMode,
     presentationMode,
     isRefreshing,
-    canGoBack,
-    canGoForward,
-    goBack,
-    goForward,
-    navigate,
     setDeepFocusMode,
     refreshSnapshot,
     switchToDemoMode,
   } = useControlCenter();
 
+  const { settings } = useSettings();
   const currentMeta = getModuleMeta(activeModule);
+
+  const prevIndexRef = useRef<number>(getCanonicalModuleIndex(activeModule));
+  const currentIndex = getCanonicalModuleIndex(activeModule);
+  const direction: TransitionDirection = currentIndex < prevIndexRef.current ? 'backward' : 'forward';
+
+  useEffect(() => {
+    prevIndexRef.current = currentIndex;
+  }, [currentIndex]);
+
+  const effectiveTx = resolveEffectiveTransition(settings.pageTransition, settings.reducedMotion);
+  const txPreset = getTransitionPreset(effectiveTx);
+  const txClass = getPageTransitionClassName(settings.pageTransition, direction, settings.reducedMotion);
+  const txMs = getPageTransitionDurationMs(settings.pageTransition, settings.transitionSpeed, settings.reducedMotion);
 
   const renderWorkspace = () => {
     switch (activeModule) {
@@ -58,19 +82,31 @@ const ControlCenterShell: React.FC = () => {
       case 'M04_AI_FLEET':
         return <M04AiFleet />;
       case 'M05_SAFETY_LOCKS':
-        return <M05SafetyLocks />;
       case 'M06_RUNTIME_OPS':
         return <M06RuntimeOps />;
       case 'M07_VERIFICATION':
-        return <M07VerificationCenter />;
+        return <M02DecisionCenter />;
       case 'M08_ARCHITECTURE':
-        return <M08LivingArchitecture />;
       case 'M09_ASSETS':
-        return <M09AssetLibrary />;
+        return <M08LivingArchitecture />;
       case 'M10_KNOWLEDGE':
         return <M10KnowledgeWorkspace />;
       case 'M11_REPORTS':
         return <M11ReportStudio />;
+      case 'M12_A2A_INSPECTOR':
+        return <M12A2AInspector />;
+      case 'M13_A2A_FLEET_COMMAND':
+        return <M04AiFleet />;
+      case 'M14_AGENT_LIVE_TRACE':
+        return <M14AgentLiveTrace />;
+      case 'M15_PROJECT_HUB':
+        return <M15ProjectHub />;
+      case 'M16_SELF_HEALTH':
+        return <M16SelfHealthContract />;
+      case 'M17_AI_STEWARD':
+        return <M17AiSteward />;
+      case 'M18_AI_NOTES':
+        return <M18AiNotes />;
     }
   };
 
@@ -121,86 +157,17 @@ const ControlCenterShell: React.FC = () => {
         {!deepFocusMode && !focusMode && !presentationMode && <SidebarNav />}
 
         {/* Zone B: Workspace Column (Top Command Bar + Breadcrumb + Main Workspace + Inspector + Status Bar) */}
-        <div
-          className={`flex-1 flex flex-col min-w-0 ${
-            !deepFocusMode ? 'pt-[52px] md:pt-0' : ''
-          }`}
-        >
+        <div className="flex-1 flex flex-col min-w-0">
           {!deepFocusMode && <CommandBar />}
 
           <div className="flex-1 flex min-w-0">
             {/* Main Workspace (expands to full-screen width in Deep Focus mode) */}
             <main className="flex-1 min-w-0 flex flex-col">
-              {/* Desktop Breadcrumb Sub-bar (strictly hidden on mobile < md and in Deep Focus mode) */}
-              {!deepFocusMode && (
-                <div className="no-print hidden md:flex border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-6 py-2 items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div className="flex items-center border border-[var(--border-hairline)] bg-[var(--bg-surface)] shrink-0">
-                      <button
-                        type="button"
-                        onClick={goBack}
-                        disabled={!canGoBack}
-                        aria-label={t('nav.back')}
-                        title={t('nav.back')}
-                        className="p-1.5 text-[var(--text-primary)] disabled:opacity-35 hover:bg-[var(--bg-hover)] transition-colors cursor-pointer disabled:cursor-default"
-                      >
-                        <ArrowLeft className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={goForward}
-                        disabled={!canGoForward}
-                        aria-label={t('nav.forward')}
-                        title={t('nav.forward')}
-                        className="p-1.5 border-l border-[var(--border-hairline)] text-[var(--text-primary)] disabled:opacity-35 hover:bg-[var(--bg-hover)] transition-colors cursor-pointer disabled:cursor-default"
-                      >
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-
-                    <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[12.5px] min-w-0 truncate">
-                      <button
-                        type="button"
-                        onClick={() => navigate('M01_EXECUTIVE')}
-                        className="font-mono-tech text-[11.5px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] whitespace-nowrap cursor-pointer"
-                      >
-                        RON-SHO
-                      </button>
-                      <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
-                      <span className="text-[var(--text-secondary)] hidden lg:inline whitespace-nowrap">
-                        {t(currentMeta.groupKey)}
-                      </span>
-                      <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] hidden lg:inline shrink-0" />
-                      <span className="font-semibold text-[var(--text-primary)] truncate">
-                        {currentMeta.code}. {t(`mod.${activeModule}.short`)}
-                      </span>
-                      {selection && (
-                        <>
-                          <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
-                          <span className="font-mono-tech text-[11.5px] text-[var(--accent-kicker)] truncate">
-                            {selection.id}
-                          </span>
-                        </>
-                      )}
-                    </nav>
-                  </div>
-
-                  <div className="text-[12.5px] text-[var(--text-muted)] hidden lg:block truncate max-w-[320px]">
-                    {snapshot.meta.dataMode === 'DEMO'
-                      ? t('shell.demoBreadcrumb')
-                      : snapshot.meta.dataMode === 'IMPORTED'
-                        ? t('shell.importedBreadcrumb')
-                        : t('shell.connectedBreadcrumb')}
-                  </div>
-                </div>
-              )}
-
-              {/* Workspace Scrollable Body (full-screen width in Deep Focus mode; pb-24 on mobile to clear Bottom Nav Bar) */}
+              {/* Workspace Scrollable Body (full-bleed edge-to-edge width across wide monitors; pb-24 on mobile to clear Bottom Nav Bar) */}
               <div
-                className={`flex-1 w-full mx-auto min-w-0 ${
-                  deepFocusMode ? 'max-w-none pb-10' : 'max-w-[1600px] pb-24 md:pb-8'
+                className={`flex-1 w-full max-w-none min-w-0 px-3 sm:px-4 ${
+                  deepFocusMode ? 'pb-10' : 'pb-24 md:pb-8'
                 }`}
-                style={{ paddingLeft: 'var(--space-panel)', paddingRight: 'var(--space-panel)', paddingTop: 'var(--space-panel)' }}
               >
                 {snapshot.meta.lastError && (
                   <div className="mb-5">
@@ -212,12 +179,32 @@ const ControlCenterShell: React.FC = () => {
                   </div>
                 )}
 
-                {isRefreshing ? <LoadingState /> : renderWorkspace()}
+                {isRefreshing ? (
+                  <LoadingState />
+                ) : (
+                  <div
+                    key={activeModule}
+                    data-testid="workspace-transition-stage"
+                    data-transition={effectiveTx}
+                    data-transition-speed={settings.transitionSpeed}
+                    data-transition-dir={direction}
+                    className={txClass}
+                    style={
+                      {
+                        '--page-tx-duration': `${txMs}ms`,
+                        '--page-tx-ease': txPreset.easing,
+                      } as React.CSSProperties
+                    }
+                  >
+                    {renderWorkspace()}
+                  </div>
+                )}
               </div>
             </main>
 
-            {/* Zone C: Contextual Inspector (Docked >=1536px, Drawer on tablet, Slide-up sheet on mobile) */}
+            {/* Zone C: Contextual Inspector & Docked Global Assistant Sidebar */}
             <InspectorPanel />
+            {!deepFocusMode && <StewardCompanion variant="sidebar" />}
           </div>
 
           {/* Zone D: Workspace Bottom Status Bar (hidden on mobile and in Deep Focus mode) */}
@@ -229,6 +216,8 @@ const ControlCenterShell: React.FC = () => {
       {!deepFocusMode && <MobileBottomNav />}
 
       {/* Global Overlays */}
+      <StewardCompanion variant="overlay" />
+      <ContextualSelectionBar />
       <SettingsWorkspace />
       <CommandPaletteModal />
       <SnapshotImportModal />
@@ -241,9 +230,15 @@ export default function App() {
     <I18nProvider>
       <AuthProvider>
         <SettingsProvider>
-          <ControlCenterProvider>
-            <ControlCenterShell />
-          </ControlCenterProvider>
+          <AiosAdapterProvider>
+            <ControlCenterProvider>
+              <A2AProtocolProvider>
+                <StewardProvider>
+                  <ControlCenterShell />
+                </StewardProvider>
+              </A2AProtocolProvider>
+            </ControlCenterProvider>
+          </AiosAdapterProvider>
         </SettingsProvider>
       </AuthProvider>
     </I18nProvider>

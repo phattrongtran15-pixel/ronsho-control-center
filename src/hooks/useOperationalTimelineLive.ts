@@ -23,7 +23,7 @@ export interface UseOperationalTimelineLiveResult {
   isLive: boolean;
   canSimulateLive: boolean;
   appendedCount: number;
-  latestThroughputRpm: number;
+  latestThroughputRpm: number | null;
   toggleLive: () => void;
   startLive: () => void;
   stopLive: () => void;
@@ -96,9 +96,11 @@ export function useOperationalTimelineLive({
     return combined.slice(combined.length - maxPoints);
   }, [baseEvents, simulatedEvents, maxPoints]);
 
-  const latestThroughputRpm = useMemo(() => {
+  const latestThroughputRpm = useMemo<number | null>(() => {
     const last = events[events.length - 1];
-    return last?.throughputRpm ?? 0;
+    return typeof last?.throughputRpm === 'number' && Number.isFinite(last.throughputRpm)
+      ? last.throughputRpm
+      : null;
   }, [events]);
 
   const startLive = useCallback(() => {
