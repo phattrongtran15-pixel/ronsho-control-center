@@ -70,7 +70,24 @@ export interface ProviderPingResult {
   message: string;
 }
 
+/**
+ * Browser-local BYOK fallback storage key.
+ * SECURITY NOTE: Prefer Server AI Platform / B05 Secret Vault so production API keys
+ * are never persisted in browser localStorage. Cleared automatically by clearLocalCache().
+ */
 export const AI_GATEWAY_STORAGE_KEY = 'ronsho_ai_gateway_v1';
+
+export const BROWSER_BYOK_STORAGE_WARNING =
+  'Browser localStorage BYOK is a static fallback only. Prefer Server AI Platform / B05 Secret Vault for production API keys.';
+
+export function clearAiGatewayStorage(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(AI_GATEWAY_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export const DEFAULT_AI_PROVIDERS: AiProviderConfig[] = [
   {

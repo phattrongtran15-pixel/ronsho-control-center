@@ -442,7 +442,11 @@ export const M17AiSteward: React.FC = () => {
                       </button>
                       <button
                         type="button"
-                        onClick={() => deleteConversation(conv.id)}
+                        onClick={() => {
+                          if (window.confirm(`Xác nhận xóa hội thoại "${conv.title}"?`)) {
+                            deleteConversation(conv.id);
+                          }
+                        }}
                         aria-label={`Xóa ${conv.title}`}
                         className="p-1 opacity-0 group-hover:opacity-100 text-[var(--text-muted)] hover:text-[var(--data-coral)] cursor-pointer"
                       >
@@ -488,7 +492,11 @@ export const M17AiSteward: React.FC = () => {
                         </button>
                         <button
                           type="button"
-                          onClick={() => deleteCheckpoint(cp.id)}
+                          onClick={() => {
+                            if (window.confirm(`Xác nhận xóa Checkpoint "${cp.title}"?`)) {
+                              deleteCheckpoint(cp.id);
+                            }
+                          }}
                           className="text-[var(--text-muted)] hover:text-[var(--data-coral)] cursor-pointer"
                         >
                           Xóa
@@ -1096,7 +1104,11 @@ export const M17AiSteward: React.FC = () => {
                       </button>
                       <button
                         type="button"
-                        onClick={() => deleteMemory(mem.id)}
+                        onClick={() => {
+                          if (window.confirm(`Xác nhận xóa ghi nhớ "${mem.title}"?`)) {
+                            deleteMemory(mem.id);
+                          }
+                        }}
                         aria-label={`Xóa ghi nhớ ${mem.title}`}
                         className="p-1 text-[var(--text-muted)] hover:text-[var(--data-coral)] cursor-pointer"
                       >

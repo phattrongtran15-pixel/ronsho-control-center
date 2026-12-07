@@ -255,7 +255,11 @@ export const M18AiNotes: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => deleteNote(doc.id)}
+                    onClick={() => {
+                      if (window.confirm(`Xác nhận xóa ghi chú "${doc.title}"?`)) {
+                        deleteNote(doc.id);
+                      }
+                    }}
                     aria-label={`Xóa trang ${doc.title}`}
                     className="p-1 opacity-0 group-hover:opacity-100 text-[var(--text-muted)] hover:text-[var(--data-coral)] cursor-pointer"
                   >

@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
-import { Database, Globe, X } from 'lucide-react';
+import React from 'react';
+import { Database, Globe, LogOut, X } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
 import { MODULE_CATALOG, useControlCenter } from '../../state/ControlCenterContext';
 import { useSettings } from '../../state/SettingsContext';
+import { useAuth } from '../../state/AuthContext';
 import {
   renderAppleModuleIcon,
   SfEllipsisCircle,
@@ -29,12 +30,16 @@ export const MobileBottomNav: React.FC = () => {
   const {
     snapshot,
     activeModule,
+    mobileNavOpen,
+    setMobileNavOpen,
     navigate,
     setImportModalOpen,
     setInspectorOpen,
   } = useControlCenter();
   const { openSettings } = useSettings();
-  const [moreOpen, setMoreOpen] = useState(false);
+  const { user, authError, signOutUser } = useAuth();
+  const moreOpen = mobileNavOpen;
+  const setMoreOpen = setMobileNavOpen;
 
   const isMoreActive = MORE_MODULE_IDS.includes(activeModule);
 
@@ -90,7 +95,7 @@ export const MobileBottomNav: React.FC = () => {
       label: t('mobile.tab.more'),
       icon: <SfEllipsisCircle size={18} />,
       active: moreOpen || isMoreActive,
-      onClick: () => setMoreOpen((v) => !v),
+      onClick: () => setMoreOpen(!moreOpen),
     },
   ];
 
@@ -98,7 +103,7 @@ export const MobileBottomNav: React.FC = () => {
     <>
       {/* Bottom Sheet for More Modules + Workspace Controls */}
       {moreOpen && (
-        <div className="no-print md:hidden fixed inset-0 z-40 flex flex-col justify-end">
+        <div className="no-print md:hidden fixed inset-0 z-50 flex flex-col justify-end">
           <div
             className="fixed inset-0 bg-black/70"
             onClick={() => setMoreOpen(false)}
@@ -212,7 +217,34 @@ export const MobileBottomNav: React.FC = () => {
                   <SfGearShape size={15} />
                   <span>{t('nav.settings')}</span>
                 </button>
+
+                <button
+                  type="button"
+                  data-testid="mobile-logout-btn"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    void signOutUser();
+                  }}
+                  className="col-span-2 min-h-[44px] px-3 py-2 border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[12px] font-mono-tech uppercase text-[var(--status-danger)] flex items-center justify-center gap-2"
+                >
+                  <LogOut className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {user?.email
+                      ? bi(`Đăng xuất (${user.email})`, `Sign Out (${user.email})`)
+                      : bi('Đăng xuất phiên hiện tại', 'Sign Out Session')}
+                  </span>
+                </button>
               </div>
+
+              {authError && (
+                <div
+                  role="alert"
+                  data-testid="mobile-auth-error"
+                  className="px-3 py-2 border border-[var(--status-danger)] bg-[var(--status-danger-bg)] text-[12px] text-[var(--status-danger)]"
+                >
+                  {authError}
+                </div>
+              )}
 
               <div className="font-mono-tech text-[10.5px] text-[var(--text-muted)] px-1 flex items-center justify-between">
                 <span>{bi('Chế độ đọc-chỉ (An toàn)', 'Read-Only Safe Mode')}</span>

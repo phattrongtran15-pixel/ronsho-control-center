@@ -12,8 +12,10 @@ import {
   listAiAnalysesByUid,
   saveAiAnalysis,
 } from './src/db/repository.ts';
+import { pool } from './src/db/index.ts';
 import {
   AIOS_PROXY_ALLOWED_METHODS,
+  isLocalBridgeOrigin,
   resolveValidatedBridgeRootEndpoint,
   resolveValidatedProxyTarget,
 } from './src/adapters/aiosProxyUtils.ts';
@@ -68,6 +70,81 @@ function getBetaAi(): GoogleGenAI {
 function formatErrorMessage(err: unknown): string {
   if (err instanceof Error) return err.message;
   return String(err);
+}
+
+class UpstreamHttpError extends Error {
+  readonly httpStatus: number;
+
+  constructor(httpStatus: number, message: string) {
+    super(message);
+    this.name = 'UpstreamHttpError';
+    this.httpStatus = httpStatus;
+  }
+}
+
+function extractUpstreamErrorDetail(rawBody: string, status: number, providerName: string): string {
+  const trimmed = rawBody.trim();
+  if (trimmed) {
+    try {
+      const parsed = JSON.parse(trimmed) as {
+        error?: { message?: string; status?: string; code?: number } | string;
+        detail?: string;
+        message?: string;
+      };
+      const nestedMsg =
+        typeof parsed.error === 'object' && parsed.error !== null
+          ? parsed.error.message
+          : typeof parsed.error === 'string'
+            ? parsed.error
+            : undefined;
+      const detail = (nestedMsg || parsed.detail || parsed.message || '').trim();
+      if (detail) {
+        return `${providerName} trả HTTP ${status}: ${detail.slice(0, 260)}`;
+      }
+    } catch {
+      return `${providerName} trả HTTP ${status}: ${trimmed.slice(0, 220)}`;
+    }
+  }
+  return `${providerName} trả HTTP ${status}`;
+}
+
+function classifyStewardHttpError(err: unknown): { status: number; message: string } {
+  const rawMsg = formatErrorMessage(err);
+  const explicitStatus =
+    err instanceof UpstreamHttpError
+      ? err.httpStatus
+      : typeof (err as { status?: unknown })?.status === 'number'
+        ? (err as { status: number }).status
+        : null;
+
+  const upper = rawMsg.toUpperCase();
+  if (
+    explicitStatus === 503 ||
+    upper.includes('503') ||
+    upper.includes('UNAVAILABLE') ||
+    upper.includes('OVERLOADED')
+  ) {
+    return {
+      status: 503,
+      message: 'Mô hình AI tạm thời quá tải hoặc không sẵn sàng (503 UNAVAILABLE). Vui lòng thử lại sau vài giây hoặc chuyển sang B05 Free Gateway.',
+    };
+  }
+  if (
+    explicitStatus === 429 ||
+    upper.includes('429') ||
+    upper.includes('RESOURCE_EXHAUSTED') ||
+    upper.includes('RATE LIMIT') ||
+    upper.includes('TOO MANY REQUESTS')
+  ) {
+    return {
+      status: 429,
+      message: 'Đã chạm giới hạn tần suất của nhà cung cấp AI (429 Rate Limit). Vui lòng chờ giây lát hoặc chuyển sang B05 Free Gateway.',
+    };
+  }
+  if (explicitStatus && explicitStatus >= 400 && explicitStatus < 500) {
+    return { status: explicitStatus, message: rawMsg };
+  }
+  return { status: 500, message: rawMsg };
 }
 
 function cosineSimilarity(a: number[], b: number[]): number {
@@ -599,12 +676,16 @@ async function startServer() {
   // =========================================================================
   app.get(FREE_PROVIDERS_PROXY_PATH, async (req, res) => {
     const rawHeaderTarget = req.header('x-aios-target-url')?.trim() ?? '';
-    // Only forward explicit HTTPS Bridge override; otherwise use env / default Tailscale Bridge
-    const effectiveHeaderTarget = /^https:\/\//i.test(rawHeaderTarget) ? rawHeaderTarget : '';
+    // Forward explicit HTTPS Bridge override or local Windows loopback Bridge :8001
+    const effectiveHeaderTarget =
+      /^https:\/\//i.test(rawHeaderTarget) || isLocalBridgeOrigin(rawHeaderTarget)
+        ? rawHeaderTarget
+        : '';
     const validated = resolveValidatedBridgeRootEndpoint({
       headerTargetUrl: effectiveHeaderTarget,
       envBridgeUrl: process.env.VITE_AIOS_BRIDGE_URL,
       rootPath: FREE_PROVIDERS_BRIDGE_PATH,
+      allowLocalBridge: true,
     });
 
     if (!validated.ok) {
@@ -743,6 +824,7 @@ async function startServer() {
       envBridgeUrl: process.env.VITE_AIOS_BRIDGE_URL,
       subPath: req.path || '/health',
       queryString,
+      allowLocalBridge: true,
     });
 
     if (!validated.ok) {
@@ -901,18 +983,31 @@ async function startServer() {
   const AI_PLATFORM_CONFIG_FILE = path.resolve(__dirname, '.ronsho-ai-platform-config.json');
 
   function loadPersistedPlatformConfig(): AiPlatformConfigState {
+    const defaults = createDefaultAiPlatformConfig();
     try {
       if (fs.existsSync(AI_PLATFORM_CONFIG_FILE)) {
         const raw = fs.readFileSync(AI_PLATFORM_CONFIG_FILE, 'utf8');
         const parsed = JSON.parse(raw) as AiPlatformConfigState;
         if (parsed && parsed.schemaVersion === 'ronsho.ai_platform/v1' && Array.isArray(parsed.providers)) {
-          return sanitizePlatformConfigForStorage(parsed);
+          const clean = sanitizePlatformConfigForStorage(parsed);
+          const defaultB05Provider = defaults.providers.find((p) => p.id === 'prov-ronsho-b05-free');
+          if (defaultB05Provider && !clean.providers.some((p) => p.id === 'prov-ronsho-b05-free')) {
+            clean.providers.push(defaultB05Provider);
+          }
+          const defaultB05Model = defaults.models.find((m) => m.id === 'b05-auto');
+          if (defaultB05Model && !clean.models.some((m) => m.id === 'b05-auto')) {
+            clean.models.push(defaultB05Model);
+          }
+          if (!clean.routing.fallbackModelIds.includes('b05-auto')) {
+            clean.routing.fallbackModelIds = [...clean.routing.fallbackModelIds, 'b05-auto'];
+          }
+          return clean;
         }
       }
     } catch {
       // fall through to default config
     }
-    return createDefaultAiPlatformConfig();
+    return defaults;
   }
 
   let platformConfig: AiPlatformConfigState = loadPersistedPlatformConfig();
@@ -974,8 +1069,12 @@ async function startServer() {
       providers: cfg.providers.map((p) => {
         const credPresent = hasServerCredential(p);
         let status = p.connectionStatus;
-        if (p.id === 'prov-gemini-server' && status === 'UNKNOWN') {
-          status = geminiReady ? 'LIVE' : 'NOT_CONNECTED';
+        if (p.id === 'prov-gemini-server') {
+          if (!geminiReady) {
+            status = 'NOT_CONNECTED';
+          } else if (status === 'UNKNOWN' || status === 'NOT_CONNECTED') {
+            status = 'LIVE';
+          }
         }
         return {
           ...p,
@@ -986,8 +1085,13 @@ async function startServer() {
       models: cfg.models.map((m) => {
         const prov = cfg.providers.find((p) => p.id === m.providerId);
         if (!prov) return m;
-        if (m.providerId === 'prov-gemini-server' && m.availability === 'UNKNOWN') {
-          return { ...m, availability: geminiReady ? 'LIVE' : 'NOT_CONNECTED' };
+        if (m.providerId === 'prov-gemini-server') {
+          if (!geminiReady) {
+            return { ...m, availability: 'NOT_CONNECTED' };
+          }
+          if (m.availability === 'UNKNOWN' || m.availability === 'NOT_CONNECTED') {
+            return { ...m, availability: 'LIVE' };
+          }
         }
         return m;
       }),
@@ -1550,21 +1654,42 @@ async function startServer() {
         }
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         if (secretVal) headers['Authorization'] = `Bearer ${secretVal}`;
-        const upstream = await fetch(`${urlCheck.normalizedUrl}/chat/completions`, {
-          method: 'POST',
-          headers,
-          redirect: 'manual',
-          body: JSON.stringify({
-            model: selectedModel.id,
-            messages: [
-              { role: 'system', content: dossier },
-              ...boundedHistory.map((m) => ({ role: m.role, content: m.content.slice(0, 8000) })),
-              { role: 'user', content: userPromptText },
-            ],
-          }),
-        });
+        const timeoutMs = selectedProvider.timeoutMs || 30000;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        let upstream: Response;
+        try {
+          upstream = await fetch(`${urlCheck.normalizedUrl}/chat/completions`, {
+            method: 'POST',
+            headers,
+            redirect: 'manual',
+            signal: controller.signal,
+            body: JSON.stringify({
+              model: selectedModel.id,
+              messages: [
+                { role: 'system', content: dossier },
+                ...boundedHistory.map((m) => ({ role: m.role, content: m.content.slice(0, 8000) })),
+                { role: 'user', content: userPromptText },
+              ],
+            }),
+          });
+        } catch (fetchErr) {
+          if (fetchErr instanceof Error && fetchErr.name === 'AbortError') {
+            throw new UpstreamHttpError(
+              504,
+              `${selectedProvider.displayName} hết thời gian chờ (${Math.round(timeoutMs / 1000)}s).`
+            );
+          }
+          throw fetchErr;
+        } finally {
+          clearTimeout(timer);
+        }
         if (!upstream.ok) {
-          throw new Error(`${selectedProvider.displayName} trả HTTP ${upstream.status}`);
+          const errBody = await upstream.text().catch(() => '');
+          throw new UpstreamHttpError(
+            upstream.status,
+            extractUpstreamErrorDetail(errBody, upstream.status, selectedProvider.displayName)
+          );
         }
         const data = (await upstream.json()) as {
           choices?: Array<{ message?: { content?: string } }>;
@@ -1576,21 +1701,44 @@ async function startServer() {
       } else if (selectedProvider.adapterType === 'ollama_native') {
         const urlCheck = validateProviderBaseUrl(selectedProvider.baseUrl, true);
         if (!urlCheck.ok) throw new Error(urlCheck.error);
-        const upstream = await fetch(`${urlCheck.normalizedUrl}/api/chat`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          redirect: 'manual',
-          body: JSON.stringify({
-            model: selectedModel.id,
-            stream: false,
-            messages: [
-              { role: 'system', content: dossier },
-              ...boundedHistory.map((m) => ({ role: m.role, content: m.content.slice(0, 8000) })),
-              { role: 'user', content: userPromptText },
-            ],
-          }),
-        });
-        if (!upstream.ok) throw new Error(`Ollama trả HTTP ${upstream.status}`);
+        const timeoutMs = selectedProvider.timeoutMs || 30000;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        let upstream: Response;
+        try {
+          upstream = await fetch(`${urlCheck.normalizedUrl}/api/chat`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            redirect: 'manual',
+            signal: controller.signal,
+            body: JSON.stringify({
+              model: selectedModel.id,
+              stream: false,
+              messages: [
+                { role: 'system', content: dossier },
+                ...boundedHistory.map((m) => ({ role: m.role, content: m.content.slice(0, 8000) })),
+                { role: 'user', content: userPromptText },
+              ],
+            }),
+          });
+        } catch (fetchErr) {
+          if (fetchErr instanceof Error && fetchErr.name === 'AbortError') {
+            throw new UpstreamHttpError(
+              504,
+              `${selectedProvider.displayName} hết thời gian chờ (${Math.round(timeoutMs / 1000)}s).`
+            );
+          }
+          throw fetchErr;
+        } finally {
+          clearTimeout(timer);
+        }
+        if (!upstream.ok) {
+          const errBody = await upstream.text().catch(() => '');
+          throw new UpstreamHttpError(
+            upstream.status,
+            extractUpstreamErrorDetail(errBody, upstream.status, selectedProvider.displayName || 'Ollama')
+          );
+        }
         const data = (await upstream.json()) as { message?: { content?: string } };
         replyText = (data.message?.content ?? '').trim();
       } else {
@@ -1647,30 +1795,93 @@ async function startServer() {
     }
   }
 
-  app.get('/api/ai/steward/capabilities', (_req, res) => {
+  app.get('/api/ai/steward/capabilities', async (_req, res) => {
     const geminiConfigured = Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim());
     const bridgeTarget =
       process.env.VITE_AIOS_BRIDGE_URL?.trim() || 'https://ronaios.tailf358c7.ts.net';
     const cliStatus = cliAuthManager.getStatus();
 
+    const hydrated = hydratePlatformConfigForClient(platformConfig);
+    const b05Provider = hydrated.providers.find((p) => p.id === 'prov-ronsho-b05-free' && p.enabled);
+    const b05Model = hydrated.models.find((m) => m.providerId === 'prov-ronsho-b05-free' && m.enabled);
+
+    let b05Live = false;
+    if (!geminiConfigured && b05Provider) {
+      if (b05Provider.connectionStatus === 'LIVE') {
+        b05Live = true;
+      } else {
+        const probeController = new AbortController();
+        const probeTimer = setTimeout(() => probeController.abort(), 2000);
+        try {
+          const probeBase = b05Provider.baseUrl.replace(/\/+$/, '');
+          const probeRes = await fetch(`${probeBase}/models`, {
+            method: 'GET',
+            headers: { Accept: 'application/json' },
+            redirect: 'manual',
+            signal: probeController.signal,
+          });
+          if (probeRes.ok) {
+            b05Live = true;
+          } else {
+            const originHealth = new URL('/health/free-providers-status', probeBase).toString();
+            const healthRes = await fetch(originHealth, {
+              method: 'GET',
+              headers: { Accept: 'application/json' },
+              redirect: 'manual',
+              signal: probeController.signal,
+            });
+            b05Live = healthRes.ok;
+          }
+        } catch {
+          b05Live = false;
+        } finally {
+          clearTimeout(probeTimer);
+        }
+      }
+    }
+
+    const activeChatLive = geminiConfigured || b05Live;
+    const providerPayload = geminiConfigured
+      ? {
+          name: 'Google Gemini (@google/genai server-side)',
+          status: 'LIVE',
+          activeModel: 'gemini-4-hydrogen',
+          availableModels: [
+            { id: 'gemini-4-hydrogen', purpose: 'Workspace Agent Chat & Synthesis', status: 'LIVE' },
+            { id: 'gemini-embedding-2', purpose: 'Multimodal Semantic Retrieval', status: 'LIVE' },
+            ...(b05Provider && b05Model
+              ? [{ id: b05Model.id, purpose: 'B05 Free Pool Fallback Router', status: 'LIVE' }]
+              : []),
+          ],
+        }
+      : b05Live && b05Provider
+        ? {
+            name: b05Provider.displayName,
+            status: 'LIVE',
+            activeModel: b05Model?.id ?? 'b05-auto',
+            availableModels: [
+              {
+                id: b05Model?.id ?? 'b05-auto',
+                purpose: 'Workspace Agent Chat & Synthesis (B05 4-Lights Free Pool)',
+                status: 'LIVE',
+              },
+            ],
+          }
+        : {
+            name: 'Google Gemini (@google/genai server-side)',
+            status: 'NOT_CONNECTED',
+            activeModel: null,
+            availableModels: [],
+          };
+
     res.json({
       discoveredAtUtc: new Date().toISOString(),
-      provider: {
-        name: 'Google Gemini (@google/genai server-side)',
-        status: geminiConfigured ? 'LIVE' : 'NOT_CONNECTED',
-        activeModel: geminiConfigured ? 'gemini-4-hydrogen' : null,
-        availableModels: geminiConfigured
-          ? [
-              { id: 'gemini-4-hydrogen', purpose: 'Workspace Agent Chat & Synthesis', status: 'LIVE' },
-              { id: 'gemini-embedding-2', purpose: 'Multimodal Semantic Retrieval', status: 'LIVE' },
-            ]
-          : [],
-      },
+      provider: providerPayload,
       gateways: [
         {
           id: 'steward_chat',
           label: 'Steward Chat API (/api/ai/steward/chat)',
-          status: geminiConfigured ? 'LIVE' : 'NOT_CONNECTED',
+          status: activeChatLive ? 'LIVE' : 'NOT_CONNECTED',
         },
         {
           id: 'aios_proxy',
@@ -1687,7 +1898,7 @@ async function startServer() {
         },
         {
           id: 'embedding_retrieval',
-          label: 'Semantic Retrieval (/api/ai/embed-match)',
+          label: 'Semantic Retrieval (/api/ai/semantic-match)',
           status: geminiConfigured ? 'LIVE' : 'NOT_CONNECTED',
         },
       ],
@@ -1792,7 +2003,8 @@ async function startServer() {
 
       res.json(result);
     } catch (err) {
-      res.status(500).json({ error: formatErrorMessage(err) });
+      const classified = classifyStewardHttpError(err);
+      res.status(classified.status).json({ error: classified.message });
     }
   });
 
@@ -2138,10 +2350,55 @@ async function startServer() {
     clientWs.on('error', cleanup);
   });
 
-  const PORT = 3000;
-  server.listen(PORT, '0.0.0.0', () => {
-    console.log(`RON-SHO Control Center server running on http://0.0.0.0:${PORT}`);
+  const HOST = process.env.HOST || '127.0.0.1';
+  const PORT = Number(process.env.PORT || 3000);
+
+  server.on('error', (err: NodeJS.ErrnoException) => {
+    if (err.code === 'EADDRINUSE') {
+      console.error(`[RON-SHO] Port ${PORT} on ${HOST} is already in use (EADDRINUSE).`);
+      process.exit(1);
+    }
+    console.error('[RON-SHO] HTTP server error:', err);
+    process.exit(1);
   });
+
+  server.listen(PORT, HOST, () => {
+    console.log(`RON-SHO Control Center server running on http://${HOST}:${PORT}`);
+  });
+
+  let isShuttingDown = false;
+  const gracefulShutdown = (signal: string) => {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+    console.log(`[RON-SHO] Received ${signal}. Closing WebSocket, HTTP server, and DB pool...`);
+    const forceExitTimer = setTimeout(() => {
+      console.error('[RON-SHO] Graceful shutdown timed out. Forcing exit.');
+      process.exit(1);
+    }, 5000);
+    forceExitTimer.unref();
+
+    for (const client of wss.clients) {
+      try {
+        client.close(1001, 'Server shutting down');
+      } catch {
+        // ignore close errors
+      }
+    }
+    wss.close(() => {
+      server.close(() => {
+        void pool
+          .end()
+          .catch(() => undefined)
+          .finally(() => {
+            clearTimeout(forceExitTimer);
+            process.exit(0);
+          });
+      });
+    });
+  };
+
+  process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+  process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 }
 
 void startServer();

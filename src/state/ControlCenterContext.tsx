@@ -128,6 +128,23 @@ function readStorage<T>(key: string, fallback: T): T {
   }
 }
 
+const VALID_MODULE_IDS = new Set<string>([
+  ...MODULE_CATALOG.map((m) => m.id),
+  'M05_SAFETY_LOCKS',
+  'M07_VERIFICATION',
+  'M09_ASSETS',
+  'M13_A2A_FLEET_COMMAND',
+]);
+
+function parseModuleFromHash(): ModuleId | null {
+  if (typeof window === 'undefined') return null;
+  const raw = window.location.hash.replace(/^#\/?/, '').split(/[?#&]/)[0]?.trim();
+  if (!raw) return null;
+  if (raw === 'M16_SELF_HEALTH_CONTRACT') return 'M16_SELF_HEALTH';
+  if (VALID_MODULE_IDS.has(raw)) return raw as ModuleId;
+  return null;
+}
+
 export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const {
     settings,
@@ -154,7 +171,8 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
     bridgeConfig.mode === 'LIVE' && liveSnapshot ? liveSnapshot : localSnapshot;
   const setSnapshot = setLocalSnapshot;
   const [history, setHistory] = useState<HistoryEntry[]>(() => {
-    const initRoute = resolveCanonicalModuleRoute(settings.defaultLandingModule || 'M01_EXECUTIVE');
+    const fromHash = parseModuleFromHash();
+    const initRoute = resolveCanonicalModuleRoute(fromHash ?? settings.defaultLandingModule ?? 'M01_EXECUTIVE');
     return [{ moduleId: initRoute.moduleId, selection: null, subTab: initRoute.subTab }];
   });
   const [historyIndex, setHistoryIndex] = useState(0);
@@ -283,9 +301,37 @@ export const ControlCenterProvider: React.FC<{ children: React.ReactNode }> = ({
       else if (mobileNavOpen) setMobileNavOpen(false);
       else if (inspectorOpen) setInspectorOpen(false);
       else if (deepFocusMode) setDeepFocusMode(false);
+      else if (focusMode) setFocusMode(false);
       else if (presentationMode) setPresentationMode(false);
     },
   });
+
+  // FE-P1-10: Keep URL hash synced with activeModule so F5 reload preserves current module
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const targetHash = `#/${activeModule}`;
+    if (window.location.hash !== targetHash) {
+      try {
+        window.history.replaceState(null, '', targetHash);
+      } catch {
+        window.location.hash = targetHash;
+      }
+    }
+  }, [activeModule]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onHashChange = () => {
+      const fromHash = parseModuleFromHash();
+      if (!fromHash) return;
+      const resolved = resolveCanonicalModuleRoute(fromHash);
+      if (resolved.moduleId !== activeModule) {
+        navigate(resolved.moduleId, null, false, resolved.subTab);
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [activeModule, navigate]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-deep-focus', deepFocusMode ? 'on' : 'off');

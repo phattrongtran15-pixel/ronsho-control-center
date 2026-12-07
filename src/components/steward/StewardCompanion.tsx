@@ -80,7 +80,7 @@ export const StewardCompanion: React.FC<StewardCompanionProps> = ({ variant }) =
   const { snapshot, activeModule, selection, navigate } = useControlCenter();
   const { diagnosticReport, connectionBadge } = useAiosAdapter();
   const { dataset: a2aDataset } = useA2AProtocol();
-  const { openSettings } = useSettings();
+  const { openSettings, settingsOpen, shortcutsOverlayOpen } = useSettings();
 
   const [draft, setDraft] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -179,39 +179,79 @@ export const StewardCompanion: React.FC<StewardCompanionProps> = ({ variant }) =
       if (historyRef.current && !historyRef.current.contains(e.target as Node)) setHistoryOpen(false);
       if (optionsRef.current && !optionsRef.current.contains(e.target as Node)) setOptionsOpen(false);
     };
+    document.addEventListener('mousedown', onDoc);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+    };
+  }, [historyOpen, optionsOpen]);
+
+  // FE-P1-02: Escape dismisses open Steward sub-menus first, then closes StewardCompanion main panel
+  useEffect(() => {
+    const isActivePanel =
+      (variant === 'sidebar' && dockMode === 'sidebar') ||
+      (variant === 'overlay' && dockMode !== 'closed' && dockMode !== 'sidebar');
+    if (!isActivePanel) return;
+
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key !== 'Escape') return;
+      if (settingsOpen || shortcutsOverlayOpen) return;
+      if (historyOpen || optionsOpen || mentionOpen || skillOpen || modeMenuOpen) {
         setHistoryOpen(false);
         setOptionsOpen(false);
         setMentionOpen(false);
         setSkillOpen(false);
         setModeMenuOpen(false);
+        return;
       }
+      closeCompanion();
     };
-    document.addEventListener('mousedown', onDoc);
     document.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener('mousedown', onDoc);
       document.removeEventListener('keydown', onKey);
     };
-  }, [historyOpen, optionsOpen]);
+  }, [
+    variant,
+    dockMode,
+    settingsOpen,
+    shortcutsOverlayOpen,
+    historyOpen,
+    optionsOpen,
+    mentionOpen,
+    skillOpen,
+    modeMenuOpen,
+    closeCompanion,
+  ]);
+
+  const resizeCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      resizeCleanupRef.current?.();
+      resizeCleanupRef.current = null;
+    };
+  }, []);
 
   // Drag-to-resize handler for right docked sidebar (340px - 580px)
   const startResize = (e: React.MouseEvent) => {
     e.preventDefault();
+    resizeCleanupRef.current?.();
     isResizingRef.current = true;
     const onMove = (ev: MouseEvent) => {
       if (!isResizingRef.current) return;
       const nextWidth = window.innerWidth - ev.clientX;
       setSidebarWidth(nextWidth);
     };
-    const onUp = () => {
+    const cleanup = () => {
       isResizingRef.current = false;
       window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('mouseup', cleanup);
+      if (resizeCleanupRef.current === cleanup) {
+        resizeCleanupRef.current = null;
+      }
     };
+    resizeCleanupRef.current = cleanup;
     window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    window.addEventListener('mouseup', cleanup);
   };
 
   const contextualPrompts = useMemo(() => {

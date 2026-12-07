@@ -290,7 +290,7 @@ export const M14AgentLiveTrace: React.FC = () => {
           try {
             const parsed = JSON.parse(ev.data) as Record<string, unknown>;
             const nextRow = normalizeIncomingTraceRow(parsed);
-            setRecords((prev) => [nextRow, ...prev]);
+            setRecords((prev) => [nextRow, ...prev].slice(0, 500));
             setTotalInDb((n) => n + 1);
           } catch {
             // ignore malformed heartbeat frame
@@ -317,7 +317,7 @@ export const M14AgentLiveTrace: React.FC = () => {
     const timer = window.setInterval(() => {
       const incoming = generateSimulatedLiveTraceEvent(liveTickRef.current);
       liveTickRef.current += 1;
-      setRecords((prev) => [incoming, ...prev]);
+      setRecords((prev) => [incoming, ...prev].slice(0, 500));
       setTotalInDb((n) => n + 1);
     }, 6000);
 

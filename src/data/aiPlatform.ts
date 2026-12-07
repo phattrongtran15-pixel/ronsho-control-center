@@ -347,6 +347,27 @@ export function createDefaultAiPlatformConfig(nowIso = new Date().toISOString())
         builtIn: true,
       },
       {
+        id: 'prov-ronsho-b05-free',
+        displayName: 'RON-SHO B05 Free Gateway (:8001)',
+        providerType: 'ronsho_gateway',
+        adapterType: 'openai_chat_completions',
+        baseUrl: 'http://127.0.0.1:8001/b05/v1',
+        authMethod: 'local_endpoint',
+        credentialRef: 'LOCAL_NONE',
+        connectionStatus: 'UNKNOWN',
+        supportedCapabilities: ['chat', 'reasoning', 'structured_output'],
+        rateLimitNote: '4-Provider Free Pool (Groq / Cerebras / OpenRouter / NIM) qua B05',
+        timeoutMs: 30000,
+        lastHealthCheckUtc: null,
+        lastLatencyMs: null,
+        lastError: null,
+        enabled: true,
+        evidenceRef: 'server.ts#prov-ronsho-b05-free',
+        isPaidCloud: false,
+        isLocalPrivate: true,
+        builtIn: true,
+      },
+      {
         id: 'prov-ronsho-gateway',
         displayName: 'RON-SHO Bridge Gateway (:8001)',
         providerType: 'ronsho_gateway',
@@ -435,7 +456,32 @@ export function createDefaultAiPlatformConfig(nowIso = new Date().toISOString())
         availability: 'UNKNOWN',
         enabled: true,
         verificationStatus: 'VERIFIED',
-        sourceReference: 'server.ts#/api/ai/embed-match',
+        sourceReference: 'server.ts#/api/ai/semantic-match',
+        isPaid: false,
+        isLocalPrivate: false,
+      },
+      {
+        id: 'b05-auto',
+        displayName: 'B05 Auto Free Router (fast_summary)',
+        providerId: 'prov-ronsho-b05-free',
+        modelFamily: 'RON-SHO B05 Free Pool',
+        modelType: 'chat',
+        inputModalities: ['text'],
+        outputModalities: ['text'],
+        contextWindow: 128000,
+        reasoningCapability: true,
+        toolCalling: false,
+        structuredOutput: true,
+        streaming: false,
+        vision: false,
+        audio: false,
+        embedding: false,
+        imageGeneration: false,
+        costMetadata: '0 USD (B05 4-Lights Free Pool)',
+        availability: 'UNKNOWN',
+        enabled: true,
+        verificationStatus: 'VERIFIED',
+        sourceReference: 'http://127.0.0.1:8001/b05/v1/chat/completions',
         isPaid: false,
         isLocalPrivate: false,
       },
@@ -462,7 +508,7 @@ export function createDefaultAiPlatformConfig(nowIso = new Date().toISOString())
         VERIFY: 'gemini-4-hydrogen',
       },
       preferredProviderId: 'prov-gemini-server',
-      fallbackModelIds: [],
+      fallbackModelIds: ['b05-auto'],
       priority: 'quality',
       requireIndependentReview: true,
       allowAutoFallbackToPaid: false,
@@ -640,9 +686,11 @@ export function resolveModelRoute(req: RouteModelRequest): ModelRouteDecision {
 
   const eligibleModels = config.models.filter((m) => {
     if (!m.enabled || m.modelType === 'embedding') return false;
+    if (m.availability === 'NOT_CONNECTED') return false;
     const prov = providerById.get(m.providerId);
     if (!prov || !prov.enabled) return false;
-    if (isSensitiveData && config.routing.blockSensitiveCloudTransfer && !prov.isLocalPrivate) {
+    if (prov.connectionStatus === 'NOT_CONNECTED') return false;
+    if (isSensitiveData && config.routing.blockSensitiveCloudTransfer && !m.isLocalPrivate) {
       return false;
     }
     return true;
@@ -699,7 +747,7 @@ export function resolveModelRoute(req: RouteModelRequest): ModelRouteDecision {
   };
 
   if (profile === 'local_private') {
-    const localModel = pickByPredicate((m, p) => m.isLocalPrivate || p.isLocalPrivate);
+    const localModel = pickByPredicate((m, p) => m.isLocalPrivate && p.isLocalPrivate);
     if (!localModel) {
       return {
         ok: false,

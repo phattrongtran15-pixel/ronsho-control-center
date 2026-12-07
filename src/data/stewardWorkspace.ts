@@ -768,7 +768,7 @@ export function buildCapabilityMatrix(signals: CapabilityRuntimeSignals): Capabi
     { num: '02', group: 'Context Intelligence', title: 'Nhận biết đối tượng đang chọn', status: 'LIVE', backingComponent: 'InspectorPanel + selection', note: 'Tự đọc Work / Decision / Agent / Block đang mở' },
     { num: '03', group: 'Context Intelligence', title: 'Context Basket', status: 'LIVE', backingComponent: 'StewardContext.contextBasket', note: 'Ghim nhiều đối tượng cùng lúc để phân tích chéo' },
     { num: '04', group: 'Context Intelligence', title: 'Context Mention (@Work, @Agent, @Document, @Skill, @Evidence)', status: 'LIVE', backingComponent: 'Smart Composer @ Picker', note: 'Chèn trực tiếp tham chiếu thật từ snapshot & Notes' },
-    { num: '05', group: 'Context Intelligence', title: 'Tìm kiếm và truy xuất tri thức liên quan', status: ai === 'LIVE' ? 'LIVE' : 'PARTIAL', backingComponent: '/api/ai/embed-match + Notes', note: ai === 'LIVE' ? 'Sẵn sàng truy xuất ngữ nghĩa + từ khóa cục bộ' : 'Chỉ lọc cục bộ (chưa phát hiện GEMINI_API_KEY)' },
+    { num: '05', group: 'Context Intelligence', title: 'Tìm kiếm và truy xuất tri thức liên quan', status: ai === 'LIVE' ? 'LIVE' : 'PARTIAL', backingComponent: '/api/ai/semantic-match + Notes', note: ai === 'LIVE' ? 'Sẵn sàng truy xuất ngữ nghĩa + từ khóa cục bộ' : 'Chỉ lọc cục bộ (chưa phát hiện GEMINI_API_KEY)' },
 
     // Knowledge & Document (06-10)
     { num: '06', group: 'Knowledge & Document', title: 'Hỏi đáp dựa trên nguồn', status: ai, backingComponent: '/api/ai/steward/chat', note: 'Trả lời kèm thẻ Source & Evidence đối chiếu' },

@@ -905,7 +905,9 @@ export const M15ProjectHub: React.FC = () => {
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleDeleteProject(prj.id);
+                        if (window.confirm(bi(`Xác nhận xóa dự án "${prj.name}"?`, `Confirm deleting project "${prj.name}"?`))) {
+                          handleDeleteProject(prj.id);
+                        }
                       }}
                       title={bi('Xóa dự án này', 'Delete project')}
                       aria-label={`Xóa dự án ${prj.name}`}

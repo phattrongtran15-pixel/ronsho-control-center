@@ -407,10 +407,15 @@ export const StewardProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, []);
 
-  // Keyboard shortcut: Alt+A toggles Global Assistant Panel
+  // Keyboard shortcut: Alt+A toggles Global Assistant Panel (ignores editable text targets)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'a') {
+        const t = e.target as { tagName?: string; isContentEditable?: boolean } | null;
+        const tag = (t?.tagName || '').toUpperCase();
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(t?.isContentEditable)) {
+          return;
+        }
         e.preventDefault();
         setDockModeState((prev) => (prev === 'closed' ? 'sidebar' : 'closed'));
       }

@@ -63,20 +63,15 @@ export function resolveShortcutAction(input: ShortcutKeyInput): ShortcutAction {
     return { type: 'TOGGLE_SETTINGS' };
   }
 
-  // Direct Module Navigation: Ctrl/Cmd + 1..9 -> M01..M09, Ctrl/Cmd + 0 -> M10
-  if (mod && !altKey && !shiftKey) {
+  // Direct Module Navigation: Alt + 1..9 -> M01..M09 (returns Ctrl/Cmd + 1..0 to browser tabs & zoom)
+  if (altKey && !mod && !shiftKey) {
     if (/^[1-9]$/.test(key)) {
       const target = SHORTCUT_MODULE_ORDER[Number(key) - 1];
       if (target) return { type: 'NAVIGATE_MODULE', moduleId: target };
     }
-    if (key === '0') {
-      return { type: 'NAVIGATE_MODULE', moduleId: 'M10_KNOWLEDGE' };
+    if (key === '0' || code === 'Digit0') {
+      return { type: 'NAVIGATE_MODULE', moduleId: 'M11_REPORTS' };
     }
-  }
-
-  // Direct jump to M11 Report Studio: Alt + 0
-  if (altKey && !mod && !shiftKey && (key === '0' || code === 'Digit0')) {
-    return { type: 'NAVIGATE_MODULE', moduleId: 'M11_REPORTS' };
   }
 
   // Toggle Inspector Panel: Ctrl/Cmd + I (when not editing text)

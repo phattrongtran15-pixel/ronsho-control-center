@@ -56,16 +56,36 @@ export const AiProvidersSettingsTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Intro & Local-Only BYOK Guarantee */}
+      {/* Security Warning: Prefer Server AI Platform / B05 over browser localStorage */}
+      <div
+        role="note"
+        data-testid="byok-localstorage-warning"
+        className="p-3.5 border border-[var(--status-warn)] bg-[var(--status-warn-bg)] space-y-1"
+      >
+        <div className="text-[12.5px] font-bold text-[var(--status-warn)]">
+          {bi(
+            'Khuyến nghị bảo mật: Ưu tiên dùng Server AI Platform / B05 Secret Vault',
+            'Security Recommendation: Prefer Server AI Platform / B05 Secret Vault'
+          )}
+        </div>
+        <p className="text-[12px] text-[var(--text-secondary)] leading-relaxed">
+          {bi(
+            'Không khuyến nghị lưu API Key sản xuất trên localStorage trình duyệt (có thể bị đọc bởi tiện ích mở rộng hoặc XSS cùng nguồn). Hãy cấu hình khóa trên Server AI Platform / B05 để trình duyệt không giữ bí mật; khi cần xóa sạch khóa cục bộ, dùng nút Xóa cache cục bộ trong Cài đặt → Dữ liệu.',
+            'Storing production API keys in browser localStorage is discouraged (accessible to same-origin scripts/extensions). Prefer configuring credentials on the Server AI Platform / B05 Secret Vault so no secret lives in the browser; use Settings → Data → Clear Local Cache to wipe all local ronsho_* keys.'
+          )}
+        </p>
+      </div>
+
+      {/* Intro & Local-Only BYOK Fallback Note */}
       <div className="p-4 border border-[var(--border-strong)] bg-[var(--bg-surface)] space-y-1.5">
         <div className="flex items-center gap-2 text-[14px] font-bold text-[var(--text-primary)]">
           <Sparkles className="w-4 h-4 text-[var(--accent-primary)]" aria-hidden="true" />
-          <span>{bi('Multi-Provider AI & Chuỗi dự phòng (Lưu cục bộ 100%)', 'Multi-Provider AI & Fallback Chain (100% Local Storage)')}</span>
+          <span>{bi('Multi-Provider AI & Chuỗi dự phòng (BYOK Trình duyệt — Dự phòng tĩnh)', 'Multi-Provider AI & Fallback Chain (Browser BYOK — Static Fallback)')}</span>
         </div>
         <p className="text-[13px] text-[var(--text-secondary)] leading-relaxed">
           {bi(
-            'API Key chỉ lưu cục bộ trong localStorage trình duyệt và gọi thẳng tới Provider đã bật (tương thích GitHub Pages tĩnh, 0 lời gọi /api/ai/*). Nếu Provider 1 gặp lỗi 429 hết quota free hoặc timeout, hệ thống tự động chuyển sang Provider kế tiếp.',
-            'API keys stay strictly in browser localStorage and call enabled providers directly (static GitHub Pages compatible, zero /api/ai/* calls). On HTTP 429 quota exhaustion or timeout, routing automatically falls back down your priority chain.'
+            'Chế độ dự phòng tĩnh: API Key nhập tại đây chỉ lưu tạm trong localStorage trình duyệt và gọi thẳng tới Provider (khi không dùng Server AI Platform / B05). Nếu Provider 1 gặp lỗi 429 hoặc timeout, hệ thống tự động chuyển sang Provider kế tiếp.',
+            'Static fallback mode: API keys entered here are stored in browser localStorage and call providers directly (only when Server AI Platform / B05 is unavailable). On HTTP 429 or timeout, routing automatically falls back down your priority chain.'
           )}
         </p>
       </div>

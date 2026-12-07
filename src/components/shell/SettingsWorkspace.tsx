@@ -10,6 +10,7 @@ import {
   Globe,
   Keyboard,
   Layers,
+  LogOut,
   Maximize2,
   Plug,
   RefreshCw,
@@ -29,7 +30,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { AiPlatformSettingsPanel } from './AiPlatformSettingsPanel';
-import { AccessibilityShortcutsOverlay, ShortcutTwoColumnGrid } from './AccessibilityShortcutsOverlay';
+import { ShortcutTwoColumnGrid } from './AccessibilityShortcutsOverlay';
+import { useAuth } from '../../state/AuthContext';
 import {
   playSubtlePeakAlertChime,
   type AnomalyAudioVolume,
@@ -74,6 +76,7 @@ const FONT_OPTIONS: { id: FontFamilyId; label: string; sample: string }[] = [
 
 export const SettingsWorkspace: React.FC = () => {
   const { locale, setLocale, t, bi } = useI18n();
+  const { user, authError, signOutUser } = useAuth();
   const {
     settings,
     settingsOpen,
@@ -553,7 +556,43 @@ export const SettingsWorkspace: React.FC = () => {
                         {settings.profile.workspace} · {snapshot.meta.host}
                       </span>
                     </div>
+
+                    <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <div className="text-[14px] font-semibold text-[var(--text-primary)]">
+                          {bi('Phiên đăng nhập & Bảo mật tài khoản', 'Session & Account Authentication')}
+                        </div>
+                        <div className="text-[12.5px] text-[var(--text-muted)]">
+                          {user?.email
+                            ? bi(`Đang đăng nhập bằng ${user.email}`, `Signed in as ${user.email}`)
+                            : bi('Đăng xuất phiên làm việc hiện tại trên trình duyệt này.', 'Sign out of the current browser session.')}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        data-testid="settings-logout-btn"
+                        onClick={() => {
+                          void signOutUser().then(() => {
+                            flash(bi('Đã gửi yêu cầu đăng xuất.', 'Sign-out completed.'));
+                          });
+                        }}
+                        className="h-10 px-4 border border-[var(--status-danger)] text-[var(--status-danger)] bg-[var(--bg-surface)] hover:bg-[var(--status-danger-bg)] font-mono-tech text-[12px] font-semibold uppercase inline-flex items-center gap-2 shrink-0 cursor-pointer"
+                      >
+                        <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{bi('Đăng xuất', 'Sign Out')}</span>
+                      </button>
+                    </div>
                   </div>
+
+                  {authError && (
+                    <div
+                      role="alert"
+                      data-testid="settings-auth-error"
+                      className="p-3 border border-[var(--status-danger)] bg-[var(--status-danger-bg)] text-[12.5px] text-[var(--status-danger)]"
+                    >
+                      {authError}
+                    </div>
+                  )}
                 </>
               )}
 
@@ -1778,9 +1817,6 @@ export const SettingsWorkspace: React.FC = () => {
             </div>
           </div>
         </div>
-
-        {/* Dedicated Full-Frame Accessibility & Shortcuts Overlay inside Settings Workspace */}
-        <AccessibilityShortcutsOverlay />
       </div>
     </div>
   );

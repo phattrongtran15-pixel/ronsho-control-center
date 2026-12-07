@@ -38,9 +38,7 @@ test('RONSHO-CENTER CONTROL taxonomy organizes 14 canonical modules across 3 top
       'M03_WORK',
       'M06_RUNTIME_OPS',
       'M08_ARCHITECTURE',
-      'M10_KNOWLEDGE',
       'M16_SELF_HEALTH',
-      'M11_REPORTS',
     ]
   );
   assert.deepEqual(
@@ -49,23 +47,23 @@ test('RONSHO-CENTER CONTROL taxonomy organizes 14 canonical modules across 3 top
   );
   assert.deepEqual(
     getModulesByDomain('PROJECTS').map((m) => m.id),
-    ['M15_PROJECT_HUB']
+    ['M15_PROJECT_HUB', 'M10_KNOWLEDGE', 'M11_REPORTS']
   );
 });
 
-test('Merged aliases, System Control placement, Self-Health sheet, AI Platform & Agent to Agent resolve cleanly', () => {
+test('Merged aliases, 3-Domain placement (SYS / AI / PRJ), Self-Health sheet & Agent to Agent resolve cleanly', () => {
   const reportStudio = CANONICAL_MODULE_TAXONOMY.find((m) => m.id === 'M11_REPORTS');
-  assert.equal(reportStudio?.workspaceDomain, 'REPORTS');
+  assert.equal(reportStudio?.workspaceDomain, 'PROJECTS');
   assert.equal(reportStudio?.clusterId, 'PUB');
-  assert.equal(reportStudio?.domainId, 'SYS-07');
+  assert.equal(reportStudio?.domainId, 'PRJ-03');
 
   const selfHealth = CANONICAL_MODULE_TAXONOMY.find((m) => m.id === 'M16_SELF_HEALTH');
   assert.equal(selfHealth?.workspaceDomain, 'REPORTS');
   assert.equal(selfHealth?.clusterId, 'OBS');
-  assert.equal(selfHealth?.domainId, 'SYS-08');
+  assert.equal(selfHealth?.domainId, 'SYS-06');
 
   assert.equal(getModuleWorkspaceDomain('M03_WORK'), 'REPORTS');
-  assert.equal(getModuleWorkspaceDomain('M10_KNOWLEDGE'), 'REPORTS');
+  assert.equal(getModuleWorkspaceDomain('M10_KNOWLEDGE'), 'PROJECTS');
   assert.equal(getModuleWorkspaceDomain('M16_SELF_HEALTH'), 'REPORTS');
   assert.equal(getModuleWorkspaceDomain('M17_AI_STEWARD'), 'AI_WORKSPACE');
   assert.equal(getModuleWorkspaceDomain('M18_AI_NOTES'), 'AI_WORKSPACE');
@@ -77,7 +75,7 @@ test('Merged aliases, System Control placement, Self-Health sheet, AI Platform &
     getCanonicalModuleIndex('M04_AI_FLEET')
   );
 
-  assert.equal(getModulesByCluster('PUB').map((m) => m.id)[0], 'M11_REPORTS');
+  assert.deepEqual(getModulesByCluster('PUB').map((m) => m.id), ['M10_KNOWLEDGE', 'M11_REPORTS']);
   assert.equal(getClusterMeta('AI_PLATFORM').domainId, 'AI_WORKSPACE');
   assert.equal(getClusterMeta('AI_CORE').labelVi, 'Agent to Agent');
   assert.equal(getCanonicalModuleIndex('M01_EXECUTIVE'), 0);

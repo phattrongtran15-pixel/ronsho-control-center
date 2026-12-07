@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { Suspense, lazy, useEffect, useRef } from 'react';
 import { Minimize2 } from 'lucide-react';
 import { I18nProvider, useI18n } from './i18n/I18nContext';
 import { SettingsProvider, useSettings } from './state/SettingsContext';
@@ -18,28 +18,57 @@ import { InspectorPanel } from './components/shell/InspectorPanel';
 import { StatusBar } from './components/shell/StatusBar';
 import { MobileBottomNav } from './components/shell/MobileBottomNav';
 import { SettingsWorkspace } from './components/shell/SettingsWorkspace';
+import { AccessibilityShortcutsOverlay } from './components/shell/AccessibilityShortcutsOverlay';
 import { CommandPaletteModal } from './components/shell/CommandPaletteModal';
 import { SnapshotImportModal } from './components/shell/SnapshotImportModal';
-import { LoadingState, StaleBanner } from './components/ui/Primitives';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { StaleBanner } from './components/ui/Primitives';
 import { M01ExecutiveOverview } from './modules/M01ExecutiveOverview';
-import { M02DecisionCenter } from './modules/M02DecisionCenter';
-import { M03WorkControl } from './modules/M03WorkControl';
-import { M04AiFleet } from './modules/M04AiFleet';
-import { M06RuntimeOps } from './modules/M06RuntimeOps';
-import { M08LivingArchitecture } from './modules/M08LivingArchitecture';
-import { M10KnowledgeWorkspace } from './modules/M10KnowledgeWorkspace';
-import { M11ReportStudio } from './modules/M11ReportStudio';
-import { M12A2AInspector } from './modules/M12A2AInspector';
-import { M14AgentLiveTrace } from './modules/M14AgentLiveTrace';
-import { M15ProjectHub } from './modules/M15ProjectHub';
-import { M16SelfHealthContract } from './modules/M16SelfHealthContract';
-import { M17AiSteward } from './modules/M17AiSteward';
-import { M18AiNotes } from './modules/M18AiNotes';
 import { A2AProtocolProvider } from './state/A2AProtocolContext';
 import { AiosAdapterProvider } from './state/AiosAdapterContext';
 import { StewardProvider } from './state/StewardContext';
 import { StewardCompanion } from './components/steward/StewardCompanion';
 import { ContextualSelectionBar } from './components/steward/ContextualSelectionBar';
+
+const M02DecisionCenter = lazy(() =>
+  import('./modules/M02DecisionCenter').then((m) => ({ default: m.M02DecisionCenter }))
+);
+const M03WorkControl = lazy(() =>
+  import('./modules/M03WorkControl').then((m) => ({ default: m.M03WorkControl }))
+);
+const M04AiFleet = lazy(() =>
+  import('./modules/M04AiFleet').then((m) => ({ default: m.M04AiFleet }))
+);
+const M06RuntimeOps = lazy(() =>
+  import('./modules/M06RuntimeOps').then((m) => ({ default: m.M06RuntimeOps }))
+);
+const M08LivingArchitecture = lazy(() =>
+  import('./modules/M08LivingArchitecture').then((m) => ({ default: m.M08LivingArchitecture }))
+);
+const M10KnowledgeWorkspace = lazy(() =>
+  import('./modules/M10KnowledgeWorkspace').then((m) => ({ default: m.M10KnowledgeWorkspace }))
+);
+const M11ReportStudio = lazy(() =>
+  import('./modules/M11ReportStudio').then((m) => ({ default: m.M11ReportStudio }))
+);
+const M12A2AInspector = lazy(() =>
+  import('./modules/M12A2AInspector').then((m) => ({ default: m.M12A2AInspector }))
+);
+const M14AgentLiveTrace = lazy(() =>
+  import('./modules/M14AgentLiveTrace').then((m) => ({ default: m.M14AgentLiveTrace }))
+);
+const M15ProjectHub = lazy(() =>
+  import('./modules/M15ProjectHub').then((m) => ({ default: m.M15ProjectHub }))
+);
+const M16SelfHealthContract = lazy(() =>
+  import('./modules/M16SelfHealthContract').then((m) => ({ default: m.M16SelfHealthContract }))
+);
+const M17AiSteward = lazy(() =>
+  import('./modules/M17AiSteward').then((m) => ({ default: m.M17AiSteward }))
+);
+const M18AiNotes = lazy(() =>
+  import('./modules/M18AiNotes').then((m) => ({ default: m.M18AiNotes }))
+);
 
 const ControlCenterShell: React.FC = () => {
   const { t } = useI18n();
@@ -50,6 +79,7 @@ const ControlCenterShell: React.FC = () => {
     deepFocusMode,
     presentationMode,
     isRefreshing,
+    navigate,
     setDeepFocusMode,
     refreshSnapshot,
     switchToDemoMode,
@@ -107,6 +137,8 @@ const ControlCenterShell: React.FC = () => {
         return <M17AiSteward />;
       case 'M18_AI_NOTES':
         return <M18AiNotes />;
+      default:
+        return <M01ExecutiveOverview />;
     }
   };
 
@@ -179,26 +211,51 @@ const ControlCenterShell: React.FC = () => {
                   </div>
                 )}
 
-                {isRefreshing ? (
-                  <LoadingState />
-                ) : (
+                {isRefreshing && (
                   <div
-                    key={activeModule}
-                    data-testid="workspace-transition-stage"
-                    data-transition={effectiveTx}
-                    data-transition-speed={settings.transitionSpeed}
-                    data-transition-dir={direction}
-                    className={txClass}
-                    style={
-                      {
-                        '--page-tx-duration': `${txMs}ms`,
-                        '--page-tx-ease': txPreset.easing,
-                      } as React.CSSProperties
-                    }
+                    role="status"
+                    aria-live="polite"
+                    data-testid="background-refresh-indicator"
+                    className="mb-3 inline-flex items-center gap-2 px-2.5 py-1 border border-[var(--border-hairline)] bg-[var(--bg-surface)] font-mono-tech text-[11px] text-[var(--text-secondary)]"
                   >
-                    {renderWorkspace()}
+                    <span
+                      aria-hidden="true"
+                      className="w-2 h-2 rounded-full bg-[var(--accent-primary)] animate-pulse"
+                    />
+                    <span>Đang đồng bộ dữ liệu nền...</span>
                   </div>
                 )}
+
+                <div
+                  key={activeModule}
+                  data-testid="workspace-transition-stage"
+                  data-transition={effectiveTx}
+                  data-transition-speed={settings.transitionSpeed}
+                  data-transition-dir={direction}
+                  className={txClass}
+                  style={
+                    {
+                      '--page-tx-duration': `${txMs}ms`,
+                      '--page-tx-ease': txPreset.easing,
+                    } as React.CSSProperties
+                  }
+                >
+                  <ErrorBoundary
+                    key={activeModule}
+                    scope={`module:${activeModule}`}
+                    onGoHome={() => navigate('M01_EXECUTIVE')}
+                  >
+                    <Suspense
+                      fallback={
+                        <div className="py-12 text-center font-mono-tech text-[12px] text-[var(--text-muted)]">
+                          Đang tải phân khu...
+                        </div>
+                      }
+                    >
+                      {renderWorkspace()}
+                    </Suspense>
+                  </ErrorBoundary>
+                </div>
               </div>
             </main>
 
@@ -219,6 +276,7 @@ const ControlCenterShell: React.FC = () => {
       <StewardCompanion variant="overlay" />
       <ContextualSelectionBar />
       <SettingsWorkspace />
+      <AccessibilityShortcutsOverlay />
       <CommandPaletteModal />
       <SnapshotImportModal />
     </div>

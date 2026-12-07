@@ -401,7 +401,6 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, []);
 
   const openShortcutsOverlay = useCallback(() => {
-    setSettingsOpen(true);
     setShortcutsOverlayOpen(true);
   }, []);
 
@@ -447,7 +446,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     try {
       const keepKeys = new Set([SETTINGS_STORAGE_KEY, 'ronsho_cc_locale']);
       Object.keys(window.localStorage).forEach((k) => {
-        if (k.startsWith('ronsho_cc_') && !keepKeys.has(k)) {
+        if ((k.startsWith('ronsho_') || k.startsWith('ron_sho_')) && !keepKeys.has(k)) {
           window.localStorage.removeItem(k);
         }
       });

@@ -243,11 +243,16 @@ export const M01QuickActionFab: React.FC<M01QuickActionFabProps> = ({
               aria-label={
                 maintenanceMode
                   ? isVi
-                    ? 'Tắt chế độ bảo trì'
-                    : 'Disable maintenance mode'
+                    ? 'Tắt xem trước bảo trì UI cục bộ (Local UI Preview)'
+                    : 'Disable Local UI Preview maintenance mode'
                   : isVi
-                    ? 'Bật chế độ bảo trì'
-                    : 'Enable maintenance mode'
+                    ? 'Bật xem trước bảo trì UI cục bộ (Local UI Preview)'
+                    : 'Enable Local UI Preview maintenance mode'
+              }
+              title={
+                isVi
+                  ? 'Local UI Preview — chỉ mô phỏng giao diện bảo trì cục bộ, không hạ tải dịch vụ thật'
+                  : 'Local UI Preview — previews standby UI locally only; does not throttle real backend services'
               }
               className={`h-10 px-3 sm:px-3.5 inline-flex items-center gap-2 border-l border-[var(--border-hairline)] font-mono-tech text-[11px] font-semibold uppercase tracking-[0.08em] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 maintenanceMode
@@ -259,14 +264,14 @@ export const M01QuickActionFab: React.FC<M01QuickActionFabProps> = ({
               <span className="hidden sm:inline">
                 {maintenanceMode
                   ? isVi
-                    ? 'Bảo trì: BẬT'
-                    : 'Maintenance: ON'
+                    ? 'Local UI Preview: BẬT'
+                    : 'Local UI Preview: ON'
                   : isVi
-                    ? 'Chế độ bảo trì'
-                    : 'Maintenance'}
+                    ? 'Bảo trì (UI Preview)'
+                    : 'Maint. (UI Preview)'}
               </span>
               <span className="sm:hidden">
-                {maintenanceMode ? (isVi ? 'B.trì: BẬT' : 'Maint: ON') : isVi ? 'Bảo trì' : 'Maint.'}
+                {maintenanceMode ? (isVi ? 'UI Prev: BẬT' : 'UI Prev: ON') : isVi ? 'UI Preview' : 'UI Prev.'}
               </span>
             </button>
           </>

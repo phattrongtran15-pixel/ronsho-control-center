@@ -16,30 +16,32 @@ function makeInput(overrides: Partial<ShortcutKeyInput>): ShortcutKeyInput {
   };
 }
 
-test('Ctrl+1 through Ctrl+9 navigate directly to M01 through M09', () => {
-  assert.deepEqual(resolveShortcutAction(makeInput({ key: '1', ctrlKey: true })), {
+test('Alt+1 through Alt+9 navigate directly to M01 through M09 and Ctrl+1..0 stay native browser shortcuts', () => {
+  assert.deepEqual(resolveShortcutAction(makeInput({ key: '1', altKey: true })), {
     type: 'NAVIGATE_MODULE',
     moduleId: 'M01_EXECUTIVE',
   });
-  assert.deepEqual(resolveShortcutAction(makeInput({ key: '2', ctrlKey: true })), {
+  assert.deepEqual(resolveShortcutAction(makeInput({ key: '2', altKey: true })), {
     type: 'NAVIGATE_MODULE',
     moduleId: 'M02_DECISIONS',
   });
-  assert.deepEqual(resolveShortcutAction(makeInput({ key: '6', ctrlKey: true })), {
+  assert.deepEqual(resolveShortcutAction(makeInput({ key: '6', altKey: true })), {
     type: 'NAVIGATE_MODULE',
     moduleId: 'M06_RUNTIME_OPS',
   });
-  assert.deepEqual(resolveShortcutAction(makeInput({ key: '9', metaKey: true })), {
+  assert.deepEqual(resolveShortcutAction(makeInput({ key: '9', altKey: true })), {
     type: 'NAVIGATE_MODULE',
     moduleId: 'M09_ASSETS',
   });
+  assert.deepEqual(resolveShortcutAction(makeInput({ key: '1', ctrlKey: true })), {
+    type: 'NONE',
+  });
+  assert.deepEqual(resolveShortcutAction(makeInput({ key: '0', ctrlKey: true })), {
+    type: 'NONE',
+  });
 });
 
-test('Ctrl+0 navigates to M10 and Alt+0 navigates to M11', () => {
-  assert.deepEqual(resolveShortcutAction(makeInput({ key: '0', ctrlKey: true })), {
-    type: 'NAVIGATE_MODULE',
-    moduleId: 'M10_KNOWLEDGE',
-  });
+test('Alt+0 navigates to M11 Report Studio', () => {
   assert.deepEqual(resolveShortcutAction(makeInput({ key: '0', altKey: true })), {
     type: 'NAVIGATE_MODULE',
     moduleId: 'M11_REPORTS',

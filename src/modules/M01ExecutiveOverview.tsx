@@ -67,7 +67,7 @@ import { StatusIndicator } from '../components/ui/Primitives';
 
 export const M01ExecutiveOverview: React.FC = () => {
   const { locale, t, bi } = useI18n();
-  const { snapshot, navigate, selectEntity } = useControlCenter();
+  const { snapshot, navigate, selectEntity, refreshSnapshot } = useControlCenter();
   const { counts, meta, blocks, decisions, sessions, gaps } = snapshot;
 
   const [ledgerTab, setLedgerTab] = useState<'DECISIONS' | 'BLOCKS' | 'DOMAINS'>('DECISIONS');
@@ -175,17 +175,17 @@ export const M01ExecutiveOverview: React.FC = () => {
         level: next ? 'WARN' : 'INFO',
         service: 'M01_CONTROL_PLANE',
         port: null,
-        code: next ? 'MAINT_MODE_ON' : 'MAINT_MODE_OFF',
+        code: next ? 'MAINT_PREVIEW_ON' : 'MAINT_PREVIEW_OFF',
         message: next
           ? bi(
-              'Bật chế độ bảo trì hệ thống — tải đo lường chuyển về mức chờ an toàn.',
-              'Maintenance mode enabled — telemetry load throttled to standby profile.'
+              '[Local UI Preview] Đã bật xem trước giao diện bảo trì cục bộ — không hạ tải hay thay đổi hệ thống thật.',
+              '[Local UI Preview] Local maintenance UI preview enabled — real backend services are NOT throttled or altered.'
             )
           : bi(
-              'Tắt chế độ bảo trì hệ thống — khôi phục luồng vận hành tiêu chuẩn.',
-              'Maintenance mode disabled — normal operational telemetry restored.'
+              '[Local UI Preview] Đã tắt xem trước giao diện bảo trì cục bộ.',
+              '[Local UI Preview] Local maintenance UI preview disabled.'
             ),
-        sourceRef: 'm01:maintenance',
+        sourceRef: 'm01:maintenance:local_preview',
       });
       return next;
     });
@@ -198,7 +198,7 @@ export const M01ExecutiveOverview: React.FC = () => {
     if (scanTimerRef.current !== null) {
       window.clearTimeout(scanTimerRef.current);
     }
-    scanTimerRef.current = window.setTimeout(() => {
+    void refreshSnapshot().finally(() => {
       const nowMs = Date.now();
       const report = runSystemDiagnosticScan(
         snapshot,
@@ -223,13 +223,13 @@ export const M01ExecutiveOverview: React.FC = () => {
         port: null,
         code: report.scanId,
         message: bi(
-          `Quét chẩn đoán hoàn tất (${report.durationMs}ms): ${report.passCount} đạt · ${report.warnCount} cảnh báo · ${report.failCount} lỗi.`,
-          `Diagnostic scan completed (${report.durationMs}ms): ${report.passCount} pass · ${report.warnCount} warn · ${report.failCount} fail.`
+          `Quét chẩn đoán & làm mới snapshot hoàn tất (${report.durationMs}ms): ${report.passCount} đạt · ${report.warnCount} cảnh báo · ${report.failCount} lỗi.`,
+          `Diagnostic scan & live refresh completed (${report.durationMs}ms): ${report.passCount} pass · ${report.warnCount} warn · ${report.failCount} fail.`
         ),
         sourceRef: 'm01:diagnostic',
       });
-    }, 520);
-  }, [appendLiveLog, bi, healthPulse, isScanning, locale, maintenanceMode, snapshot]);
+    });
+  }, [appendLiveLog, bi, healthPulse, isScanning, locale, maintenanceMode, refreshSnapshot, snapshot]);
 
   const handleExportTelemetryCsv = useCallback(() => {
     const nowMs = Date.now();
@@ -470,12 +470,12 @@ export const M01ExecutiveOverview: React.FC = () => {
             <Wrench className="w-4 h-4 text-[var(--status-warn)] shrink-0" />
             <div className="min-w-0">
               <span className="text-[11.5px] font-mono-tech font-bold uppercase tracking-[0.11em] text-[var(--status-warn)]">
-                {bi('Chế độ Bảo trì Hệ thống Đang Bật', 'System Maintenance Mode Active')}
+                {bi('Local UI Preview · Chế độ Bảo trì Cục bộ Đang Bật', 'Local UI Preview · Maintenance Mode Active')}
               </span>
               <span className="ml-2 text-[12px] text-[var(--text-secondary)]">
                 {bi(
-                  `Tải tính toán đã hạ về mức chờ an toàn${maintenanceSince ? ` từ ${maintenanceSince}` : ''}.`,
-                  `Telemetry load throttled to standby window${maintenanceSince ? ` since ${maintenanceSince}` : ''}.`
+                  `Chỉ xem trước trạng thái chờ trên trình duyệt${maintenanceSince ? ` từ ${maintenanceSince}` : ''} — không hạ tải dịch vụ thật.`,
+                  `Browser-only standby preview${maintenanceSince ? ` since ${maintenanceSince}` : ''} — real backend services are unaffected.`
                 )}
               </span>
             </div>

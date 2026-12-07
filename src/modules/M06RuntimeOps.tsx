@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   BarChart3,
@@ -52,7 +52,7 @@ type M06Tab = 'TELEMETRY' | 'SERVICES' | 'SECURITY' | 'INCIDENTS_GAPS' | 'LOGS' 
 
 export const M06RuntimeOps: React.FC = () => {
   const { bi } = useI18n();
-  const { snapshot, selection, activeSubTab, selectEntity, navigate } = useControlCenter();
+  const { snapshot, selection, activeSubTab, selectEntity, navigate, refreshSnapshot } = useControlCenter();
   const { counts, services, incidents, gaps, locks, conflictLogs, meta } = snapshot;
 
   const isDemo = meta.dataMode === 'DEMO';
@@ -85,9 +85,25 @@ export const M06RuntimeOps: React.FC = () => {
     [snapshot]
   );
 
-  // Interactive Live Probe Sweep across 10 service ports
+  // Interactive Probe Sweep across service ports (real probe in LIVE mode; explicit [SIMULATED] label in DEMO/offline mode)
   const [isSweeping, setIsSweeping] = useState(false);
-  const [probeLatencies, setProbeLatencies] = useState<Record<string, { ms: number; checkedAt: string }>>({});
+  const [probeLatencies, setProbeLatencies] = useState<
+    Record<string, { ms: number | null; checkedAt: string; simulated?: boolean; statusLabel?: string }>
+  >({});
+  const sweepTimersRef = useRef<number[]>([]);
+  const sweepControllersRef = useRef<AbortController[]>([]);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      sweepTimersRef.current.forEach((id) => window.clearTimeout(id));
+      sweepTimersRef.current = [];
+      sweepControllersRef.current.forEach((ctrl) => ctrl.abort());
+      sweepControllersRef.current = [];
+    };
+  }, []);
 
   // Interactive OW09 Lock Contention & Stale-Token Simulator
   const [simActorA, setSimActorA] = useState('ANTIGRAVITY_EXEC');
@@ -181,23 +197,84 @@ export const M06RuntimeOps: React.FC = () => {
   );
 
   const runLiveProbeSweep = () => {
-    if (isSweeping) return;
+    if (isSweeping || !services.length) return;
+    // Clear any prior timers / in-flight abort controllers
+    sweepTimersRef.current.forEach((id) => window.clearTimeout(id));
+    sweepTimersRef.current = [];
+    sweepControllersRef.current.forEach((ctrl) => ctrl.abort());
+    sweepControllersRef.current = [];
+
     setIsSweeping(true);
     setProbeLatencies({});
-    services.forEach((svc, idx) => {
-      window.setTimeout(() => {
-        const ms = svc.listening ? 12 + ((svc.port * 7 + idx * 19) % 88) : 0;
+
+    if (isDemo) {
+      // Honest offline/mock behavior: never fabricate LIVE latency numbers
+      services.forEach((svc, idx) => {
+        const timerId = window.setTimeout(() => {
+          if (!isMountedRef.current) return;
+          setProbeLatencies((prev) => ({
+            ...prev,
+            [svc.id]: {
+              ms: null,
+              simulated: true,
+              statusLabel: svc.listening ? '[SIMULATED] MOCK' : '[SIMULATED] OFFLINE',
+              checkedAt: new Date().toLocaleTimeString('vi-VN', { hour12: false }),
+            },
+          }));
+          if (idx === services.length - 1) {
+            setIsSweeping(false);
+          }
+        }, (idx + 1) * 60);
+        sweepTimersRef.current.push(timerId);
+      });
+      return;
+    }
+
+    // LIVE mode: trigger real snapshot refresh and measure actual HTTP probe latency per service
+    void refreshSnapshot();
+    const probeService = async (svc: (typeof services)[number]) => {
+      const controller = new AbortController();
+      sweepControllersRef.current.push(controller);
+      const timeoutId = window.setTimeout(() => controller.abort(), 2500);
+      sweepTimersRef.current.push(timeoutId);
+      const started = performance.now();
+      try {
+        const targetPath = svc.port === 8001 ? '/health/pulse' : '/health';
+        const res = await fetch(`http://127.0.0.1:${svc.port}${targetPath}`, {
+          method: 'GET',
+          signal: controller.signal,
+        });
+        window.clearTimeout(timeoutId);
+        const ms = Math.max(1, Math.round(performance.now() - started));
+        if (!isMountedRef.current) return;
         setProbeLatencies((prev) => ({
           ...prev,
           [svc.id]: {
             ms,
+            simulated: false,
+            statusLabel: `HTTP ${res.status}`,
             checkedAt: new Date().toLocaleTimeString('vi-VN', { hour12: false }),
           },
         }));
-        if (idx === services.length - 1) {
-          setIsSweeping(false);
-        }
-      }, (idx + 1) * 90);
+      } catch {
+        window.clearTimeout(timeoutId);
+        if (!isMountedRef.current) return;
+        setProbeLatencies((prev) => ({
+          ...prev,
+          [svc.id]: {
+            ms: null,
+            simulated: false,
+            statusLabel: 'UNREACHABLE / CORS',
+            checkedAt: new Date().toLocaleTimeString('vi-VN', { hour12: false }),
+          },
+        }));
+      }
+    };
+
+    void Promise.allSettled(services.map((svc) => probeService(svc))).finally(() => {
+      if (isMountedRef.current) {
+        setIsSweeping(false);
+      }
     });
   };
 
@@ -491,9 +568,19 @@ export const M06RuntimeOps: React.FC = () => {
                           </td>
                           <td className="py-2.5 px-3 font-mono-tech text-[12px] tabular-nums">
                             {sweep ? (
-                              <span className={sweep.ms > 0 ? 'text-[var(--data-emerald)] font-semibold' : 'text-[var(--text-muted)]'}>
-                                {sweep.ms > 0 ? `${sweep.ms}ms · ${sweep.checkedAt}` : 'TIMEOUT'}
-                              </span>
+                              sweep.simulated ? (
+                                <span className="text-[var(--status-warn)] font-semibold">
+                                  {sweep.statusLabel ?? '[SIMULATED]'} · {sweep.checkedAt}
+                                </span>
+                              ) : sweep.ms !== null && sweep.ms > 0 ? (
+                                <span className="text-[var(--data-emerald)] font-semibold">
+                                  {sweep.ms}ms ({sweep.statusLabel ?? 'LIVE'}) · {sweep.checkedAt}
+                                </span>
+                              ) : (
+                                <span className="text-[var(--text-muted)]">
+                                  {sweep.statusLabel ?? 'UNREACHABLE'} · {sweep.checkedAt}
+                                </span>
+                              )
                             ) : (
                               <span className="text-[var(--text-muted)]">—</span>
                             )}

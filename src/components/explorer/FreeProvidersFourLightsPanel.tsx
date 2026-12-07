@@ -20,6 +20,7 @@ import {
   type FreeProvidersStatusPayload,
 } from '../../data/freeProvidersStatus';
 import { useAiosAdapter } from '../../state/AiosAdapterContext';
+import { isLocalBridgeOrigin } from '../../adapters/aiosProxyUtils';
 
 export interface FreeProvidersFourLightsPanelProps {
   /** Compact 2-column layout for Settings Center (04. Model Routing); full 4-column layout for Self-Health LIVE (M16) */
@@ -49,8 +50,9 @@ export const FreeProvidersFourLightsPanel: React.FC<FreeProvidersFourLightsPanel
       const headers: Record<string, string> = {
         Accept: 'application/json',
       };
-      if (config.baseUrl && /^https:\/\//i.test(config.baseUrl.trim())) {
-        headers['X-AIOS-Target-URL'] = config.baseUrl.trim();
+      const trimmedBaseUrl = config.baseUrl?.trim() ?? '';
+      if (trimmedBaseUrl && (/^https:\/\//i.test(trimmedBaseUrl) || isLocalBridgeOrigin(trimmedBaseUrl))) {
+        headers['X-AIOS-Target-URL'] = trimmedBaseUrl;
       }
       if (config.apiKey.trim()) {
         headers['X-API-Key'] = config.apiKey.trim();

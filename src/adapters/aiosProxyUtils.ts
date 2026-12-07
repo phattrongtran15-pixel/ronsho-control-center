@@ -89,24 +89,47 @@ export function stripUpstreamSuffix(raw: string): string {
 }
 
 /**
+ * Returns true only for the explicit local Windows RON-SHO Bridge loopback origins
+ * (`http://127.0.0.1:8001` or `http://localhost:8001`, without credentials).
+ * Blocks all other ports, HTTPS loopback, 169.254.* metadata, and RFC1918 LAN IPs.
+ */
+export function isLocalBridgeOrigin(raw: string): boolean {
+  const cleaned = stripUpstreamSuffix(raw);
+  if (!cleaned) return false;
+  try {
+    const parsed = new URL(cleaned);
+    if (parsed.protocol !== 'http:') return false;
+    if (parsed.username || parsed.password) return false;
+    const host = parsed.hostname.toLowerCase();
+    return (host === '127.0.0.1' || host === 'localhost') && parsed.port === '8001';
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Resolves and strictly validates the upstream RON-SHO Bridge URL and subpath
- * before Express forwards a request. Enforces HTTPS-only, allowlisted Bridge domains
- * (`*.ts.net`, `*.ronsho.com`, or HTTPS `VITE_AIOS_BRIDGE_URL`), blocks loopback/private/
- * cloud-metadata hosts, and prevents path traversal or origin escape.
+ * before Express forwards a request. Enforces HTTPS-only for remote Bridge domains
+ * (`*.ts.net`, `*.ronsho.com`, or HTTPS `VITE_AIOS_BRIDGE_URL`), optionally permits
+ * local loopback Bridge `:8001` (`http://127.0.0.1:8001` / `http://localhost:8001`)
+ * when `allowLocalBridge` is enabled, blocks private/cloud-metadata hosts, and
+ * prevents path traversal or origin escape.
  */
 export function resolveValidatedProxyTarget(params: {
   headerTargetUrl?: string | null;
   envBridgeUrl?: string | null;
   subPath: string;
   queryString?: string | null;
+  allowLocalBridge?: boolean;
 }): ProxyTargetValidation {
   const headerRaw = (params.headerTargetUrl ?? '').trim();
   const envRaw = (params.envBridgeUrl ?? '').trim();
+  const allowLocalBridge = Boolean(params.allowLocalBridge);
 
-  // Pick candidate: header -> HTTPS env URL -> default Tailscale Bridge
+  // Pick candidate: header -> HTTPS (or allowed local :8001) env URL -> default Tailscale Bridge
   let candidateRaw = headerRaw;
   if (!candidateRaw) {
-    if (envRaw && /^https:\/\//i.test(envRaw)) {
+    if (envRaw && (/^https:\/\//i.test(envRaw) || (allowLocalBridge && isLocalBridgeOrigin(envRaw)))) {
       candidateRaw = envRaw;
     } else {
       candidateRaw = AIOS_DEFAULT_HTTPS_BRIDGE_URL;
@@ -125,7 +148,9 @@ export function resolveValidatedProxyTarget(params: {
     };
   }
 
-  if (parsedBase.protocol !== 'https:') {
+  const isAllowedLocalBridge = allowLocalBridge && isLocalBridgeOrigin(parsedBase.origin);
+
+  if (!isAllowedLocalBridge && parsedBase.protocol !== 'https:') {
     return {
       ok: false,
       status: 400,
@@ -141,7 +166,7 @@ export function resolveValidatedProxyTarget(params: {
     };
   }
 
-  if (isPrivateOrMetadataHost(parsedBase.hostname)) {
+  if (!isAllowedLocalBridge && isPrivateOrMetadataHost(parsedBase.hostname)) {
     return {
       ok: false,
       status: 403,
@@ -149,7 +174,7 @@ export function resolveValidatedProxyTarget(params: {
     };
   }
 
-  if (!isAllowedBridgeHostname(parsedBase.hostname, envRaw || null)) {
+  if (!isAllowedLocalBridge && !isAllowedBridgeHostname(parsedBase.hostname, envRaw || null)) {
     return {
       ok: false,
       status: 403,
@@ -208,6 +233,7 @@ export function resolveValidatedBridgeRootEndpoint(params: {
   headerTargetUrl?: string | null;
   envBridgeUrl?: string | null;
   rootPath: string;
+  allowLocalBridge?: boolean;
 }): ProxyTargetValidation {
   const cleanRootPath = params.rootPath.trim();
   if (!AIOS_ALLOWED_ROOT_HEALTH_PATHS.has(cleanRootPath)) {
@@ -223,6 +249,7 @@ export function resolveValidatedBridgeRootEndpoint(params: {
     headerTargetUrl: params.headerTargetUrl,
     envBridgeUrl: params.envBridgeUrl,
     subPath: '/health',
+    allowLocalBridge: params.allowLocalBridge,
   });
   if (!baseCheck.ok) {
     return baseCheck;
