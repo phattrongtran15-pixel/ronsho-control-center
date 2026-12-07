@@ -1525,6 +1525,7 @@ async function startServer() {
     requestedModelId?: string;
     agentId?: string;
     workspaceDomain?: 'SYSTEM_CONTROL' | 'AI_WORKSPACE' | 'PROJECTS';
+    temperature?: number;
   }): Promise<{
     reply: string;
     model: string;
@@ -1666,6 +1667,9 @@ async function startServer() {
             signal: controller.signal,
             body: JSON.stringify({
               model: selectedModel.id,
+              ...(typeof params.temperature === 'number' && Number.isFinite(params.temperature)
+                ? { temperature: Math.max(0, Math.min(2, params.temperature)) }
+                : {}),
               messages: [
                 { role: 'system', content: dossier },
                 ...boundedHistory.map((m) => ({ role: m.role, content: m.content.slice(0, 8000) })),
@@ -1980,6 +1984,7 @@ async function startServer() {
         requestedModelId,
         agentId,
         workspaceDomain,
+        temperature,
       } = req.body ?? {};
       if (typeof message !== 'string' || !message.trim()) {
         res.status(400).json({ error: 'Tin nhắn gửi tới RON-SHO Assistant không được để trống.' });
@@ -1999,6 +2004,7 @@ async function startServer() {
           workspaceDomain === 'SYSTEM_CONTROL' || workspaceDomain === 'AI_WORKSPACE' || workspaceDomain === 'PROJECTS'
             ? workspaceDomain
             : undefined,
+        temperature: typeof temperature === 'number' && Number.isFinite(temperature) ? temperature : undefined,
       });
 
       res.json(result);

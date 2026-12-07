@@ -28,6 +28,7 @@ import { useSteward, SAFE_STEWARD_SKILLS, type SafeSkillId } from '../state/Stew
 import { useControlCenter } from '../state/ControlCenterContext';
 import { useAiosAdapter } from '../state/AiosAdapterContext';
 import { useSettings } from '../state/SettingsContext';
+import { StewardModelBar } from '../components/steward/StewardModelBar';
 import {
   ASSISTANT_INTERACTION_MODES,
   filterConversations,
@@ -124,6 +125,7 @@ export const M17AiSteward: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('chat');
   const [mobileChatDrawer, setMobileChatDrawer] = useState<'none' | 'threads' | 'context'>('none');
+  const [chatTemperature, setChatTemperature] = useState<number>(0.5);
   const [threadQuery, setThreadQuery] = useState('');
   const [showArchived, setShowArchived] = useState(false);
   const [draft, setDraft] = useState('');
@@ -213,7 +215,7 @@ export const M17AiSteward: React.FC = () => {
     if (!draft.trim() || isSending) return;
     const text = draft;
     setDraft('');
-    void sendMessage(text);
+    void sendMessage(text, { temperature: chatTemperature });
   };
 
   const handleRunSkill = async (skillId: SafeSkillId) => {
@@ -550,6 +552,12 @@ export const M17AiSteward: React.FC = () => {
 
           {/* Center Pane: Spacious Chat Stream & Smart Composer */}
           <section className={`${mobileChatDrawer === 'none' ? 'flex' : 'hidden lg:flex'} rounded-[var(--ui-radius)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] flex-col overflow-hidden min-w-0`}>
+            {/* Inline Provider, Model & Options Control Bar */}
+            <StewardModelBar
+              temperature={chatTemperature}
+              onTemperatureChange={setChatTemperature}
+            />
+
             {/* Agent & Mode Strip */}
             <div className="px-4 py-2 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2 bg-[var(--bg-canvas)]/40">
               <div className="flex items-center gap-2 min-w-0">
@@ -629,7 +637,7 @@ export const M17AiSteward: React.FC = () => {
                         type="button"
                         onClick={() => {
                           setInteractionMode(card.mode);
-                          void sendMessage(card.prompt, { modeOverride: card.mode });
+                          void sendMessage(card.prompt, { modeOverride: card.mode, temperature: chatTemperature });
                         }}
                         className="p-3.5 rounded-[var(--ui-radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] text-left space-y-1 transition-colors cursor-pointer"
                       >

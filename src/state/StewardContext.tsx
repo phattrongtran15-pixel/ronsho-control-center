@@ -178,6 +178,7 @@ interface StewardContextValue {
       openInConversationId?: string;
       modeOverride?: AssistantInteractionMode;
       extraContextRefs?: string[];
+      temperature?: number;
     }
   ) => Promise<void>;
   regenerateMessage: (conversationId: string, assistantMessageId: string) => Promise<void>;
@@ -1114,6 +1115,7 @@ export const StewardProvider: React.FC<{ children: React.ReactNode }> = ({ child
         openInConversationId?: string;
         modeOverride?: AssistantInteractionMode;
         extraContextRefs?: string[];
+        temperature?: number;
       }
     ) => {
       const trimmed = text.trim();
@@ -1193,6 +1195,7 @@ export const StewardProvider: React.FC<{ children: React.ReactNode }> = ({ child
             requestedModelId: manualModelId ?? undefined,
             agentId: activeAgentId,
             workspaceDomain,
+            temperature: typeof options?.temperature === 'number' ? options.temperature : undefined,
           }),
         });
         const data = (await res.json()) as {
