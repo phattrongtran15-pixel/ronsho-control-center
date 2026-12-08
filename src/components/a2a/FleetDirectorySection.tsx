@@ -372,8 +372,8 @@ export const FleetDirectorySection: React.FC = () => {
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="block space-y-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0 max-w-full overflow-hidden">
+              <label className="block space-y-1 min-w-0 max-w-full overflow-hidden">
                 <span className="text-[12px] font-semibold text-[var(--text-secondary)]">Actor ID *</span>
                 <input
                   type="text"
@@ -386,7 +386,7 @@ export const FleetDirectorySection: React.FC = () => {
                 />
               </label>
 
-              <label className="block space-y-1">
+              <label className="block space-y-1 min-w-0 max-w-full overflow-hidden">
                 <span className="text-[12px] font-semibold text-[var(--text-secondary)]">Tên hiển thị *</span>
                 <input
                   type="text"
@@ -398,12 +398,12 @@ export const FleetDirectorySection: React.FC = () => {
                 />
               </label>
 
-              <label className="block space-y-1">
+              <label className="block space-y-1 min-w-0 max-w-full overflow-hidden">
                 <span className="text-[12px] font-semibold text-[var(--text-secondary)]">Họ AI (Phân tách GP-07)</span>
                 <select
                   value={form.provider_family}
                   onChange={(e) => setForm((f) => ({ ...f, provider_family: e.target.value as A2AProviderFamily }))}
-                  className="w-full h-9 px-2.5 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[13px] text-[var(--text-primary)]"
+                  className="w-full max-w-full min-w-0 truncate h-9 px-2.5 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[13px] text-[var(--text-primary)]"
                 >
                   <option value="Google">Google</option>
                   <option value="OpenAI">OpenAI</option>
@@ -411,7 +411,7 @@ export const FleetDirectorySection: React.FC = () => {
                 </select>
               </label>
 
-              <label className="block space-y-1">
+              <label className="block space-y-1 min-w-0 max-w-full overflow-hidden">
                 <span className="text-[12px] font-semibold text-[var(--text-secondary)]">Model Family</span>
                 <input
                   type="text"
@@ -422,7 +422,7 @@ export const FleetDirectorySection: React.FC = () => {
                 />
               </label>
 
-              <label className="block space-y-1">
+              <label className="block space-y-1 min-w-0 max-w-full overflow-hidden">
                 <span className="text-[12px] font-semibold text-[var(--text-secondary)]">Transport</span>
                 <input
                   type="text"
@@ -433,12 +433,12 @@ export const FleetDirectorySection: React.FC = () => {
                 />
               </label>
 
-              <label className="block space-y-1">
+              <label className="block space-y-1 min-w-0 max-w-full overflow-hidden">
                 <span className="text-[12px] font-semibold text-[var(--text-secondary)]">Trạng thái</span>
                 <select
                   value={form.status}
                   onChange={(e) => setForm((f) => ({ ...f, status: e.target.value as A2AAgentStatus }))}
-                  className="w-full h-9 px-2.5 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] font-mono-tech text-[13px] text-[var(--text-primary)]"
+                  className="w-full max-w-full min-w-0 truncate h-9 px-2.5 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] font-mono-tech text-[13px] text-[var(--text-primary)]"
                 >
                   <option value="ONLINE">ONLINE</option>
                   <option value="BUSY">BUSY</option>

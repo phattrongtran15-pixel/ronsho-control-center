@@ -179,6 +179,7 @@ export const AnomalyDensityHeatmap: React.FC<AnomalyDensityHeatmapProps> = ({
     <section
       aria-label={isVi ? 'Bản đồ Mật độ Bất thường' : 'Anomaly Density Heatmap'}
       data-testid="m01-anomaly-heatmap"
+      className="min-w-0 max-w-full overflow-hidden"
     >
       <SpotlightCard className="p-0">
         {/* Swiss Hairline Header + Severity Layer Switcher */}
@@ -360,10 +361,10 @@ export const AnomalyDensityHeatmap: React.FC<AnomalyDensityHeatmapProps> = ({
         )}
 
         {/* 7x12 Thermal Density Matrix (horizontally scrollable on narrow mobile screens) */}
-        <div className="p-4 overflow-x-auto">
+        <div className="p-3 sm:p-4 overflow-x-auto max-w-full">
           <div className="min-w-[540px] space-y-1.5">
             {/* Time-of-Day Column Header Row */}
-            <div className="grid grid-cols-[44px_repeat(12,minmax(0,1fr))_46px] gap-1 items-center text-[10px] font-mono-tech tabular-nums text-[var(--text-muted)]">
+            <div className="grid grid-cols-[44px_repeat(12,minmax(0,1fr))_46px] gap-1 items-center text-xs md:text-[11px] font-mono-tech tabular-nums text-[var(--text-muted)]">
               <span className="uppercase tracking-[0.08em]">
                 {isVi ? 'Ngày' : 'Day'}
               </span>
@@ -390,7 +391,7 @@ export const AnomalyDensityHeatmap: React.FC<AnomalyDensityHeatmapProps> = ({
                 key={row.dayIndex}
                 className="grid grid-cols-[44px_repeat(12,minmax(0,1fr))_46px] gap-1 items-center"
               >
-                <span className="text-[11px] font-mono-tech font-semibold text-[var(--text-secondary)]">
+                <span className="text-xs md:text-[11px] font-mono-tech font-semibold text-[var(--text-secondary)]">
                   {row.dayLabel}
                 </span>
 
@@ -408,21 +409,21 @@ export const AnomalyDensityHeatmap: React.FC<AnomalyDensityHeatmapProps> = ({
                       aria-pressed={isSelected}
                       aria-label={`${cell.dayLabel} ${cell.timeRangeLabel}: ${cell.activeCount} (${cell.errorCount} errors, ${cell.warnCount} warnings)`}
                       style={getIntensityCellStyle(cell.intensity, isSelected)}
-                      className="h-7 w-full border border-[var(--border-hairline)] flex items-center justify-center text-[10.5px] font-mono-tech font-semibold tabular-nums transition-transform duration-100 hover:scale-[1.04] focus-visible:z-10 cursor-pointer"
+                      className="min-h-[36px] sm:min-h-[28px] sm:h-7 w-full border border-[var(--border-hairline)] flex items-center justify-center text-xs md:text-[11px] font-mono-tech font-semibold tabular-nums transition-transform duration-100 hover:scale-[1.04] focus-visible:z-10 cursor-pointer"
                     >
                       {cell.activeCount > 0 ? cell.activeCount : '·'}
                     </button>
                   );
                 })}
 
-                <span className="text-right text-[11px] font-mono-tech tabular-nums text-[var(--text-muted)]">
+                <span className="text-right text-xs md:text-[11px] font-mono-tech tabular-nums text-[var(--text-muted)]">
                   {row.rowTotal}
                 </span>
               </div>
             ))}
 
             {/* Recurring Time-of-Day Column Totals Row */}
-            <div className="pt-1.5 mt-1 border-t border-[var(--border-hairline)] grid grid-cols-[44px_repeat(12,minmax(0,1fr))_46px] gap-1 items-center text-[10px] font-mono-tech tabular-nums">
+            <div className="pt-1.5 mt-1 border-t border-[var(--border-hairline)] grid grid-cols-[44px_repeat(12,minmax(0,1fr))_46px] gap-1 items-center text-xs md:text-[11px] font-mono-tech tabular-nums">
               <span className="text-[var(--text-muted)] uppercase tracking-[0.06em]">
                 {isVi ? 'Tổng' : 'Slot'}
               </span>
@@ -474,7 +475,7 @@ export const AnomalyDensityHeatmap: React.FC<AnomalyDensityHeatmapProps> = ({
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             {/* Compact 5-Tier Thermal Legend */}
-            <div className="flex items-center gap-1 text-[10px] font-mono-tech text-[var(--text-muted)]">
+            <div className="flex items-center gap-1 text-xs md:text-[11px] font-mono-tech text-[var(--text-muted)]">
               <span>{isVi ? 'Thấp' : 'Low'}</span>
               {([0, 1, 2, 3, 4] as HeatmapIntensity[]).map((tier) => (
                 <span

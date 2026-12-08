@@ -317,9 +317,9 @@ export const M17AiSteward: React.FC = () => {
   ];
 
   return (
-    <div data-testid="m17-ai-steward-workspace" className="py-4 space-y-4">
+    <div data-testid="m17-ai-steward-workspace" className="py-2 md:py-4 space-y-2 md:space-y-4">
       {/* Compact Workspace Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border-hairline)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 md:gap-3 pb-2 md:pb-3 border-b border-[var(--border-hairline)]">
         <div className="flex items-center gap-3 min-w-0">
           <StewardGlyph size={34} />
           <div className="min-w-0">
@@ -348,15 +348,15 @@ export const M17AiSteward: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
+          <div className="flex items-center gap-1 p-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] w-full sm:w-auto overflow-x-auto flex-nowrap md:flex-wrap">
             {tabItems.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 data-testid={`m17-tab-${tab.id}`}
                 onClick={() => setActiveTab(tab.id)}
-                className={`h-9 sm:h-8 px-3 rounded-[var(--ui-radius-xs)] text-[12.5px] sm:text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+                className={`h-8 px-2.5 sm:px-3 rounded-[var(--ui-radius-xs)] text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   activeTab === tab.id
                     ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] font-semibold'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -371,7 +371,7 @@ export const M17AiSteward: React.FC = () => {
           <button
             type="button"
             onClick={() => openSettings('ai-providers')}
-            className="h-9 px-3 rounded-[var(--ui-radius-xs)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] text-[12px] font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            className="h-8 md:h-9 px-3 rounded-[var(--ui-radius-xs)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] text-[12px] font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
             <Settings2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
             <span>AI Settings</span>
@@ -381,13 +381,13 @@ export const M17AiSteward: React.FC = () => {
 
       {/* TAB 1: KHUNG CHAT AI (Mobile-First Full-Width Chat + Desktop 3-Pane) */}
       {activeTab === 'chat' && (
-        <div className="space-y-2.5 lg:space-y-0">
+        <div className="space-y-2 lg:space-y-0">
           {/* Mobile Pane Switcher: Chat is active by default; Threads & Context toggle on demand */}
           <div className="flex lg:hidden items-center gap-1.5">
             <button
               type="button"
               onClick={() => setMobileChatDrawer(mobileChatDrawer === 'threads' ? 'none' : 'threads')}
-              className={`flex-1 h-10 px-3 rounded-lg border text-[13px] font-semibold transition-colors cursor-pointer ${
+              className={`flex-1 h-9 px-2.5 rounded-lg border text-[12.5px] font-semibold transition-colors cursor-pointer ${
                 mobileChatDrawer === 'threads'
                   ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/12 text-[var(--accent-kicker)]'
                   : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
@@ -398,7 +398,7 @@ export const M17AiSteward: React.FC = () => {
             <button
               type="button"
               onClick={() => setMobileChatDrawer('none')}
-              className={`flex-1 h-10 px-3 rounded-lg border text-[13px] font-semibold transition-colors cursor-pointer ${
+              className={`flex-1 h-9 px-2.5 rounded-lg border text-[12.5px] font-semibold transition-colors cursor-pointer ${
                 mobileChatDrawer === 'none'
                   ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/12 text-[var(--accent-kicker)]'
                   : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
@@ -409,7 +409,7 @@ export const M17AiSteward: React.FC = () => {
             <button
               type="button"
               onClick={() => setMobileChatDrawer(mobileChatDrawer === 'context' ? 'none' : 'context')}
-              className={`flex-1 h-10 px-3 rounded-lg border text-[13px] font-semibold transition-colors cursor-pointer ${
+              className={`flex-1 h-9 px-2.5 rounded-lg border text-[12.5px] font-semibold transition-colors cursor-pointer ${
                 mobileChatDrawer === 'context'
                   ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/12 text-[var(--accent-kicker)]'
                   : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
@@ -419,7 +419,7 @@ export const M17AiSteward: React.FC = () => {
             </button>
           </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[248px_minmax(0,1fr)_280px] gap-4 min-h-[calc(100vh-235px)] lg:min-h-[calc(100vh-195px)]">
+        <div className="grid grid-cols-1 lg:grid-cols-[248px_minmax(0,1fr)_280px] gap-4 md:min-h-[calc(100vh-235px)] lg:min-h-[calc(100vh-195px)]">
           {/* Left Pane: Threads & Checkpoints */}
           <aside className={`${mobileChatDrawer === 'threads' ? 'flex' : 'hidden lg:flex'} rounded-[var(--ui-radius)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] flex-col overflow-hidden`}>
             <div className="p-2.5 border-b border-[var(--border-hairline)] space-y-2">
@@ -559,14 +559,14 @@ export const M17AiSteward: React.FC = () => {
             />
 
             {/* Agent & Mode Strip */}
-            <div className="px-4 py-2 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2 bg-[var(--bg-canvas)]/40">
-              <div className="flex items-center gap-2 min-w-0">
+            <div className="px-3 md:px-4 py-1.5 md:py-2 border-b border-[var(--border-hairline)] flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-1.5 md:gap-2 bg-[var(--bg-canvas)]/40 min-w-0 max-w-full overflow-hidden">
+              <div className="flex items-center gap-2 min-w-0 max-w-full">
                 <label className="text-[11.5px] text-[var(--text-muted)] shrink-0">Agent:</label>
                 <select
                   aria-label="Chọn hồ sơ Agent"
                   value={activeAgentId}
                   onChange={(e) => setActiveAgentId(e.target.value)}
-                  className="h-7 px-2 rounded-[var(--ui-radius-xs)] bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[12px] font-medium text-[var(--text-primary)] outline-none"
+                  className="w-full sm:w-auto max-w-full min-w-0 truncate h-7 px-2 rounded-[var(--ui-radius-xs)] bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[12px] font-medium text-[var(--text-primary)] outline-none"
                 >
                   {platformConfig.agents.map((ag) => (
                     <option key={ag.id} value={ag.id}>
@@ -577,14 +577,14 @@ export const M17AiSteward: React.FC = () => {
               </div>
 
               {/* 7 Interaction Modes */}
-              <div className="flex flex-wrap items-center gap-1">
+              <div className="flex items-center gap-1 overflow-x-auto max-w-full pb-0.5 md:pb-0 md:flex-wrap">
                 {ASSISTANT_INTERACTION_MODES.map((m) => (
                   <button
                     key={m.id}
                     type="button"
                     onClick={() => setInteractionMode(m.id)}
                     title={`${m.shortVi} — ${m.descVi}`}
-                    className={`h-6 px-2 rounded-[var(--ui-radius-xs)] font-mono-tech text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                    className={`h-6 px-2 rounded-[var(--ui-radius-xs)] font-mono-tech text-[10.5px] font-semibold shrink-0 transition-colors cursor-pointer ${
                       interactionMode === m.id
                         ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
                         : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
@@ -597,19 +597,19 @@ export const M17AiSteward: React.FC = () => {
             </div>
 
             {/* Messages */}
-            <div ref={chatScrollRef} className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4 sm:space-y-5 min-h-[180px] md:min-h-[380px]">
+            <div ref={chatScrollRef} className="flex-1 overflow-y-auto p-2.5 sm:p-5 space-y-2.5 sm:space-y-5 min-h-0 md:min-h-[380px]">
               {activeConversation.messages.length === 0 ? (
-                <div className="max-w-2xl mx-auto py-3 md:py-8 space-y-3.5 md:space-y-5">
-                  <div className="space-y-1">
-                    <h2 className="font-display text-[18px] md:text-[22px] font-bold text-[var(--text-primary)]">
+                <div className="max-w-2xl mx-auto py-1 md:py-8 space-y-2 md:space-y-5">
+                  <div className="space-y-0.5 md:space-y-1">
+                    <h2 className="font-display text-[15px] md:text-[22px] font-bold text-[var(--text-primary)]">
                       Anh muốn thực hiện công việc gì?
                     </h2>
-                    <p className="text-[13px] md:text-[13.5px] text-[var(--text-secondary)] leading-relaxed hidden sm:block">
+                    <p className="text-[13px] md:text-[13.5px] text-[var(--text-secondary)] leading-relaxed hidden md:block">
                       Trợ lý kết nối trực tiếp dữ liệu điều hành RON-SHO, Self-Health 5-Trụ, Bộ nhớ dài hạn, Note AI và AI Platform Model Router. Mọi phán quyết T4 và kiểm chứng luôn tôn trọng chủ quyền của anh Ron.
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="flex md:grid md:grid-cols-2 overflow-x-auto gap-2 pb-1">
                     {[
                       {
                         title: 'Chẩn đoán nhà & nút bấm đang lỗi',
@@ -639,13 +639,13 @@ export const M17AiSteward: React.FC = () => {
                           setInteractionMode(card.mode);
                           void sendMessage(card.prompt, { modeOverride: card.mode, temperature: chatTemperature });
                         }}
-                        className="p-3.5 rounded-[var(--ui-radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] text-left space-y-1 transition-colors cursor-pointer"
+                        className="shrink-0 w-[210px] md:w-auto p-2 md:p-3.5 rounded-[var(--ui-radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] text-left space-y-0.5 md:space-y-1 transition-colors cursor-pointer"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[13px] font-semibold text-[var(--text-primary)]">{card.title}</span>
-                          <span className="font-mono-tech text-[10px] text-[var(--accent-kicker)]">{card.mode}</span>
+                          <span className="text-[12px] md:text-[13px] font-semibold text-[var(--text-primary)] truncate md:whitespace-normal">{card.title}</span>
+                          <span className="font-mono-tech text-[10px] text-[var(--accent-kicker)] shrink-0">{card.mode}</span>
                         </div>
-                        <p className="text-[12px] text-[var(--text-muted)] line-clamp-2">{card.prompt}</p>
+                        <p className="hidden md:block text-[12px] text-[var(--text-muted)] line-clamp-2">{card.prompt}</p>
                       </button>
                     ))}
                   </div>
@@ -792,10 +792,10 @@ export const M17AiSteward: React.FC = () => {
             </div>
 
             {/* Bottom Composer sticky above MobileBottomNav on mobile for instant 1-thumb access */}
-            <div className="sticky bottom-[60px] md:static z-20 p-3 sm:p-3.5 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+            <div className="sticky bottom-[68px] md:static z-20 p-2.5 sm:p-3.5 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]">
               <form
                 onSubmit={handleChatSubmit}
-                className="max-w-3xl mx-auto rounded-[var(--ui-radius)] border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-3 space-y-2.5 focus-within:border-[var(--accent-primary)] transition-colors"
+                className="max-w-3xl mx-auto rounded-[var(--ui-radius)] border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-2.5 md:p-3 space-y-1.5 md:space-y-2.5 focus-within:border-[var(--accent-primary)] transition-colors"
               >
                 <textarea
                   rows={2}

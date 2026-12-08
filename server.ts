@@ -806,6 +806,86 @@ async function startServer() {
   // over same-origin without triggering browser CSP / cross-origin blocks.
   // =========================================================================
   const AIOS_PROXY_TIMEOUT_MS = 15000;
+
+  async function probeBridgeHealthForGatus(
+    origin: string,
+    headers: Record<string, string>
+  ): Promise<{ healthy: boolean; status: number | null; latencyMs: number | null }> {
+    let status: number | null = null;
+    let latencyMs: number | null = null;
+    for (const probePath of ['/api/v2/aios-adapter/health', '/health']) {
+      const probeCtrl = new AbortController();
+      const probeTimer = setTimeout(() => probeCtrl.abort(), 5000);
+      const probeStart = Date.now();
+      try {
+        const resp = await fetch(`${origin}${probePath}`, {
+          method: 'GET',
+          headers,
+          redirect: 'manual',
+          signal: probeCtrl.signal,
+        });
+        clearTimeout(probeTimer);
+        status = resp.status;
+        latencyMs = Math.max(1, Date.now() - probeStart);
+        await resp.body?.cancel().catch(() => undefined);
+        if (resp.ok) return { healthy: true, status, latencyMs };
+        if (resp.status !== 404) break;
+      } catch {
+        clearTimeout(probeTimer);
+      }
+    }
+    return { healthy: false, status, latencyMs };
+  }
+
+  async function synthesizeGatusFallback(params: {
+    origin: string;
+    headers: Record<string, string>;
+    startedMs: number;
+  }) {
+    const probe = await probeBridgeHealthForGatus(params.origin, params.headers);
+    const nowIso = new Date().toISOString();
+    return {
+      ok: true,
+      synthesized: true,
+      source: 'bridge-health-fallback',
+      bridge_origin: params.origin,
+      bridge_healthy: probe.healthy,
+      bridge_http_status: probe.status,
+      gatus_url: 'http://127.0.0.1:8767/',
+      checked_at_utc: nowIso,
+      latency_ms: Math.max(1, Date.now() - params.startedMs),
+      endpoints: [
+        {
+          id: 'srv-bridge-8001',
+          name: 'Control Tower & MCP Bridge',
+          port: ':8001',
+          status: probe.healthy ? 'ONLINE' : 'DEGRADED',
+          http_status: probe.status,
+          latency_ms: probe.latencyMs,
+          checked_at_utc: nowIso,
+        },
+        {
+          id: 'srv-gatus-8767',
+          name: 'Gatus Health Monitor',
+          port: ':8767',
+          status: 'UNKNOWN',
+          http_status: null,
+          latency_ms: null,
+          checked_at_utc: null,
+        },
+        {
+          id: 'srv-fn-health-8768',
+          name: 'Function Health API',
+          port: ':8768',
+          status: 'UNKNOWN',
+          http_status: null,
+          latency_ms: null,
+          checked_at_utc: null,
+        },
+      ],
+    };
+  }
+
   app.use('/api/aios-proxy', async (req, res) => {
     const method = req.method.toUpperCase();
     if (!AIOS_PROXY_ALLOWED_METHODS.has(method)) {
@@ -883,6 +963,27 @@ async function startServer() {
             error: `Bridge trả về redirect HTTP ${upstream.status} không hợp lệ cho API JSON.`,
             latency_ms: Math.max(1, Date.now() - started),
           });
+          return;
+        }
+
+        const cleanSubPath = (req.path || '').replace(/\/+$/, '').toLowerCase();
+        const isGatusHealthPath =
+          method === 'GET' &&
+          (cleanSubPath === '/health/gatus' ||
+            cleanSubPath === 'health/gatus' ||
+            cleanSubPath.endsWith('/health/gatus'));
+
+        if (upstream.status === 404 && isGatusHealthPath) {
+          await upstream.body?.cancel().catch(() => undefined);
+          const fallbackPayload = await synthesizeGatusFallback({
+            origin: validated.origin,
+            headers: forwardHeaders,
+            startedMs: started,
+          });
+          res.status(200);
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.setHeader('X-AIOS-Proxy-Upstream', validated.origin);
+          res.json(fallbackPayload);
           return;
         }
 

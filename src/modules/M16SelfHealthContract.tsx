@@ -97,6 +97,13 @@ export const M16SelfHealthContract: React.FC = () => {
   const [probingActionId, setProbingActionId] = useState<string | null>(null);
   const [copiedContract, setCopiedContract] = useState(false);
   const [freeLightsRefreshTick, setFreeLightsRefreshTick] = useState(0);
+  const [localProbingKind, setLocalProbingKind] = useState<'diag' | 'conn' | null>(null);
+  const [probeFeedback, setProbeFeedback] = useState<{
+    kind: 'diag' | 'conn';
+    ok: boolean;
+    message: string;
+    timestampUtc: string;
+  } | null>(null);
 
   const latencyMetric = useMemo(
     () =>
@@ -136,6 +143,56 @@ export const M16SelfHealthContract: React.FC = () => {
       await probeSingleAction(actionId);
     } finally {
       setProbingActionId(null);
+    }
+  };
+
+  const handleRunSelfDiagnostics = async () => {
+    if (localProbingKind !== null) return;
+    setLocalProbingKind('diag');
+    try {
+      const report = await runFullSelfCheck();
+      const total = report.button_probes.length;
+      const healthy = Math.max(0, total - report.sick_count - report.degraded_count);
+      const ok = report.sick_count === 0 && (config.mode === 'MOCK' || report.bridge_reachable);
+      const ts = new Date().toISOString();
+      setProbeFeedback({
+        kind: 'diag',
+        ok,
+        timestampUtc: ts,
+        message: bi(
+          `Chẩn đoán xong lúc ${ts.slice(11, 19)} UTC · Khỏe ${healthy}/${total} · Cảnh báo ${report.degraded_count} · Lỗi ${report.sick_count}`,
+          `Diagnostics finished at ${ts.slice(11, 19)} UTC · Healthy ${healthy}/${total} · Degraded ${report.degraded_count} · Sick ${report.sick_count}`
+        ),
+      });
+    } finally {
+      setLocalProbingKind(null);
+    }
+  };
+
+  const handleTestConnection = async () => {
+    if (localProbingKind !== null) return;
+    setLocalProbingKind('conn');
+    setFreeLightsRefreshTick((n) => n + 1);
+    try {
+      const res = await testConnection();
+      const ts = new Date().toISOString();
+      const ok = res.ok && res.source === 'aios_db';
+      setProbeFeedback({
+        kind: 'conn',
+        ok,
+        timestampUtc: ts,
+        message: ok
+          ? bi(
+              `Kết nối Bridge LIVE thành công lúc ${ts.slice(11, 19)} UTC (${res.latency_ms ?? '—'}ms)`,
+              `Bridge LIVE verified at ${ts.slice(11, 19)} UTC (${res.latency_ms ?? '—'}ms)`
+            )
+          : bi(
+              `Đã kiểm tra Bridge lúc ${ts.slice(11, 19)} UTC · Dự phòng an toàn (${res.error ?? 'Offline'})`,
+              `Bridge probed at ${ts.slice(11, 19)} UTC · Safe fallback (${res.error ?? 'Offline'})`
+            ),
+      });
+    } finally {
+      setLocalProbingKind(null);
     }
   };
 
@@ -213,11 +270,27 @@ export const M16SelfHealthContract: React.FC = () => {
         )}
         summaryText={`RON-SHO Self-Health · Mode=${config.mode} · Badge=${connectionLabel} · Sick=${diagnosticReport.sick_count} · Degraded=${diagnosticReport.degraded_count} · SLA=${diagnosticReport.data_freshness.state}`}
         primaryCta={{
-          label: isProbing ? bi('Đang quét...', 'Scanning...') : bi('Chạy Tự Chẩn đoán', 'Run Self-Diagnostics'),
-          onClick: () => void runFullSelfCheck(),
+          label:
+            localProbingKind === 'diag' || isProbing
+              ? bi('Đang quét...', 'Scanning...')
+              : bi('Chạy Tự Chẩn đoán', 'Run Self-Diagnostics'),
+          onClick: () => void handleRunSelfDiagnostics(),
         }}
         extraActions={
           <div className="flex items-center gap-1.5">
+            {probeFeedback && (
+              <span
+                data-testid="m16-probe-timestamp-badge"
+                className={`hidden md:inline-flex items-center gap-1 h-7 px-2 rounded-[var(--ui-radius-xs)] border font-mono-tech text-[10.5px] font-semibold ${
+                  probeFeedback.ok
+                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
+                    : 'border-amber-500/40 bg-amber-500/10 text-amber-300'
+                }`}
+              >
+                <Clock className="w-3 h-3 shrink-0" />
+                <span>{probeFeedback.timestampUtc.slice(11, 19)} UTC</span>
+              </span>
+            )}
             <button
               type="button"
               data-testid="m16-download-contract-btn"
@@ -230,6 +303,35 @@ export const M16SelfHealthContract: React.FC = () => {
           </div>
         }
       />
+
+      {/* Visual Feedback Toast Badge for Diagnostics / Connection Probe */}
+      {probeFeedback && (
+        <div
+          role="status"
+          data-testid="m16-probe-feedback-toast"
+          className={`rounded-[var(--ui-radius-sm)] border px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[12px] ${
+            probeFeedback.ok
+              ? 'border-emerald-500/45 bg-emerald-500/10 text-emerald-200'
+              : 'border-amber-500/45 bg-amber-500/10 text-amber-200'
+          }`}
+        >
+          <span className="inline-flex items-center gap-2 font-mono-tech text-[11.5px] min-w-0">
+            {probeFeedback.ok ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+            )}
+            <span className="truncate">{probeFeedback.message}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setProbeFeedback(null)}
+            className="text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+          >
+            {bi('Đóng', 'Dismiss')}
+          </button>
+        </div>
+      )}
 
       {/* Alert Strip when LIVE Bridge is Offline (READ_ONLY_FALLBACK) */}
       {isWriteBlocked && (
@@ -254,10 +356,11 @@ export const M16SelfHealthContract: React.FC = () => {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => void testConnection()}
-              className="h-8 px-3 rounded-[var(--ui-radius-xs)] bg-[var(--data-coral)] text-white text-[11.5px] font-semibold hover:opacity-90 cursor-pointer"
+              onClick={() => void handleTestConnection()}
+              disabled={localProbingKind !== null}
+              className="h-8 px-3 rounded-[var(--ui-radius-xs)] bg-[var(--data-coral)] text-white text-[11.5px] font-semibold hover:opacity-90 disabled:opacity-50 cursor-pointer"
             >
-              {bi('Thử nối lại Bridge', 'Retry Bridge')}
+              {localProbingKind === 'conn' ? bi('Đang nối lại...', 'Retrying...') : bi('Thử nối lại Bridge', 'Retry Bridge')}
             </button>
             <button
               type="button"
@@ -425,15 +528,18 @@ export const M16SelfHealthContract: React.FC = () => {
             <button
               type="button"
               data-testid="m16-test-conn-btn"
-              onClick={() => {
-                setFreeLightsRefreshTick((n) => n + 1);
-                void testConnection();
-              }}
-              disabled={isProbing}
+              onClick={() => void handleTestConnection()}
+              disabled={localProbingKind !== null}
               className="h-8 px-3 rounded-[var(--ui-radius-xs)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] text-[12px] font-semibold inline-flex items-center gap-1.5 hover:opacity-90 disabled:opacity-50 cursor-pointer"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isProbing ? 'animate-spin' : ''}`} />
-              <span>Test Connection</span>
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${localProbingKind === 'conn' || isProbing ? 'animate-spin' : ''}`}
+              />
+              <span>
+                {localProbingKind === 'conn'
+                  ? bi('Đang kiểm tra...', 'Testing...')
+                  : 'Test Connection'}
+              </span>
             </button>
           </div>
         </div>

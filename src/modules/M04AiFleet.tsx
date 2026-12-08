@@ -222,9 +222,9 @@ export const M04AiFleet: React.FC = () => {
         <section
           aria-label={bi('Thấu thị luồng tư duy hệ thống AI', 'Glass-Box AI Thinking Readout')}
           data-testid="m04-glassbox-summary"
-          className="px-3.5 py-2.5 rounded-[var(--ui-radius-xs)] bg-[var(--bg-surface)] border border-[var(--border-hairline)] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5"
+          className="px-3.5 py-2.5 rounded-[var(--ui-radius-xs)] bg-[var(--bg-surface)] border border-[var(--border-hairline)] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 min-w-0 max-w-full overflow-hidden"
         >
-          <div className="flex flex-wrap items-center gap-2 text-[12px] min-w-0">
+          <div className="flex flex-wrap items-center gap-2 text-[12px] min-w-0 max-w-full">
             <span className="px-1.5 py-0.5 rounded bg-[var(--accent-primary)]/15 text-[var(--accent-kicker)] font-mono-tech text-[10px] font-bold uppercase tracking-[0.06em] shrink-0">
               {bi('Tư duy hệ thống', 'Glass-Box')}
             </span>
@@ -232,7 +232,7 @@ export const M04AiFleet: React.FC = () => {
               {a2aDataset.group.lead_actor_id}
             </span>
             <span className="text-[var(--text-muted)]">→</span>
-            <span className="text-[var(--text-secondary)] truncate max-w-[460px]">
+            <span className="text-[var(--text-secondary)] truncate max-w-full sm:max-w-[460px]">
               {a2aDataset.traces[0].prompt}
             </span>
             <span className="font-mono-tech text-[10.5px] text-[var(--text-muted)] whitespace-nowrap">
@@ -240,7 +240,7 @@ export const M04AiFleet: React.FC = () => {
               {a2aDataset.verdicts[0]?.verdict ?? 'PASS'})
             </span>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full lg:shrink-0">
             <button
               type="button"
               onClick={() => navigate('M12_A2A_INSPECTOR', { type: 'WORK', id: a2aDataset.traces[0].work_id }, false, 'traffic-log')}
@@ -263,13 +263,13 @@ export const M04AiFleet: React.FC = () => {
       <section
         aria-label={bi('Trạng thái 4 Cổng AI Gateways', '4 AI Gateways Status Strip')}
         data-testid="m04-ai-gateways-strip"
-        className="rounded-[var(--ui-radius-xs)] bg-[var(--bg-surface)] border border-[var(--border-hairline)] px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+        className="rounded-[var(--ui-radius-xs)] bg-[var(--bg-surface)] border border-[var(--border-hairline)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 min-w-0 max-w-full overflow-hidden"
       >
         <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--text-muted)] shrink-0">
           <Radio className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
           <span>{bi('Cổng AI Gateways', 'AI Gateways')}</span>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5 flex-1 justify-start xl:justify-end">
+        <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0 max-w-full justify-start xl:justify-end">
           {aiGateways.map((gw) => {
             const ping = gatewayPingMap[gw.id];
             const effectiveStatus: ServicePingState = ping
@@ -293,10 +293,10 @@ export const M04AiFleet: React.FC = () => {
               <div
                 key={gw.id}
                 data-testid={`m04-gw-${gw.id}`}
-                className="inline-flex items-center gap-1.5 px-2 py-1 rounded-[var(--ui-radius-xs)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[11px]"
+                className="inline-flex flex-wrap items-center gap-1.5 max-w-full min-w-0 px-2 py-1 rounded-[var(--ui-radius-xs)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[11px]"
               >
                 <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`} />
-                <span className="font-semibold text-[var(--text-primary)] whitespace-nowrap">{shortName}</span>
+                <span className="font-semibold text-[var(--text-primary)] truncate min-w-0">{shortName}</span>
                 <span className="font-mono-tech text-[10px] text-emerald-400/90 whitespace-nowrap">
                   {gw.portLabel}
                 </span>
@@ -416,13 +416,13 @@ export const M04AiFleet: React.FC = () => {
         <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-b-[var(--ui-radius)] overflow-hidden">
           {/* TAB 1: UNIFIED A2A MULTI-AGENT COMMAND & GANTT (MERGED FROM M13) */}
           {activeTab === 'A2A_COMMAND' && (
-            <div className="p-4 sm:p-5 space-y-5" data-testid="m04-a2a-command-panel">
+            <div className="p-4 sm:p-5 space-y-5 min-w-0 max-w-full overflow-hidden" data-testid="m04-a2a-command-panel">
               <FleetDirectorySection />
-              <div className="grid grid-cols-1 2xl:grid-cols-2 gap-5 items-start min-w-0">
-                <div className="min-w-0">
+              <div className="grid grid-cols-1 2xl:grid-cols-2 gap-5 items-start min-w-0 max-w-full">
+                <div className="min-w-0 max-w-full overflow-hidden">
                   <OrchestratorChatSection />
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 max-w-full overflow-hidden">
                   <TimelineTraceSection />
                 </div>
               </div>
@@ -657,7 +657,7 @@ export const M04AiFleet: React.FC = () => {
                 warningLabel={bi('Ngưỡng nối ca 80%', 'Handoff > 80%')}
               />
 
-              <div className="p-4 sm:p-5 rounded-[var(--ui-radius)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] space-y-4">
+              <div className="p-4 sm:p-5 rounded-[var(--ui-radius)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] space-y-4 min-w-0 max-w-full overflow-hidden">
                 <div className="space-y-1">
                   <h3 className="font-display text-[15px] font-bold text-[var(--text-primary)]">
                     {bi('Mô phỏng Kích hoạt Chuyển ca A2A (OW23)', 'Interactive OW23 Context Handoff Simulator')}
@@ -670,8 +670,8 @@ export const M04AiFleet: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
-                  <label className="space-y-1 text-[12px] text-[var(--text-muted)] min-w-0 block">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0 max-w-full overflow-hidden">
+                  <label className="space-y-1 text-[12px] text-[var(--text-muted)] min-w-0 max-w-full overflow-hidden block">
                     <span className="font-semibold">{bi('Phiên nguồn', 'Source session')}</span>
                     <select
                       value={simSessionId}

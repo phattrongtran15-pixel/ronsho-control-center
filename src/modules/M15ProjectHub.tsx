@@ -142,6 +142,18 @@ export const M15ProjectHub: React.FC = () => {
   const [createOpen, setCreateOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
 
+  useEffect(() => {
+    if (!createOpen && !importOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setCreateOpen(false);
+        setImportOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [createOpen, importOpen]);
+
   // Create Project Form
   const [formCode, setFormCode] = useState('');
   const [formName, setFormName] = useState('');

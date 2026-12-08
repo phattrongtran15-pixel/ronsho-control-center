@@ -36,9 +36,9 @@ export const TimelineTraceSection: React.FC = () => {
   const selectedSpan = bars.find((b) => b.span_id === selectedSpanId) ?? bars[0];
 
   return (
-    <section aria-label="Biểu đồ Trace Theo Dòng Thời Gian" className="space-y-4">
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3 pb-3 border-b border-[var(--border-hairline)]">
-        <div className="space-y-1">
+    <section aria-label="Biểu đồ Trace Theo Dòng Thời Gian" className="space-y-4 min-w-0 max-w-full overflow-hidden">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3 pb-3 border-b border-[var(--border-hairline)] min-w-0 max-w-full overflow-hidden">
+        <div className="space-y-1 min-w-0">
           <h2 className="font-display text-[17px] font-bold text-[var(--text-primary)]">
             03. Biểu đồ Trace Theo Dòng Thời Gian (Timeline Trace)
           </h2>
@@ -48,8 +48,8 @@ export const TimelineTraceSection: React.FC = () => {
         </div>
 
         {/* Trace Run Selector */}
-        <div className="flex items-center gap-2 shrink-0">
-          <label htmlFor="trace-run-select" className="text-[12px] text-[var(--text-muted)] whitespace-nowrap">
+        <div className="flex items-center gap-2 min-w-0 max-w-full overflow-hidden lg:shrink-0">
+          <label htmlFor="trace-run-select" className="text-[12px] text-[var(--text-muted)] whitespace-nowrap shrink-0">
             Phiên chạy:
           </label>
           <select
@@ -57,7 +57,7 @@ export const TimelineTraceSection: React.FC = () => {
             data-testid="trace-run-select"
             value={activeTrace.run_id}
             onChange={(e) => setActiveTraceId(e.target.value)}
-            className="h-8 px-2.5 bg-[var(--bg-surface)] border border-[var(--border-strong)] font-mono-tech text-[12px] text-[var(--text-primary)]"
+            className="w-full max-w-full min-w-0 truncate h-8 px-2.5 bg-[var(--bg-surface)] border border-[var(--border-strong)] font-mono-tech text-[12px] text-[var(--text-primary)]"
           >
             {dataset.traces.map((tr) => (
               <option key={tr.run_id} value={tr.run_id}>

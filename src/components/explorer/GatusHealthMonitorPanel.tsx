@@ -22,9 +22,77 @@ import {
   type GatusHealthPayload,
   type LiveServiceItem,
   type ServiceCategory,
+  type ServicePingState,
 } from '../../data/systemExplorer';
 
 type CategoryFilter = 'ALL' | 'CORE_HEALTH' | 'AI_GATEWAY' | 'PRODUCT_MOBILE';
+
+interface SynthesizedFallbackEndpoint {
+  id?: string;
+  port?: string;
+  status?: string;
+  latency_ms?: number | null;
+  checked_at_utc?: string | null;
+}
+
+interface SynthesizedGatusFallback {
+  synthesized?: boolean;
+  source?: string;
+  bridge_healthy?: boolean;
+  gatus_url?: string;
+  checked_at_utc?: string;
+  endpoints?: SynthesizedFallbackEndpoint[];
+}
+
+function normalizeGatusStatus(raw: unknown): ServicePingState {
+  if (raw === 'ONLINE' || raw === 'DEGRADED' || raw === 'OFFLINE' || raw === 'UNKNOWN') {
+    return raw;
+  }
+  return 'UNKNOWN';
+}
+
+function isSynthesizedGatusFallback(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object') return false;
+  const obj = raw as Record<string, unknown>;
+  return (
+    obj.synthesized === true ||
+    obj.source === 'bridge-health-fallback' ||
+    !Array.isArray(obj.services)
+  );
+}
+
+function buildPayloadFromSynthesizedFallback(raw: SynthesizedGatusFallback): GatusHealthPayload {
+  const byId = new Map<string, SynthesizedFallbackEndpoint>();
+  for (const ep of raw.endpoints ?? []) {
+    if (ep?.id) byId.set(ep.id, ep);
+  }
+  return {
+    gatus_url: raw.gatus_url ?? 'http://127.0.0.1:8767/',
+    function_health_summary: {
+      total_functions: null,
+      healthy_count: null,
+      degraded_count: null,
+      failing_count: null,
+      api_endpoint: 'http://127.0.0.1:8768/api/health/functions',
+      checked_at_utc: raw.checked_at_utc ?? null,
+    },
+    services: CANONICAL_12_SERVICES.map((s) => {
+      const ep = byId.get(s.id);
+      return {
+        ...s,
+        uptimePercent: null,
+        lastStatus: normalizeGatusStatus(ep?.status),
+        lastLatencyMs: typeof ep?.latency_ms === 'number' ? ep.latency_ms : null,
+        lastCheckedUtc: ep?.checked_at_utc ?? null,
+        history: [],
+      };
+    }),
+  };
+}
+
+function createUnknownSkeletonPayload(): GatusHealthPayload {
+  return buildPayloadFromSynthesizedFallback({});
+}
 
 function matchesCategory(cat: ServiceCategory, filter: CategoryFilter): boolean {
   if (filter === 'ALL') return true;
@@ -53,43 +121,49 @@ export const GatusHealthMonitorPanel: React.FC = () => {
 
   const loadGatus = useCallback(async () => {
     setIsLoading(true);
+    setPingingId(null);
     try {
       const env = await adapter.getGatusHealth();
       if (env.ok && env.data) {
-        setPayload(env.data);
+        if (isSynthesizedGatusFallback(env.data)) {
+          const fallback = env.data as unknown as SynthesizedGatusFallback;
+          setPayload(buildPayloadFromSynthesizedFallback(fallback));
+          setSourceTag('unknown');
+          setLiveNotice(
+            fallback.bridge_healthy
+              ? bi(
+                  'Bridge :8001 đang hoạt động (fallback qua /health) — /health/gatus chưa mở, các cổng khác giữ UNKNOWN theo TruthGuard.',
+                  'Bridge :8001 is healthy (/health fallback) — /health/gatus is not exposed yet; unprobed ports stay UNKNOWN per TruthGuard.'
+                )
+              : bi(
+                  'Bridge :8001 phản hồi ở trạng thái dự phòng (/health fallback) — các cổng chưa probe giữ UNKNOWN theo TruthGuard.',
+                  'Bridge :8001 responded via /health fallback — unprobed ports stay UNKNOWN per TruthGuard.'
+                )
+          );
+          return;
+        }
+        const safeServices = env.data.services.map((srv) => ({
+          ...srv,
+          lastStatus: normalizeGatusStatus(srv.lastStatus),
+          history: Array.isArray(srv.history) ? srv.history : [],
+        }));
+        setPayload({ ...env.data, services: safeServices });
         setSourceTag(env.source);
         setLiveNotice(null);
       } else {
         setSourceTag('unknown');
         setLiveNotice(
-          env.error ??
-            'Bridge chưa mở endpoint GET /api/v2/aios-adapter/health/gatus — giữ trạng thái UNKNOWN theo TruthGuard.'
+          bi(
+            'Bridge chưa mở endpoint GET /api/v2/aios-adapter/health/gatus — giữ trạng thái UNKNOWN theo TruthGuard.',
+            'Bridge has not exposed GET /api/v2/aios-adapter/health/gatus — keeping UNKNOWN per TruthGuard.'
+          )
         );
-        // Keep canonical directory skeleton with UNKNOWN status/ticks (never fake ONLINE in LIVE)
-        setPayload({
-          gatus_url: 'http://127.0.0.1:8767/',
-          function_health_summary: {
-            total_functions: null,
-            healthy_count: null,
-            degraded_count: null,
-            failing_count: null,
-            api_endpoint: 'http://127.0.0.1:8768/api/health/functions',
-            checked_at_utc: null,
-          },
-          services: CANONICAL_12_SERVICES.map((s) => ({
-            ...s,
-            uptimePercent: null,
-            lastStatus: 'UNKNOWN',
-            lastLatencyMs: null,
-            lastCheckedUtc: null,
-            history: [],
-          })),
-        });
+        setPayload(createUnknownSkeletonPayload());
       }
     } finally {
       setIsLoading(false);
     }
-  }, [adapter]);
+  }, [adapter, bi]);
 
   useEffect(() => {
     void loadGatus();
@@ -154,11 +228,13 @@ export const GatusHealthMonitorPanel: React.FC = () => {
             </div>
             <div className="mt-1 flex items-baseline gap-2 font-mono-tech">
               <span className="text-[18px] font-bold text-emerald-400 tabular-nums">
-                {sourceTag === 'unknown' ? '—' : `${onlineCount}/${services.length}`}
+                {sourceTag === 'unknown' && onlineCount === 0 ? '—' : `${onlineCount}/${services.length}`}
               </span>
               <span className="text-[11px] text-[var(--text-secondary)]">
                 {sourceTag === 'unknown'
-                  ? `UNKNOWN (${unknownCount} cổng chưa probe)`
+                  ? onlineCount > 0
+                    ? `${onlineCount} ONLINE · ${unknownCount} cổng chưa probe`
+                    : `UNKNOWN (${unknownCount} cổng chưa probe)`
                   : degradedCount > 0
                     ? `${degradedCount} cảnh báo`
                     : 'Tất cả dịch vụ xanh'}

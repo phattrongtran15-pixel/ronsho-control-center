@@ -487,7 +487,7 @@ export const M14AgentLiveTrace: React.FC = () => {
           </div>
 
           <span
-            className={`h-6 px-2 rounded-md border font-mono-tech text-[10px] inline-flex items-center gap-1.5 font-bold whitespace-nowrap ${
+            className={`h-6 px-2 rounded-md border font-mono-tech text-xs md:text-[11px] inline-flex items-center gap-1.5 font-bold whitespace-nowrap ${
               paused
                 ? 'border-[var(--border-strong)] bg-[var(--bg-canvas)] text-[var(--text-muted)]'
                 : 'border-orange-500/45 bg-orange-500/12 text-orange-600 dark:text-orange-400'
@@ -502,7 +502,7 @@ export const M14AgentLiveTrace: React.FC = () => {
 
           <div
             data-testid="aios-db-counter"
-            className="hidden sm:inline-flex items-center h-6 px-2 rounded-md border border-sky-500/35 bg-sky-500/10 font-mono-tech text-[10.5px] font-bold text-sky-700 dark:text-sky-300 tabular-nums whitespace-nowrap"
+            className="hidden sm:inline-flex items-center h-6 px-2 rounded-md border border-sky-500/35 bg-sky-500/10 font-mono-tech text-xs md:text-[11px] font-bold text-sky-700 dark:text-sky-300 tabular-nums whitespace-nowrap"
           >
             AIOS.db: {records.length.toLocaleString('vi-VN')} / {totalInDb.toLocaleString('vi-VN')}
           </div>
@@ -535,7 +535,7 @@ export const M14AgentLiveTrace: React.FC = () => {
           >
             {zenWideMode ? <Minimize2 className="w-3 h-3" /> : <Maximize2 className="w-3 h-3" />}
             <span className="hidden md:inline">{zenWideMode ? 'Thu gọn' : 'Bảng rộng'}</span>
-            <kbd className="hidden lg:inline font-mono-tech text-[9.5px] opacity-80">Z</kbd>
+            <kbd className="hidden lg:inline font-mono-tech text-xs md:text-[11px] opacity-80">Z</kbd>
           </button>
 
           <button
@@ -585,7 +585,7 @@ export const M14AgentLiveTrace: React.FC = () => {
             >
               <SfFilterCircle size={13} className="text-[var(--accent-primary)]" />
               <span>Tiện ích</span>
-              <span className="font-mono-tech text-[10px] px-1 rounded bg-[var(--bg-elevated)] text-[var(--text-muted)]">
+              <span className="font-mono-tech text-xs md:text-[11px] px-1 rounded bg-[var(--bg-elevated)] text-[var(--text-muted)]">
                 {mode === 'LIVE' ? 'LIVE' : `${activeSectionsCount}/3`}
               </span>
             </button>
@@ -595,7 +595,7 @@ export const M14AgentLiveTrace: React.FC = () => {
                 data-testid="trace-utility-dock-panel"
                 role="region"
                 aria-label="Bảng tiện ích nâng cao Agent Live Trace"
-                className="absolute right-0 top-full mt-1.5 w-[308px] rounded-[var(--ui-radius)] bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-2xl p-3 space-y-3 z-40"
+                className="absolute right-0 top-full mt-1.5 w-[308px] max-w-[calc(100vw-24px)] rounded-[var(--ui-radius)] bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-2xl p-3 space-y-3 z-40"
               >
                 {/* Row 1: Data Source Mode (Demo vs Live :8001) */}
                 <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-hairline)]">
@@ -674,7 +674,7 @@ export const M14AgentLiveTrace: React.FC = () => {
 
                 {/* Row 3: Guardrail Telemetry Summary + CSV Export */}
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 font-mono-tech text-[10px]">
+                  <div className="flex items-center gap-1.5 font-mono-tech text-xs md:text-[11px]">
                     <span className="h-6 px-1.5 rounded border border-emerald-500/35 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 inline-flex items-center gap-1 font-bold">
                       <SfShieldCheck size={11} />
                       Fail-Closed
@@ -759,7 +759,7 @@ export const M14AgentLiveTrace: React.FC = () => {
                   type="button"
                   data-testid="trace-reset-filters-btn"
                   onClick={resetAllFilters}
-                  className="px-1.5 py-0.5 rounded font-mono-tech text-[9.5px] font-bold text-[var(--accent-kicker)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                  className="px-1.5 py-0.5 rounded font-mono-tech text-xs md:text-[11px] font-bold text-[var(--accent-kicker)] hover:bg-[var(--bg-hover)] cursor-pointer"
                 >
                   Đặt lại
                 </button>
@@ -798,10 +798,10 @@ export const M14AgentLiveTrace: React.FC = () => {
                 </div>
 
                 {/* Integrated SortLog Selector */}
-                <div className="space-y-1">
+                <div className="space-y-1 min-w-0">
                   <label
                     htmlFor="trace-sort-select"
-                    className="block font-mono-tech text-[9.5px] font-bold uppercase tracking-[0.08em] text-[var(--text-muted)] px-0.5"
+                    className="block font-mono-tech text-xs md:text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--text-muted)] px-0.5"
                   >
                     SortLog · Sắp xếp
                   </label>
@@ -810,7 +810,7 @@ export const M14AgentLiveTrace: React.FC = () => {
                     data-testid="trace-sort-select"
                     value={sortMode}
                     onChange={(e) => setSortMode(e.target.value as TraceSortMode)}
-                    className="w-full h-7.5 px-2 rounded-md bg-[var(--bg-canvas)] border border-[var(--border-hairline)] focus:border-[var(--accent-primary)] text-[11px] font-semibold text-[var(--text-primary)] cursor-pointer"
+                    className="w-full max-w-full min-w-0 truncate h-7.5 px-2 rounded-md bg-[var(--bg-canvas)] border border-[var(--border-hairline)] focus:border-[var(--accent-primary)] text-xs md:text-[11px] font-semibold text-[var(--text-primary)] cursor-pointer"
                   >
                     {TRACE_SORT_OPTIONS.map((opt) => (
                       <option key={opt.id} value={opt.id}>
@@ -821,13 +821,13 @@ export const M14AgentLiveTrace: React.FC = () => {
                 </div>
 
                 {/* Compact ENV / Loại / Thời gian Filters Consolidated on Left */}
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-2 gap-1.5 min-w-0">
                   <select
                     aria-label="Lọc theo môi trường (ENV)"
                     data-testid="trace-env-filter"
                     value={envFilter}
                     onChange={(e) => setEnvFilter(e.target.value as 'ALL' | TraceEnvKind)}
-                    className="h-7 px-1.5 rounded-md bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[10.5px] font-mono-tech font-medium text-[var(--text-primary)] cursor-pointer"
+                    className="w-full max-w-full min-w-0 truncate h-7 px-1.5 rounded-md bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-xs md:text-[11px] font-mono-tech font-medium text-[var(--text-primary)] cursor-pointer"
                   >
                     <option value="ALL">ENV: ALL</option>
                     <option value="BROWSER">BROWSER</option>
@@ -843,7 +843,7 @@ export const M14AgentLiveTrace: React.FC = () => {
                     data-testid="trace-action-filter"
                     value={actionFilter}
                     onChange={(e) => setActionFilter(e.target.value as 'ALL' | TraceActionKind)}
-                    className="h-7 px-1.5 rounded-md bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[10.5px] font-mono-tech font-medium text-[var(--text-primary)] cursor-pointer"
+                    className="w-full max-w-full min-w-0 truncate h-7 px-1.5 rounded-md bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-xs md:text-[11px] font-mono-tech font-medium text-[var(--text-primary)] cursor-pointer"
                   >
                     <option value="ALL">ACT: ALL</option>
                     <option value="READ">READ</option>
@@ -858,7 +858,7 @@ export const M14AgentLiveTrace: React.FC = () => {
                   data-testid="trace-time-filter"
                   value={timeWindow}
                   onChange={(e) => handleTimeWindowChange(e.target.value as TraceTimeWindow)}
-                  className="w-full h-7 px-2 rounded-md bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[10.5px] font-medium text-[var(--text-primary)] cursor-pointer"
+                  className="w-full max-w-full min-w-0 truncate h-7 px-2 rounded-md bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-xs md:text-[11px] font-medium text-[var(--text-primary)] cursor-pointer"
                 >
                   <option value="">Thời gian: Tất cả</option>
                   <option value="1">24 giờ qua</option>
@@ -868,7 +868,7 @@ export const M14AgentLiveTrace: React.FC = () => {
 
               {/* 11 AI Source Filter List (Razor-aligned like Image 1) */}
               <div className="pt-2 border-t border-[var(--border-hairline)] space-y-1.5">
-                <div className="font-mono-tech text-[9.5px] font-bold tracking-[0.08em] text-[var(--text-muted)] px-0.5">
+                <div className="font-mono-tech text-xs md:text-[11px] font-bold tracking-[0.08em] text-[var(--text-muted)] px-0.5">
                   AI PLATFORM (11)
                 </div>
                 <div
@@ -883,7 +883,7 @@ export const M14AgentLiveTrace: React.FC = () => {
                         type="button"
                         data-testid={`ai-filter-${src.replace(/\s+/g, '-')}`}
                         onClick={() => setAiSource(src)}
-                        className={`w-full h-7 px-2 rounded-[var(--ui-radius-xs)] text-[10.5px] font-mono-tech flex items-center justify-between gap-1.5 text-left transition-colors cursor-pointer ${
+                        className={`w-full h-7 px-2 rounded-[var(--ui-radius-xs)] text-xs md:text-[11px] font-mono-tech flex items-center justify-between gap-1.5 text-left transition-colors cursor-pointer ${
                           active
                             ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] font-bold shadow-sm'
                             : 'bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
@@ -893,7 +893,7 @@ export const M14AgentLiveTrace: React.FC = () => {
                           {src === 'ALL AI' ? 'ALL AI' : src}
                         </span>
                         <span
-                          className={`min-w-[26px] text-center px-1 py-0.2 rounded tabular-nums text-[10px] font-bold ${
+                          className={`min-w-[26px] text-center px-1 py-0.2 rounded tabular-nums text-xs md:text-[11px] font-bold ${
                             active
                               ? 'bg-black/20 text-current'
                               : 'bg-[var(--bg-canvas)] text-[var(--text-muted)]'
@@ -909,31 +909,31 @@ export const M14AgentLiveTrace: React.FC = () => {
 
               {/* TRẠNG THÁI HỆ THỐNG (4 Compact KPIs + 5 Filter Buttons) */}
               <div className="pt-2.5 border-t border-[var(--border-hairline)] space-y-2">
-                <div className="font-mono-tech text-[9.5px] font-bold tracking-[0.08em] text-[var(--text-muted)] px-0.5">
+                <div className="font-mono-tech text-xs md:text-[11px] font-bold tracking-[0.08em] text-[var(--text-muted)] px-0.5">
                   TRẠNG THÁI HỆ THỐNG
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-2 gap-1.5" data-testid="trace-system-kpis">
                   <div className="interactive-surface overflow-hidden px-2 py-1.5 rounded-[var(--ui-radius-xs)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)]">
-                    <div className="font-mono-tech text-[9px] uppercase text-[var(--text-muted)]">TOTAL</div>
+                    <div className="font-mono-tech text-xs md:text-[11px] uppercase text-[var(--text-muted)]">TOTAL</div>
                     <div className="font-mono-tech text-[14px] font-bold tabular-nums text-[var(--text-primary)]">
                       {stats.total}
                     </div>
                   </div>
                   <div className="interactive-surface overflow-hidden px-2 py-1.5 rounded-[var(--ui-radius-xs)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)]">
-                    <div className="font-mono-tech text-[9px] uppercase text-[var(--text-muted)]">SUCCESS</div>
+                    <div className="font-mono-tech text-xs md:text-[11px] uppercase text-[var(--text-muted)]">SUCCESS</div>
                     <div className="font-mono-tech text-[14px] font-bold tabular-nums text-emerald-500">
                       {stats.success}
                     </div>
                   </div>
                   <div className="interactive-surface overflow-hidden px-2 py-1.5 rounded-[var(--ui-radius-xs)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)]">
-                    <div className="font-mono-tech text-[9px] uppercase text-[var(--text-muted)]">RUNNING</div>
+                    <div className="font-mono-tech text-xs md:text-[11px] uppercase text-[var(--text-muted)]">RUNNING</div>
                     <div className="font-mono-tech text-[14px] font-bold tabular-nums text-amber-500">
                       {stats.running}
                     </div>
                   </div>
                   <div className="interactive-surface overflow-hidden px-2 py-1.5 rounded-[var(--ui-radius-xs)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)]">
-                    <div className="font-mono-tech text-[9px] uppercase text-[var(--text-muted)]">ERR/BLK</div>
+                    <div className="font-mono-tech text-xs md:text-[11px] uppercase text-[var(--text-muted)]">ERR/BLK</div>
                     <div className="font-mono-tech text-[14px] font-bold tabular-nums text-rose-500">
                       {stats.errBlk}
                     </div>
@@ -968,7 +968,7 @@ export const M14AgentLiveTrace: React.FC = () => {
                       >
                         <span className="truncate">{opt.label}</span>
                         <span
-                          className={`min-w-[26px] text-center px-1 py-0.2 rounded font-mono-tech tabular-nums text-[10px] font-bold ${
+                          className={`min-w-[26px] text-center px-1 py-0.2 rounded font-mono-tech tabular-nums text-xs md:text-[11px] font-bold ${
                             active
                               ? 'bg-black/20 text-current'
                               : isAnomalyBtn
@@ -1026,7 +1026,7 @@ export const M14AgentLiveTrace: React.FC = () => {
               >
                 <thead className="sticky top-0 z-10 bg-[var(--bg-elevated)] dark:bg-[#0D1017]">
                   {/* Super-Header Row for 3 Crisp Color-Tinted Column Zones */}
-                  <tr className="border-b border-[var(--border-hairline)] font-mono-tech text-[10px] font-bold tracking-[0.06em] uppercase">
+                  <tr className="border-b border-[var(--border-hairline)] font-mono-tech text-xs md:text-[11px] font-bold tracking-[0.06em] uppercase">
                     {sections.aiHouse && (
                       <th
                         colSpan={4}
@@ -1054,7 +1054,7 @@ export const M14AgentLiveTrace: React.FC = () => {
                   </tr>
 
                   {/* Column Header Row — table-fixed so ALL 14 columns fit cleanly at 1440px (0px clip) and expand on 1920px+ */}
-                  <tr className="border-b border-[var(--border-strong)] bg-[var(--bg-surface)] dark:bg-[#0A0C12] font-mono-tech text-[9px] font-semibold uppercase tracking-[0.04em] text-[var(--text-muted)]">
+                  <tr className="border-b border-[var(--border-strong)] bg-[var(--bg-surface)] dark:bg-[#0A0C12] font-mono-tech text-xs md:text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--text-muted)]">
                     {sections.aiHouse && (
                       <>
                         <th className="py-1.5 px-1 w-[68px] whitespace-nowrap">AI</th>
@@ -1127,7 +1127,7 @@ export const M14AgentLiveTrace: React.FC = () => {
                                 <td className="py-1.5 px-1 whitespace-nowrap" title={row.ai_source}>
                                   <span
                                     data-testid="trace-ai-badge"
-                                    className={`inline-flex items-center justify-center gap-0.5 w-full h-[20px] px-1 rounded-[4px] border font-mono-tech text-[9px] font-bold tracking-[0.01em] ${AI_BADGE_COLORS[row.ai_source]}`}
+                                    className={`inline-flex items-center justify-center gap-0.5 w-full h-[20px] px-1 rounded-[4px] border font-mono-tech text-xs md:text-[11px] font-bold tracking-[0.01em] ${AI_BADGE_COLORS[row.ai_source]}`}
                                   >
                                     {isExpanded && <SfChevronDown size={8} />}
                                     <span className="truncate">{row.ai_source}</span>
@@ -1138,7 +1138,7 @@ export const M14AgentLiveTrace: React.FC = () => {
                                 <td className="py-1.5 px-0.5 whitespace-nowrap" title={row.env}>
                                   <span
                                     data-testid="trace-env-badge"
-                                    className="inline-flex items-center justify-center w-full h-[20px] px-1 rounded-[4px] bg-[var(--bg-canvas)] dark:bg-[#11141C] border border-[var(--border-hairline)] font-mono-tech text-[9px] font-semibold text-[var(--text-secondary)]"
+                                    className="inline-flex items-center justify-center w-full h-[20px] px-1 rounded-[4px] bg-[var(--bg-canvas)] dark:bg-[#11141C] border border-[var(--border-hairline)] font-mono-tech text-xs md:text-[11px] font-semibold text-[var(--text-secondary)]"
                                   >
                                     <span className="truncate">{row.env}</span>
                                   </span>
@@ -1147,7 +1147,7 @@ export const M14AgentLiveTrace: React.FC = () => {
                                 {/* Compact ACTOR ID Badge */}
                                 <td className="py-1.5 px-0.5 whitespace-nowrap" title={row.actor_id}>
                                   <span
-                                    className={`inline-flex items-center justify-center w-full h-[20px] px-1 rounded-[4px] border font-mono-tech text-[9px] font-bold ${
+                                    className={`inline-flex items-center justify-center w-full h-[20px] px-1 rounded-[4px] border font-mono-tech text-xs md:text-[11px] font-bold ${
                                       actorIsUnknown
                                         ? 'border-amber-500/45 bg-amber-500/12 text-amber-700 dark:text-amber-300'
                                         : 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300'
@@ -1171,7 +1171,7 @@ export const M14AgentLiveTrace: React.FC = () => {
                               <>
                                 {/* Compact ID_AI Badge (fits AI-CHAT-100) */}
                                 <td className="py-1.5 px-1 whitespace-nowrap" title={row.id_ai}>
-                                  <span className="inline-flex items-center justify-center w-full h-[20px] px-1 rounded-[4px] border border-amber-500/45 bg-amber-500/10 font-mono-tech text-[9px] font-bold text-amber-700 dark:text-amber-300">
+                                  <span className="inline-flex items-center justify-center w-full h-[20px] px-1 rounded-[4px] border border-amber-500/45 bg-amber-500/10 font-mono-tech text-xs md:text-[11px] font-bold text-amber-700 dark:text-amber-300">
                                     <span className="truncate">{row.id_ai}</span>
                                   </span>
                                 </td>
@@ -1179,7 +1179,7 @@ export const M14AgentLiveTrace: React.FC = () => {
                                 {/* Compact QUYỀN Badge */}
                                 <td className="py-1.5 px-0.5 whitespace-nowrap" title={row.permission}>
                                   <span
-                                    className={`inline-flex items-center justify-center w-full h-[20px] rounded-[4px] border font-mono-tech text-[9px] font-bold ${
+                                    className={`inline-flex items-center justify-center w-full h-[20px] rounded-[4px] border font-mono-tech text-xs md:text-[11px] font-bold ${
                                       row.permission === 'R+W+X'
                                         ? 'border-emerald-500/45 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                                         : 'border-amber-500/45 bg-amber-500/10 text-amber-700 dark:text-amber-300'
@@ -1194,7 +1194,7 @@ export const M14AgentLiveTrace: React.FC = () => {
                                   className="py-1.5 px-0.5 border-r border-[var(--border-hairline)] whitespace-nowrap"
                                   title={row.tools_allowed.join(', ')}
                                 >
-                                  <span className="inline-flex items-center justify-center w-full h-[20px] rounded-[4px] bg-[var(--bg-canvas)] dark:bg-[#11141C] border border-[var(--border-hairline)] font-mono-tech text-[9px] text-[var(--text-muted)] tabular-nums">
+                                  <span className="inline-flex items-center justify-center w-full h-[20px] rounded-[4px] bg-[var(--bg-canvas)] dark:bg-[#11141C] border border-[var(--border-hairline)] font-mono-tech text-xs md:text-[11px] text-[var(--text-muted)] tabular-nums">
                                     {row.tools_count ?? row.tools_allowed.length} tools
                                   </span>
                                 </td>
@@ -1207,13 +1207,13 @@ export const M14AgentLiveTrace: React.FC = () => {
                                 <td className="py-1.5 px-0.5 whitespace-nowrap" title={row.anomaly_reason ?? row.status}>
                                   <div className="flex items-center gap-0.5 w-full">
                                     <span
-                                      className={`inline-flex items-center justify-center flex-1 min-w-0 h-[20px] px-1 rounded-[4px] border font-mono-tech text-[8.5px] font-bold ${statusPillClass}`}
+                                      className={`inline-flex items-center justify-center flex-1 min-w-0 h-[20px] px-1 rounded-[4px] border font-mono-tech text-xs md:text-[11px] font-bold ${statusPillClass}`}
                                     >
                                       <span className="truncate">{row.status}</span>
                                     </span>
                                     {row.anomaly_count > 0 && (
                                       <span
-                                        className={`inline-flex items-center justify-center w-[16px] shrink-0 h-[20px] rounded-[4px] border font-mono-tech text-[8.5px] font-bold ${
+                                        className={`inline-flex items-center justify-center w-[16px] shrink-0 h-[20px] rounded-[4px] border font-mono-tech text-xs md:text-[11px] font-bold ${
                                           row.anomaly_count >= 2
                                             ? 'border-rose-500/55 bg-rose-500/18 text-rose-700 dark:text-rose-300'
                                             : 'border-amber-500/55 bg-amber-500/18 text-amber-700 dark:text-amber-300'
@@ -1228,7 +1228,7 @@ export const M14AgentLiveTrace: React.FC = () => {
                                 {/* Compact ACT Badge */}
                                 <td className="py-1.5 px-0.5 whitespace-nowrap">
                                   <span
-                                    className={`inline-flex items-center justify-center w-full h-[20px] rounded-[4px] border font-mono-tech text-[8.5px] font-bold ${ACTION_BADGE_COLORS[row.action]}`}
+                                    className={`inline-flex items-center justify-center w-full h-[20px] rounded-[4px] border font-mono-tech text-xs md:text-[11px] font-bold ${ACTION_BADGE_COLORS[row.action]}`}
                                   >
                                     {row.action}
                                   </span>
@@ -1244,25 +1244,25 @@ export const M14AgentLiveTrace: React.FC = () => {
 
                                 {/* Fluid Crisp Code-Pill TARGET */}
                                 <td className="py-1.5 px-1" title={row.target}>
-                                  <span className="block truncate px-1.5 py-0.5 rounded-[4px] bg-[var(--bg-canvas)] dark:bg-[#11141C] border border-[var(--border-hairline)] font-mono-tech text-[10px] text-[var(--text-secondary)]">
+                                  <span className="block truncate px-1.5 py-0.5 rounded-[4px] bg-[var(--bg-canvas)] dark:bg-[#11141C] border border-[var(--border-hairline)] font-mono-tech text-xs md:text-[11px] text-[var(--text-secondary)]">
                                     {row.target}
                                   </span>
                                 </td>
 
                                 {/* Compact WORK ID Badge */}
                                 <td className="py-1.5 px-0.5 whitespace-nowrap" title={row.work_id}>
-                                  <span className="inline-flex items-center justify-center w-full h-[20px] px-1 rounded-[4px] border border-sky-500/40 bg-sky-500/10 font-mono-tech text-[9px] font-bold text-sky-700 dark:text-sky-300">
+                                  <span className="inline-flex items-center justify-center w-full h-[20px] px-1 rounded-[4px] border border-sky-500/40 bg-sky-500/10 font-mono-tech text-xs md:text-[11px] font-bold text-sky-700 dark:text-sky-300">
                                     <span className="truncate">{row.work_id}</span>
                                   </span>
                                 </td>
 
                                 {/* Tabular Right-Aligned MS */}
-                                <td className="py-1.5 px-0.5 font-mono-tech text-[10px] tabular-nums text-right text-[var(--text-secondary)] whitespace-nowrap">
+                                <td className="py-1.5 px-0.5 font-mono-tech text-xs md:text-[11px] tabular-nums text-right text-[var(--text-secondary)] whitespace-nowrap">
                                   {row.duration_ms !== null ? `${row.duration_ms}ms` : '—'}
                                 </td>
 
                                 {/* Tabular Right-Aligned Full HH:MM:SS */}
-                                <td className="py-1.5 px-1.5 font-mono-tech text-[10px] tabular-nums text-right text-[var(--text-muted)] whitespace-nowrap">
+                                <td className="py-1.5 px-1.5 font-mono-tech text-xs md:text-[11px] tabular-nums text-right text-[var(--text-muted)] whitespace-nowrap">
                                   {row.time_display}
                                 </td>
                               </>

@@ -237,10 +237,10 @@ export const LiveTranslatePanel: React.FC = () => {
 
   return (
     <div className="space-y-4" data-testid="ai-translate-panel">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <label className="flex items-center gap-2.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0 max-w-full overflow-hidden">
+        <label className="flex items-center gap-2.5 min-w-0 max-w-full overflow-hidden">
           <Languages className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-          <span className="font-mono-tech text-[11.5px] uppercase text-[var(--text-muted)]">
+          <span className="font-mono-tech text-[11.5px] uppercase text-[var(--text-muted)] shrink-0">
             {bi('Ngôn ngữ đích:', 'Target language:')}
           </span>
           <select
@@ -248,7 +248,7 @@ export const LiveTranslatePanel: React.FC = () => {
             value={targetLang}
             disabled={status !== 'idle'}
             onChange={(e) => setTargetLang(e.target.value)}
-            className="h-9 px-2.5 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[13px] text-[var(--text-primary)]"
+            className="w-full max-w-full min-w-0 truncate h-9 px-2.5 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[13px] text-[var(--text-primary)]"
           >
             {TARGET_LANGUAGES.map((l) => (
               <option key={l.code} value={l.code}>

@@ -464,29 +464,33 @@ export const M06RuntimeOps: React.FC = () => {
                 isDemo={isDemo}
               />
 
-              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
-                <AnomalyDensityHeatmap
-                  snapshot={snapshot}
-                  liveEvents={[]}
-                  isDemo={isDemo}
-                  onInspectRuntime={() => setActiveTab('INCIDENTS_GAPS')}
-                />
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start min-w-0 max-w-full">
+                <div className="min-w-0 max-w-full overflow-x-auto">
+                  <AnomalyDensityHeatmap
+                    snapshot={snapshot}
+                    liveEvents={[]}
+                    isDemo={isDemo}
+                    onInspectRuntime={() => setActiveTab('INCIDENTS_GAPS')}
+                  />
+                </div>
 
-                <RecentSystemLogs
-                  entries={recentSystemLogs}
-                  groupedSourceEntries={groupedSystemLogs}
-                  snapshot={snapshot}
-                  isDemo={isDemo}
-                  onSelectLog={(entry) => {
-                    const target = resolveLogInspectorSelection(entry, snapshot);
-                    if (target) {
-                      selectEntity(target, true);
-                    } else {
-                      setActiveTab('LOGS');
-                    }
-                  }}
-                  onOpenRuntimeLogs={() => setActiveTab('LOGS')}
-                />
+                <div className="min-w-0 max-w-full">
+                  <RecentSystemLogs
+                    entries={recentSystemLogs}
+                    groupedSourceEntries={groupedSystemLogs}
+                    snapshot={snapshot}
+                    isDemo={isDemo}
+                    onSelectLog={(entry) => {
+                      const target = resolveLogInspectorSelection(entry, snapshot);
+                      if (target) {
+                        selectEntity(target, true);
+                      } else {
+                        setActiveTab('LOGS');
+                      }
+                    }}
+                    onOpenRuntimeLogs={() => setActiveTab('LOGS')}
+                  />
+                </div>
               </div>
             </div>
           )}
@@ -737,43 +741,43 @@ export const M06RuntimeOps: React.FC = () => {
                     <div className="text-[13px] font-bold text-[var(--text-primary)]">
                       {bi('Mô phỏng Tranh chấp Khóa FCFS & Từ chối Stale Token (OW09 · B06)', 'Interactive OW09 Lock Contention & Stale-Token Simulator')}
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5 text-[12px]">
-                      <label className="space-y-1">
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5 text-[12px] min-w-0 max-w-full overflow-hidden">
+                      <label className="space-y-1 min-w-0 max-w-full block">
                         <span className="text-[var(--text-muted)] font-semibold">{bi('Tác nhân giữ Lease #1', 'Lease Holder #1')}</span>
                         <select
                           value={simActorA}
                           onChange={(e) => setSimActorA(e.target.value)}
-                          className="w-full h-8 px-2 rounded-[var(--ui-radius-xs)] bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-primary)]"
+                          className="w-full max-w-full min-w-0 truncate h-8 px-2 rounded-[var(--ui-radius-xs)] bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-primary)]"
                         >
                           <option value="ANTIGRAVITY_EXEC">ANTIGRAVITY_EXEC</option>
                           <option value="KILO_EXEC">KILO_EXEC</option>
                           <option value="GEMINI_EXEC">GEMINI_EXEC</option>
                         </select>
                       </label>
-                      <label className="space-y-1">
+                      <label className="space-y-1 min-w-0 max-w-full block">
                         <span className="text-[var(--text-muted)] font-semibold">{bi('Tác nhân ghi thử #2', 'Contending Writer #2')}</span>
                         <select
                           value={simActorB}
                           onChange={(e) => setSimActorB(e.target.value)}
-                          className="w-full h-8 px-2 rounded-[var(--ui-radius-xs)] bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-primary)]"
+                          className="w-full max-w-full min-w-0 truncate h-8 px-2 rounded-[var(--ui-radius-xs)] bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-primary)]"
                         >
                           <option value="KILO_EXEC">KILO_EXEC</option>
                           <option value="ANTIGRAVITY_EXEC">ANTIGRAVITY_EXEC</option>
                           <option value="OPENCLAW_EXEC">OPENCLAW_EXEC</option>
                         </select>
                       </label>
-                      <label className="space-y-1">
+                      <label className="space-y-1 min-w-0 max-w-full block">
                         <span className="text-[var(--text-muted)] font-semibold">Fencing Token</span>
                         <select
                           value={simTokenMode}
                           onChange={(e) => setSimTokenMode(e.target.value as 'STALE_V2' | 'VALID_V4')}
-                          className="w-full h-8 px-2 rounded-[var(--ui-radius-xs)] bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-primary)]"
+                          className="w-full max-w-full min-w-0 truncate h-8 px-2 rounded-[var(--ui-radius-xs)] bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-primary)]"
                         >
                           <option value="STALE_V2">STALE_TOKEN (epoch v2 &lt; v4)</option>
                           <option value="VALID_V4">ACTIVE_TOKEN (epoch v4 · holder)</option>
                         </select>
                       </label>
-                      <label className="space-y-1">
+                      <label className="space-y-1 min-w-0 max-w-full block">
                         <span className="text-[var(--text-muted)] font-semibold">{bi('Tệp mục tiêu', 'Target file')}</span>
                         <input
                           type="text"
@@ -910,7 +914,7 @@ export const M06RuntimeOps: React.FC = () => {
                     value={searchText}
                     onChange={(e) => setSearchText(e.target.value)}
                     placeholder={bi('Tìm GAP01..GAP08...', 'Search GAP01..GAP08...')}
-                    className="h-8 px-2.5 rounded-[var(--ui-radius-xs)] text-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--text-primary)] w-52"
+                    className="h-8 px-2.5 rounded-[var(--ui-radius-xs)] text-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--text-primary)] w-full sm:w-52"
                   />
                 </div>
                 <div className="divide-y divide-[var(--border-hairline)] border border-[var(--border-hairline)] rounded-[var(--ui-radius-sm)] overflow-hidden">
@@ -988,7 +992,7 @@ export const M06RuntimeOps: React.FC = () => {
 
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
                   <label className="md:col-span-3 block space-y-1">
-                    <span className="block font-mono-tech text-[10.5px] uppercase text-[var(--text-muted)]">
+                    <span className="block font-mono-tech text-xs md:text-[11px] uppercase text-[var(--text-muted)]">
                       {bi('Từ thời điểm', 'From')}
                     </span>
                     <input
@@ -1000,7 +1004,7 @@ export const M06RuntimeOps: React.FC = () => {
                     />
                   </label>
                   <label className="md:col-span-3 block space-y-1">
-                    <span className="block font-mono-tech text-[10.5px] uppercase text-[var(--text-muted)]">
+                    <span className="block font-mono-tech text-xs md:text-[11px] uppercase text-[var(--text-muted)]">
                       {bi('Đến thời điểm', 'To')}
                     </span>
                     <input
@@ -1012,7 +1016,7 @@ export const M06RuntimeOps: React.FC = () => {
                     />
                   </label>
                   <label className="md:col-span-4 block space-y-1">
-                    <span className="block font-mono-tech text-[10.5px] uppercase text-[var(--text-muted)]">
+                    <span className="block font-mono-tech text-xs md:text-[11px] uppercase text-[var(--text-muted)]">
                       {bi('Tìm mã lỗi, cổng hoặc dịch vụ', 'Search code, port, message')}
                     </span>
                     <input
