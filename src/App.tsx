@@ -45,6 +45,9 @@ const M06RuntimeOps = lazy(() =>
 const M08LivingArchitecture = lazy(() =>
   import('./modules/M08LivingArchitecture').then((m) => ({ default: m.M08LivingArchitecture }))
 );
+const M09AssetControl = lazy(() =>
+  import('./modules/M09AssetControl').then((m) => ({ default: m.M09AssetControl }))
+);
 const M10KnowledgeWorkspace = lazy(() =>
   import('./modules/M10KnowledgeWorkspace').then((m) => ({ default: m.M10KnowledgeWorkspace }))
 );
@@ -117,8 +120,9 @@ const ControlCenterShell: React.FC = () => {
       case 'M07_VERIFICATION':
         return <M02DecisionCenter />;
       case 'M08_ARCHITECTURE':
-      case 'M09_ASSETS':
         return <M08LivingArchitecture />;
+      case 'M09_ASSETS':
+        return <M09AssetControl />;
       case 'M10_KNOWLEDGE':
         return <M10KnowledgeWorkspace />;
       case 'M11_REPORTS':
@@ -126,17 +130,15 @@ const ControlCenterShell: React.FC = () => {
       case 'M12_A2A_INSPECTOR':
         return <M12A2AInspector />;
       case 'M13_A2A_FLEET_COMMAND':
-        return <M04AiFleet />;
       case 'M14_AGENT_LIVE_TRACE':
-        return <M14AgentLiveTrace />;
+        return <M04AiFleet />;
       case 'M15_PROJECT_HUB':
         return <M15ProjectHub />;
       case 'M16_SELF_HEALTH':
         return <M16SelfHealthContract />;
       case 'M17_AI_STEWARD':
-        return <M17AiSteward />;
       case 'M18_AI_NOTES':
-        return <M18AiNotes />;
+        return <M17AiSteward />;
       default:
         return <M01ExecutiveOverview />;
     }
@@ -259,9 +261,11 @@ const ControlCenterShell: React.FC = () => {
               </div>
             </main>
 
-            {/* Zone C: Contextual Inspector & Docked Global Assistant Sidebar */}
+            {/* Zone C: Contextual Right Card Information Panel (hidden by default; Steward sidebar hidden in AI Chat) */}
             <InspectorPanel />
-            {!deepFocusMode && <StewardCompanion variant="sidebar" />}
+            {!deepFocusMode && activeModule !== 'M17_AI_STEWARD' && (
+              <StewardCompanion variant="sidebar" />
+            )}
           </div>
 
           {/* Zone D: Workspace Bottom Status Bar (hidden on mobile and in Deep Focus mode) */}
@@ -273,7 +277,7 @@ const ControlCenterShell: React.FC = () => {
       {!deepFocusMode && <MobileBottomNav />}
 
       {/* Global Overlays */}
-      <StewardCompanion variant="overlay" />
+      {activeModule !== 'M17_AI_STEWARD' && <StewardCompanion variant="overlay" />}
       <ContextualSelectionBar />
       <SettingsWorkspace />
       <AccessibilityShortcutsOverlay />

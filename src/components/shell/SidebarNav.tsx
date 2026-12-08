@@ -41,6 +41,16 @@ import {
 import { PROJECT_HUB_CHANGE_EVENT, readStoredProjectCount } from '../../data/projectHub';
 import { useAiosAdapter } from '../../state/AiosAdapterContext';
 import type { ModuleId } from '../../types/controlCenter';
+import {
+  SIDEBAR_DEFAULT,
+  SIDEBAR_MAX,
+  SIDEBAR_MIN,
+  SIDEBAR_WIDTH_STORAGE_KEY,
+  clampSidebarWidth,
+  loadStoredWidth,
+  saveStoredWidth,
+} from '../../core/layoutResize';
+import { AiSessionSidebarPane } from './AiSessionSidebarPane';
 
 function renderDomainIcon(domainId: WorkspaceDomainId, size = 18): React.ReactNode {
   switch (domainId) {
@@ -80,7 +90,49 @@ export const SidebarNav: React.FC = () => {
 
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [liveProjectCount, setLiveProjectCount] = useState<number>(() => readStoredProjectCount());
+  const [sidebarWidth, setSidebarWidth] = useState<number>(() =>
+    loadStoredWidth(SIDEBAR_WIDTH_STORAGE_KEY, SIDEBAR_DEFAULT, SIDEBAR_MIN, SIDEBAR_MAX)
+  );
+  const [isResizing, setIsResizing] = useState(false);
   const profilePopoverRef = useRef<HTMLDivElement | null>(null);
+
+  const handleResizeStart = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = sidebarWidth;
+    setIsResizing(true);
+
+    const onMove = (moveEvt: MouseEvent) => {
+      const next = clampSidebarWidth(
+        startWidth + (moveEvt.clientX - startX),
+        window.innerWidth,
+        false,
+        0
+      );
+      setSidebarWidth(next);
+    };
+
+    const onUp = (upEvt: MouseEvent) => {
+      const finalWidth = clampSidebarWidth(
+        startWidth + (upEvt.clientX - startX),
+        window.innerWidth,
+        false,
+        0
+      );
+      setSidebarWidth(finalWidth);
+      saveStoredWidth(SIDEBAR_WIDTH_STORAGE_KEY, finalWidth);
+      setIsResizing(false);
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -241,8 +293,9 @@ export const SidebarNav: React.FC = () => {
   return (
     <aside
       data-testid="ronsho-two-tier-sidebar"
-      className={`no-print hidden md:block shrink-0 border-r border-[var(--border-hairline)] transition-[width] duration-150 ${
-        collapsed ? 'w-[54px]' : 'w-[232px] xl:w-[242px]'
+      style={{ width: collapsed ? 54 : sidebarWidth }}
+      className={`no-print hidden md:block relative shrink-0 border-r border-[var(--border-hairline)] ${
+        isResizing ? 'transition-none' : 'transition-[width] duration-150'
       }`}
     >
       <div className="sticky top-0 h-screen flex bg-[var(--bg-surface)]">
@@ -397,28 +450,33 @@ export const SidebarNav: React.FC = () => {
               </button>
             </div>
 
-            {/* Global System Search Bar (Anchored inside Sidebar for entire RONSHO-CENTER) */}
-            <div className="px-2.5 pt-2.5 pb-1.5 shrink-0">
-              <button
-                type="button"
-                data-testid="sidebar-global-search"
-                onClick={() => setCommandPaletteOpen(true)}
-                aria-label="Command Palette (Ctrl+K)"
-                title={t('nav.searchPlaceholder')}
-                className="w-full h-8 px-2.5 flex items-center justify-between gap-1.5 rounded-[var(--ui-radius-sm)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors min-w-0 cursor-pointer"
-              >
-                <span className="flex items-center gap-1.5 truncate min-w-0">
-                  <SfMagnifyingGlass size={13} className="text-[var(--text-muted)] shrink-0" />
-                  <span className="truncate">{bi('Tìm toàn hệ thống...', 'Search system...')}</span>
-                </span>
-                <kbd className="font-mono-tech text-[9.5px] px-1 py-0.5 rounded-[var(--ui-radius-xs)] bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-[var(--text-muted)] shrink-0">
-                  Ctrl+K
-                </kbd>
-              </button>
-            </div>
+            {/* Global System Search Bar (hidden in AI_WORKSPACE which has Kilo session controls) */}
+            {activeDomain !== 'AI_WORKSPACE' && (
+              <div className="px-2.5 pt-2.5 pb-1.5 shrink-0">
+                <button
+                  type="button"
+                  data-testid="sidebar-global-search"
+                  onClick={() => setCommandPaletteOpen(true)}
+                  aria-label="Command Palette (Ctrl+K)"
+                  title={t('nav.searchPlaceholder')}
+                  className="w-full h-8 px-2.5 flex items-center justify-between gap-1.5 rounded-[var(--ui-radius-sm)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors min-w-0 cursor-pointer"
+                >
+                  <span className="flex items-center gap-1.5 truncate min-w-0">
+                    <SfMagnifyingGlass size={13} className="text-[var(--text-muted)] shrink-0" />
+                    <span className="truncate">{bi('Tìm toàn hệ thống...', 'Search system...')}</span>
+                  </span>
+                  <kbd className="font-mono-tech text-[9.5px] px-1 py-0.5 rounded-[var(--ui-radius-xs)] bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-[var(--text-muted)] shrink-0">
+                    Ctrl+K
+                  </kbd>
+                </button>
+              </div>
+            )}
 
-            {/* Domain Navigation Tree */}
-            <nav aria-label={t('nav.operationalModules')} className="flex-1 overflow-y-auto py-2 px-2.5 space-y-3.5">
+            {/* Domain Navigation Tree or Kilo-Style AI Session Sidebar */}
+            {activeDomain === 'AI_WORKSPACE' ? (
+              <AiSessionSidebarPane />
+            ) : (
+              <nav aria-label={t('nav.operationalModules')} className="flex-1 overflow-y-auto py-2 px-2.5 space-y-3.5">
               {/* Pinned Shortcuts (Cross-Domain) */}
               {favoriteItems.length > 0 && (
                 <div className="pb-2.5 border-b border-[var(--border-hairline)]">
@@ -552,7 +610,8 @@ export const SidebarNav: React.FC = () => {
                   ))}
                 </div>
               </div>
-            </nav>
+              </nav>
+            )}
 
             {/* Bottom Domain Status & Profile Strip — EXACT h-[92px] flush with Tier 1 footer border */}
             <div
@@ -825,6 +884,27 @@ export const SidebarNav: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Resizable Drag Handle (220px–380px, double-click resets to default) */}
+      {!collapsed && (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={bi('Kéo để thay đổi độ rộng thanh bên', 'Drag to resize sidebar')}
+          data-testid="sidebar-resize-handle"
+          onMouseDown={handleResizeStart}
+          onDoubleClick={() => {
+            setSidebarWidth(SIDEBAR_DEFAULT);
+            saveStoredWidth(SIDEBAR_WIDTH_STORAGE_KEY, SIDEBAR_DEFAULT);
+          }}
+          title={bi('Kéo co giãn · Nháy đúp để đặt lại mặc định', 'Drag to resize · Double-click to reset')}
+          className={`absolute top-0 right-0 bottom-0 w-1.5 cursor-col-resize z-20 transition-colors ${
+            isResizing
+              ? 'bg-[var(--accent-primary)]/60'
+              : 'hover:bg-[var(--accent-primary)]/35'
+          }`}
+        />
+      )}
     </aside>
   );
 };

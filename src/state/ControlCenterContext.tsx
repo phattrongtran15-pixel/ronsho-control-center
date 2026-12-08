@@ -47,11 +47,11 @@ export function resolveCanonicalModuleRoute(moduleId: ModuleId): {
   if (moduleId === 'M05_SAFETY_LOCKS') {
     return { moduleId: 'M06_RUNTIME_OPS', subTab: 'SECURITY' };
   }
-  if (moduleId === 'M09_ASSETS') {
-    return { moduleId: 'M08_ARCHITECTURE', subTab: 'ASSETS' };
+  if (moduleId === 'M13_A2A_FLEET_COMMAND' || moduleId === 'M14_AGENT_LIVE_TRACE') {
+    return { moduleId: 'M04_AI_FLEET', subTab: null };
   }
-  if (moduleId === 'M13_A2A_FLEET_COMMAND') {
-    return { moduleId: 'M04_AI_FLEET', subTab: 'A2A_COMMAND' };
+  if (moduleId === 'M18_AI_NOTES') {
+    return { moduleId: 'M17_AI_STEWARD', subTab: null };
   }
   return { moduleId, subTab: null };
 }
