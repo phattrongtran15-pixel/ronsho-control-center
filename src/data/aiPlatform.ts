@@ -696,10 +696,20 @@ export function resolveModelRoute(req: RouteModelRequest): ModelRouteDecision {
     return true;
   });
 
-  // 1. Explicit manual model request
-  if (requestedModelId && profile === 'manual') {
+  // 1. Explicit model request (honored whenever requestedModelId is explicitly provided, even if profile !== 'manual')
+  if (requestedModelId && requestedModelId.trim() && requestedModelId !== '__AUTO__') {
     const found = eligibleModels.find((m) => m.id === requestedModelId);
-    if (!found) {
+    if (found) {
+      const prov = providerById.get(found.providerId) ?? null;
+      return {
+        ok: true,
+        requestedModel: requestedModelId,
+        selectedModel: found,
+        selectedProvider: prov,
+        reason: `Explicit model selection (${prov?.displayName ?? found.providerId})`,
+      };
+    }
+    if (profile === 'manual') {
       return {
         ok: false,
         requestedModel: requestedModelId,
@@ -709,14 +719,6 @@ export function resolveModelRoute(req: RouteModelRequest): ModelRouteDecision {
         blockedReason: `Model "${requestedModelId}" chưa được bật, Provider đang tắt, hoặc vi phạm chính sách bảo mật dữ liệu.`,
       };
     }
-    const prov = providerById.get(found.providerId) ?? null;
-    return {
-      ok: true,
-      requestedModel: requestedModelId,
-      selectedModel: found,
-      selectedProvider: prov,
-      reason: `Manual selection (${prov?.displayName ?? found.providerId})`,
-    };
   }
 
   // 2. Profile-based intelligent routing

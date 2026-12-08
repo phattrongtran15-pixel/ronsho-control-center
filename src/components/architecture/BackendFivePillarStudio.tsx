@@ -477,7 +477,39 @@ export const BackendFivePillarStudio: React.FC = () => {
           </div>
         </div>
 
-        <div className="overflow-x-auto border border-[var(--border-hairline)] rounded-[var(--ui-radius-sm)]">
+        {/* Mobile Card View (< md) — zero horizontal overflow */}
+        <div className="md:hidden space-y-2.5">
+          {filteredContracts.map((c) => (
+            <div
+              key={c.id}
+              className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5 space-y-2"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-mono-tech text-[11px] text-[var(--text-muted)]">
+                    <strong className="text-[var(--text-primary)]">{c.screenCode}</strong> · {c.screenNameVi}
+                  </div>
+                  <div className="text-[14px] font-semibold text-[var(--text-primary)] mt-0.5">
+                    {locale === 'en' ? c.buttonLabelEn : c.buttonLabelVi}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedClusterId(c.clusterId)}
+                  className="shrink-0 px-2.5 py-1 rounded-lg font-mono-tech text-[11px] font-bold border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--accent-kicker)]"
+                >
+                  {c.clusterId}
+                </button>
+              </div>
+              <div className="font-mono-tech text-[11.5px] text-[var(--text-secondary)] break-all">
+                <strong className="text-[var(--accent-kicker)] mr-1">{c.method}</strong>
+                {c.endpoint}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto border border-[var(--border-hairline)] rounded-[var(--ui-radius-sm)]">
           <table className="w-full text-left border-collapse text-[12.5px] min-w-[920px]">
             <thead>
               <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11.5px] font-semibold text-[var(--text-muted)]">

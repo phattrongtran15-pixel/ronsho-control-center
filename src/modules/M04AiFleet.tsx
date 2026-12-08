@@ -670,13 +670,13 @@ export const M04AiFleet: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <label className="space-y-1 text-[12px] text-[var(--text-muted)]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+                  <label className="space-y-1 text-[12px] text-[var(--text-muted)] min-w-0 block">
                     <span className="font-semibold">{bi('Phiên nguồn', 'Source session')}</span>
                     <select
                       value={simSessionId}
                       onChange={(e) => setSimSessionId(e.target.value)}
-                      className="w-full h-9 px-2.5 rounded-[var(--ui-radius-xs)] bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[12.5px] text-[var(--text-primary)]"
+                      className="w-full max-w-full min-w-0 h-10 sm:h-9 px-2.5 rounded-[var(--ui-radius-xs)] bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[13px] sm:text-[12.5px] text-[var(--text-primary)] truncate"
                     >
                       {snapshot.sessions.map((s) => (
                         <option key={s.id} value={s.id}>

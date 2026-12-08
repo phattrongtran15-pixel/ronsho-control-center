@@ -993,7 +993,33 @@ export const M14AgentLiveTrace: React.FC = () => {
             data-testid="trace-table-container"
             className="rounded-[var(--ui-radius)] bg-[var(--bg-surface)] dark:bg-[#07080D] border border-[var(--border-hairline)] overflow-hidden shadow-[0_12px_32px_-16px_rgba(0,0,0,0.65)]"
           >
-            <div className="max-h-[720px] overflow-y-auto overflow-x-auto">
+            {/* Mobile Card List (< md) — zero horizontal overflow & readable 13px typography */}
+            <div className="md:hidden divide-y divide-[var(--border-hairline)] max-h-[680px] overflow-y-auto">
+              {filteredRecords.slice(0, 60).map((row) => (
+                <div
+                  key={row.trace_id}
+                  onClick={() => handleToggleRow(row.trace_id)}
+                  className="p-3.5 space-y-1.5 cursor-pointer hover:bg-[var(--bg-hover)]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono-tech text-[12px] font-bold text-[var(--accent-kicker)] truncate">
+                      {row.ai_source} · {row.actor_id}
+                    </span>
+                    <span className="font-mono-tech text-[11px] text-[var(--text-muted)] shrink-0">
+                      {row.status}
+                    </span>
+                  </div>
+                  <div className="text-[13px] font-medium text-[var(--text-primary)] break-words">
+                    {row.chat_name || row.trace_id}
+                  </div>
+                  <div className="font-mono-tech text-[11.5px] text-[var(--text-secondary)] truncate">
+                    {row.id_ai} · {row.permission} · {row.work_id || 'NO_WORK'}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden md:block max-h-[720px] overflow-y-auto overflow-x-auto">
               <table
                 data-testid="trace-fixed-table"
                 className="w-full min-w-[940px] table-fixed border-collapse text-left"

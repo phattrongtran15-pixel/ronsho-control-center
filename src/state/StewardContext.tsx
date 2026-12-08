@@ -927,6 +927,10 @@ export const StewardProvider: React.FC<{ children: React.ReactNode }> = ({ child
           ],
           createdAt: nowIso,
         };
+        const sickPipelines = rep.workflow_pipelines.filter(
+          (w) => w.overall_health === 'SICK' || w.overall_health === 'DEGRADED'
+        );
+        const allClear = rep.sick_count === 0 && rep.degraded_count === 0 && unknownCount === 0;
         markdownReport = [
           `## Kết quả kiểm định 5-Trụ & Nút bấm (${dataSource})`,
           `- **Tổng kiểm định**: ${totalProbes} hạng mục (${rep.button_probes.length} UI Controls + ${rep.workflow_pipelines.length} Pipelines)`,
@@ -939,7 +943,22 @@ export const StewardProvider: React.FC<{ children: React.ReactNode }> = ({ child
                   (s) => `- **[${s.health}] ${s.button_label}** (\`${s.screen_location}\`) — Endpoint: \`${s.method} ${s.endpoint}\` — ${s.detail_vi}`
                 ),
               ]
-            : ['', '> Tất cả nút bấm và hợp đồng 5-Trụ đều đang ở trạng thái **HEALTHY**.']),
+            : []),
+          ...(sickPipelines.length > 0
+            ? [
+                '',
+                '### Danh sách quy trình 5-Trụ cần khắc phục:',
+                ...sickPipelines.slice(0, 8).map(
+                  (w) => `- **[${w.overall_health}] ${w.name_vi}** (\`${w.pipeline_id}\`) — ${w.summary_vi}`
+                ),
+              ]
+            : []),
+          ...(allClear
+            ? ['', '> Tất cả nút bấm và hợp đồng 5-Trụ đều đang ở trạng thái **HEALTHY**.']
+            : [
+                '',
+                `> **Trạng thái: ACTION_REQUIRED** — còn ${rep.sick_count} mục SICK, ${rep.degraded_count} mục DEGRADED và ${unknownCount} mục UNKNOWN cần xử lý tại M16.`,
+              ]),
         ].join('\n');
       } else if (skillId === 'probe-bridge') {
         const env = await testConnection();

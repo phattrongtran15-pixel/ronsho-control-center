@@ -126,7 +126,7 @@ function classifyStewardHttpError(err: unknown): { status: number; message: stri
   ) {
     return {
       status: 503,
-      message: 'Mô hình AI tạm thời quá tải hoặc không sẵn sàng (503 UNAVAILABLE). Vui lòng thử lại sau vài giây hoặc chuyển sang B05 Free Gateway.',
+      message: 'Mô hình AI đang tạm thời quá tải hoặc không sẵn sàng (503 UNAVAILABLE). Vui lòng thử lại sau vài giây hoặc chuyển sang nhà cung cấp / model khác trong thanh Tùy chọn.',
     };
   }
   if (
@@ -138,7 +138,7 @@ function classifyStewardHttpError(err: unknown): { status: number; message: stri
   ) {
     return {
       status: 429,
-      message: 'Đã chạm giới hạn tần suất của nhà cung cấp AI (429 Rate Limit). Vui lòng chờ giây lát hoặc chuyển sang B05 Free Gateway.',
+      message: 'Đã chạm giới hạn tần suất của nhà cung cấp AI (429 Rate Limit). Vui lòng chờ giây lát hoặc chuyển sang nhà cung cấp / model khác trong thanh Tùy chọn.',
     };
   }
   if (explicitStatus && explicitStatus >= 400 && explicitStatus < 500) {
@@ -238,6 +238,9 @@ const ALLOWED_DOC_MIME_TYPES = new Set([
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '35mb' }));
+  app.get('/favicon.ico', (_req, res) => {
+    res.status(204).end();
+  });
 
   // =========================================================================
   // 1. DECISIONS API (gemini-decision-1 — zero output tokens)
@@ -1466,7 +1469,7 @@ async function startServer() {
             imageGeneration: 'UNKNOWN',
             costMetadata: 'UNKNOWN',
             availability: 'LIVE',
-            enabled: false,
+            enabled: provider.id === 'prov-ronsho-b05-free' || provider.authMethod === 'local_endpoint',
             verificationStatus: 'VERIFIED',
             sourceReference: `${urlCheck.normalizedUrl}/models`,
             isPaid: provider.isPaidCloud,

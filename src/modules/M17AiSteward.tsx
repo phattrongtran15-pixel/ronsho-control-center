@@ -597,14 +597,14 @@ export const M17AiSteward: React.FC = () => {
             </div>
 
             {/* Messages */}
-            <div ref={chatScrollRef} className="flex-1 overflow-y-auto p-5 space-y-5 min-h-[380px]">
+            <div ref={chatScrollRef} className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4 sm:space-y-5 min-h-[180px] md:min-h-[380px]">
               {activeConversation.messages.length === 0 ? (
-                <div className="max-w-2xl mx-auto py-8 space-y-5">
-                  <div className="space-y-1.5">
-                    <h2 className="font-display text-[22px] font-bold text-[var(--text-primary)]">
+                <div className="max-w-2xl mx-auto py-3 md:py-8 space-y-3.5 md:space-y-5">
+                  <div className="space-y-1">
+                    <h2 className="font-display text-[18px] md:text-[22px] font-bold text-[var(--text-primary)]">
                       Anh muốn thực hiện công việc gì?
                     </h2>
-                    <p className="text-[13.5px] text-[var(--text-secondary)] leading-relaxed">
+                    <p className="text-[13px] md:text-[13.5px] text-[var(--text-secondary)] leading-relaxed hidden sm:block">
                       Trợ lý kết nối trực tiếp dữ liệu điều hành RON-SHO, Self-Health 5-Trụ, Bộ nhớ dài hạn, Note AI và AI Platform Model Router. Mọi phán quyết T4 và kiểm chứng luôn tôn trọng chủ quyền của anh Ron.
                     </p>
                   </div>
@@ -791,8 +791,8 @@ export const M17AiSteward: React.FC = () => {
               )}
             </div>
 
-            {/* Bottom Composer matching Screenshot 1 (Auto Model + Orange Submit) */}
-            <div className="p-3.5 border-t border-[var(--border-hairline)]">
+            {/* Bottom Composer sticky above MobileBottomNav on mobile for instant 1-thumb access */}
+            <div className="sticky bottom-[60px] md:static z-20 p-3 sm:p-3.5 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]">
               <form
                 onSubmit={handleChatSubmit}
                 className="max-w-3xl mx-auto rounded-[var(--ui-radius)] border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-3 space-y-2.5 focus-within:border-[var(--accent-primary)] transition-colors"

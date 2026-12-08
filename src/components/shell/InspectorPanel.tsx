@@ -300,15 +300,15 @@ export const InspectorPanel: React.FC = () => {
   }
 
   return (
-    <div className="no-print fixed inset-0 z-50 flex flex-col justify-end md:flex-row md:justify-end">
+    <div className="no-print fixed inset-x-0 bottom-0 top-[52px] md:top-12 z-40 flex flex-col justify-end md:flex-row md:justify-end">
       <div
-        className="fixed inset-0 bg-black/65"
+        className="fixed inset-x-0 bottom-0 top-[52px] md:top-12 bg-black/65"
         onClick={() => setInspectorOpen(false)}
         aria-hidden="true"
       />
       <aside
         aria-label={bi('Chi tiết & Đối chiếu', 'Context Inspector')}
-        className="relative z-10 w-full h-[88vh] md:h-full md:w-[400px] md:max-w-[92vw] border-t md:border-t-0 md:border-l border-[var(--border-strong)] shadow-2xl"
+        className="relative z-10 w-full h-[84vh] md:h-full md:w-[400px] md:max-w-[92vw] border-t md:border-t-0 md:border-l border-[var(--border-strong)] shadow-2xl"
       >
         {body}
       </aside>

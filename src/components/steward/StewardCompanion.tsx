@@ -293,7 +293,7 @@ export const StewardCompanion: React.FC<StewardCompanionProps> = ({ variant }) =
   } else {
     // overlay variant renders the minimized orb, floating card, or <lg fallback for sidebar mode
     if (dockMode === 'closed') {
-      if (activeModule === 'M17_AI_STEWARD') return null;
+      if (activeModule === 'M17_AI_STEWARD' || activeModule === 'M18_AI_NOTES') return null;
       return (
         <button
           type="button"
@@ -1049,7 +1049,7 @@ export const StewardCompanion: React.FC<StewardCompanionProps> = ({ variant }) =
   return (
     <div
       data-testid="steward-floating-shell"
-      className={`no-print fixed right-4 sm:right-5 bottom-14 md:bottom-11 z-40 w-[min(420px,calc(100vw-2rem))] h-[min(640px,calc(100vh-6rem))] rounded-[var(--ui-radius)] border border-[var(--border-strong)] shadow-2xl overflow-hidden ${
+      className={`no-print fixed right-4 sm:right-5 bottom-[72px] md:bottom-11 z-50 w-[min(420px,calc(100vw-2rem))] h-[min(640px,calc(100vh-7rem))] rounded-[var(--ui-radius)] border border-[var(--border-strong)] shadow-2xl overflow-hidden ${
         dockMode === 'sidebar' ? 'lg:hidden' : ''
       }`}
     >

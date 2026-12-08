@@ -73,7 +73,10 @@ export const StewardModelBar: React.FC<StewardModelBarProps> = ({
   );
 
   const providerModels = useMemo(
-    () => models.filter((m) => m.providerId === effectiveProviderId && m.enabled),
+    () =>
+      models.filter(
+        (m) => m.providerId === effectiveProviderId && m.enabled && m.modelType !== 'embedding'
+      ),
     [models, effectiveProviderId]
   );
 
@@ -214,7 +217,7 @@ export const StewardModelBar: React.FC<StewardModelBarProps> = ({
       {optionsOpen && (
         <div
           data-testid="steward-options-panel"
-          className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 space-y-3"
+          className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 pb-20 md:pb-3 space-y-3"
         >
           {/* Routing Profile */}
           <div className="space-y-1.5">
