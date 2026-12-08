@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { RefreshCw, SlidersHorizontal, Wifi } from 'lucide-react';
+import { Pencil, Plus, RefreshCw, SlidersHorizontal, Wifi } from 'lucide-react';
 import { useSteward } from '../../state/StewardContext';
 import type { ModelSelectionProfile } from '../../data/aiPlatform';
+import { StewardProviderQuickForm } from './StewardProviderQuickForm';
 
 const PROFILE_OPTIONS: Array<{ id: ModelSelectionProfile; label: string }> = [
   { id: 'auto', label: 'Tự động (Auto)' },
@@ -35,10 +36,13 @@ export const StewardModelBar: React.FC<StewardModelBarProps> = ({
     testProviderConnection,
     discoverProviderModels,
     updateRoutingPolicy,
+    upsertProvider,
+    removeProvider,
     platformSaving,
   } = useSteward();
 
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [providerFormMode, setProviderFormMode] = useState<'closed' | 'add' | 'edit'>('closed');
   const [actionBusy, setActionBusy] = useState<'test' | 'discover' | null>(null);
   const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
 
@@ -330,7 +334,25 @@ export const StewardModelBar: React.FC<StewardModelBarProps> = ({
               <div className="text-[11.5px] font-mono-tech text-[var(--text-muted)] truncate">
                 {effectiveProvider.baseUrl || effectiveProvider.adapterType}
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="steward-add-provider-btn"
+                  onClick={() => setProviderFormMode(providerFormMode === 'add' ? 'closed' : 'add')}
+                  className="h-8 px-2.5 rounded-lg border border-[var(--accent-primary)]/45 bg-[var(--accent-primary)]/10 text-[var(--accent-kicker)] hover:bg-[var(--accent-primary)]/20 text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Thêm nhà cung cấp</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="steward-edit-provider-btn"
+                  onClick={() => setProviderFormMode(providerFormMode === 'edit' ? 'closed' : 'edit')}
+                  className="h-8 px-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--accent-primary)] text-[12px] font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                  <span>Sửa</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => void handleTestProvider()}
@@ -351,6 +373,21 @@ export const StewardModelBar: React.FC<StewardModelBarProps> = ({
                 </button>
               </div>
             </div>
+          )}
+
+          {providerFormMode !== 'closed' && (
+            <StewardProviderQuickForm
+              initialProvider={providerFormMode === 'edit' ? effectiveProvider : null}
+              saving={platformSaving}
+              onSave={upsertProvider}
+              onDelete={removeProvider}
+              onClose={() => setProviderFormMode('closed')}
+              onSavedSuccess={(savedId, msg) => {
+                setProviderFormMode('closed');
+                if (savedId) setSelectedProviderId(savedId);
+                setStatusFeedback(msg);
+              }}
+            />
           )}
 
           {statusFeedback && (
