@@ -205,22 +205,30 @@ def classify(probe: Probe, scope: str, mut_delta: int, base_rate: int, before: d
     return "NO_EFFECT"
 
 
-def interact_control(page: Page, item: dict) -> tuple[bool, str]:
+def interact_control(page: Page, scope: str, item: dict) -> tuple[bool, str]:
     loc = page.locator("[data-robot-target='1']").first
-    try:
-        if loc.is_disabled():
-            return True, "SKIP_DISABLED"
-        if item["tag"] == "select":
-            opts = loc.locator("option").count()
-            if opts < 2:
-                return True, "SKIP_SINGLE_OPTION"
-            cur = loc.evaluate("el => el.selectedIndex")
-            loc.select_option(index=1 if cur == 0 else 0, timeout=4000)
+    for attempt in range(2):
+        try:
+            if loc.count() == 0:
+                if attempt == 0 and page.evaluate(FIND_JS, [scope, item["label"], item["nth"]]):
+                    continue
+                return True, "NOT_FOUND_AFTER_RELOAD"
+            if loc.is_disabled(timeout=4000):
+                return True, "SKIP_DISABLED"
+            if item["tag"] == "select":
+                opts = loc.locator("option").count()
+                if opts < 2:
+                    return True, "SKIP_SINGLE_OPTION"
+                cur = loc.evaluate("el => el.selectedIndex")
+                loc.select_option(index=1 if cur == 0 else 0, timeout=4000)
+                return True, ""
+            loc.click(timeout=4000)
             return True, ""
-        loc.click(timeout=4000)
-        return True, ""
-    except Exception as exc:  # noqa: BLE001
-        return False, str(exc).splitlines()[0][:160]
+        except Exception as exc:  # noqa: BLE001
+            if attempt == 0 and loc.count() == 0 and page.evaluate(FIND_JS, [scope, item["label"], item["nth"]]):
+                continue
+            return False, str(exc).splitlines()[0][:160]
+    return True, "NOT_FOUND_AFTER_RELOAD"
 
 
 def click_one(page: Page, probe: Probe, scope: str, item: dict, base_rate: int) -> dict:
@@ -233,15 +241,22 @@ def click_one(page: Page, probe: Probe, scope: str, item: dict, base_rate: int) 
     probe.reset()
     before = page.evaluate(UI_STATE_JS)
     mut_before = page.evaluate("window.__mut")
-    ok, detail = interact_control(page, item)
+    pages_before = len(page.context.pages)
+    ok, detail = interact_control(page, scope, item)
     if not ok:
         return {**item, "result": "CLICK_BLOCKED", "detail": detail}
-    if detail.startswith("SKIP_"):
+    if detail.startswith("SKIP_") or detail == "NOT_FOUND_AFTER_RELOAD":
         return {**item, "result": detail}
     page.wait_for_timeout(700)
+    opened_new_tab = len(page.context.pages) > pages_before
+    for extra_page in list(page.context.pages)[pages_before:]:
+        try:
+            extra_page.close()
+        except Exception:  # noqa: BLE001
+            pass
     after = page.evaluate(UI_STATE_JS)
     mut_delta = page.evaluate("window.__mut") - mut_before
-    result = classify(probe, scope, mut_delta, base_rate, before, after)
+    result = "OK_NEW_TAB" if opened_new_tab and not probe.errors and not probe.bad else classify(probe, scope, mut_delta, base_rate, before, after)
     return {
         **item,
         "result": result,
@@ -285,7 +300,7 @@ def run_sidebar(page: Page, probe: Probe, base: str, out: Path, live: bool) -> d
     results = []
     for item in items:
         lbl = item["label"]
-        need_alt = "Overview" in lbl or "Home" in lbl or lbl == "SYS"
+        need_alt = "Overview" in lbl or "Home" in lbl or lbl in ("SYS", "RONSHO-CENTER")
         start_mod = "M08_ARCHITECTURE" if need_alt else "M01_EXECUTIVE"
         open_page(page, base, start_mod, live)
         test_item = {**item, "active": False} if need_alt else item

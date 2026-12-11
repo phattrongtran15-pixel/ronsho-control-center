@@ -17,6 +17,7 @@ import {
   makeTruthMetric,
   normalizeBridgeBaseUrl,
   normalizeWorkStatus,
+  shouldDefaultToLiveMode,
   shouldUseSameOriginProxy,
 } from './aiosAdapter';
 
@@ -479,4 +480,26 @@ test('LiveBridgeAiosAdapter awaits real write receipts for decisions, work statu
   assert.ok(calls[1].url.endsWith('/works/WRK-01a25016/status'));
   assert.ok(calls[2].url.endsWith('/a2a/tasks/TASK-901/cancel'));
   assert.ok(calls[3].url.endsWith('/a2a/dlq/DLQ-01/retry'));
+});
+
+test('GD2: shouldDefaultToLiveMode enables LIVE on :3000/:8451, localhost, and Tailscale; Radar MOCK avoids false SICK', async () => {
+  assert.equal(shouldDefaultToLiveMode({ hostname: '127.0.0.1', port: '3000' }), true);
+  assert.equal(shouldDefaultToLiveMode({ hostname: '192.168.1.50', port: '3000' }), true);
+  assert.equal(shouldDefaultToLiveMode({ hostname: '192.168.1.50', port: '8451' }), true);
+  assert.equal(shouldDefaultToLiveMode({ hostname: 'ronaios.tailf358c7.ts.net', port: '' }), true);
+  assert.equal(shouldDefaultToLiveMode({ hostname: 'example.com', port: '443' }), false);
+  assert.equal(shouldDefaultToLiveMode(null), false);
+
+  const mock = new MockAiosAdapter();
+  const report = await mock.runSelfDiagnostics(300);
+  const obsPipeline = report.workflow_pipelines.find((p) => p.pipeline_id === 'WF-RUNTIME-OBS');
+  assert.ok(obsPipeline);
+  assert.equal(
+    obsPipeline.steps.some((s) => s.health === 'SICK'),
+    false
+  );
+  assert.equal(
+    obsPipeline.steps.some((s) => s.health === 'DEGRADED' && /MOCK|chưa phản hồi/i.test(s.detail_vi)),
+    true
+  );
 });

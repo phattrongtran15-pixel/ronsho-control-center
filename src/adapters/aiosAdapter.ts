@@ -2555,7 +2555,7 @@ export class LiveBridgeAiosAdapter implements AiosDataAdapter {
  * ============================================================================ */
 
 export function shouldDefaultToLiveMode(
-  locationLike?: { protocol?: string; hostname?: string } | null
+  locationLike?: { protocol?: string; hostname?: string; port?: string } | null
 ): boolean {
   const loc =
     locationLike !== undefined
@@ -2565,9 +2565,11 @@ export function shouldDefaultToLiveMode(
         : null;
   if (!loc || !loc.hostname) return false;
   const host = loc.hostname.toLowerCase();
+  const port = (loc.port ?? '').trim();
+  const isControlPort = port === '3000' || port === '8451';
   const isLocalHost = host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
   const isTailscaleHost = host.endsWith('.ts.net');
-  return isLocalHost || isTailscaleHost;
+  return isControlPort || isLocalHost || isTailscaleHost;
 }
 
 export function getDefaultBridgeConfig(): AiosBridgeConfig {

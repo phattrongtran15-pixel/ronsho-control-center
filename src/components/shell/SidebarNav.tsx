@@ -855,6 +855,7 @@ export const SidebarNav: React.FC = () => {
           {profileMenuOpen && (
             <div
               role="dialog"
+              aria-modal="false"
               aria-label={bi('Tiện ích nhanh', 'Quick Utilities')}
               data-testid="sidebar-settings-menu"
               className="fixed bottom-14 left-3 w-[248px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] rounded-[var(--ui-radius-sm)] shadow-2xl z-50 overflow-hidden"
