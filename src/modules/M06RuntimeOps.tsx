@@ -49,7 +49,7 @@ export const M06RuntimeOps: React.FC = () => {
     <SystemThreeBandPage
       testId="module-m06-runtime-ops"
       code="SYS-M2"
-      topModel="Mission Control"
+      topModel="Work Control"
       title="Hạ tầng & Runtime Ops"
       subtitle="Giám sát tức thì các cổng dịch vụ, sự cố hạ tầng cần xử lý và bảng khóa file an ninh."
       headerActions={

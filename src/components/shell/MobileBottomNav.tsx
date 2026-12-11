@@ -1,7 +1,7 @@
 import React from 'react';
 import { Database, Globe, LogOut, X } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
-import { MODULE_CATALOG, useControlCenter } from '../../state/ControlCenterContext';
+import { useControlCenter } from '../../state/ControlCenterContext';
 import { useSettings } from '../../state/SettingsContext';
 import { useAuth } from '../../state/AuthContext';
 import {
@@ -12,18 +12,13 @@ import {
 } from '../icons/AppleSymbols';
 import type { ModuleId } from '../../types/controlCenter';
 
-const MORE_MODULE_IDS: ModuleId[] = [
-  'M02_DECISIONS',
-  'M03_WORK',
-  'M06_RUNTIME_OPS',
-  'M08_ARCHITECTURE',
-  'M18_AI_NOTES',
-  'M04_AI_FLEET',
-  'M12_A2A_INSPECTOR',
-  'M14_AGENT_LIVE_TRACE',
-  'M10_KNOWLEDGE',
-  'M11_REPORTS',
+const MORE_SYSTEM_MODULES: { id: ModuleId; code: string; vi: string; en: string }[] = [
+  { id: 'M09_ASSETS', code: 'SYS-03', vi: 'Asset Control', en: 'Asset Control' },
+  { id: 'M16_SELF_HEALTH', code: 'SYS-04', vi: 'Radar Center', en: 'Radar Center' },
+  { id: 'M08_ARCHITECTURE', code: 'SYS-05', vi: 'Master Architecture', en: 'Master Architecture' },
 ];
+
+const MORE_MODULE_IDS: ModuleId[] = MORE_SYSTEM_MODULES.map((m) => m.id);
 
 export const MobileBottomNav: React.FC = () => {
   const { locale, toggleLocale, t, bi } = useI18n();
@@ -42,11 +37,17 @@ export const MobileBottomNav: React.FC = () => {
   const setMoreOpen = setMobileNavOpen;
 
   const isMoreActive = MORE_MODULE_IDS.includes(activeModule);
+  const openDecisionCount = snapshot.decisions.length;
+  const isMissionActive =
+    activeModule === 'M03_WORK' ||
+    activeModule === 'M02_DECISIONS' ||
+    activeModule === 'M07_VERIFICATION';
 
   const tabs: {
     id: string;
     label: string;
     icon: React.ReactNode;
+    badge?: number;
     active: boolean;
     onClick: () => void;
   }[] = [
@@ -61,10 +62,21 @@ export const MobileBottomNav: React.FC = () => {
       },
     },
     {
+      id: 'mission',
+      label: bi('Mission', 'Mission'),
+      icon: renderAppleModuleIcon('M03_WORK', 19),
+      badge: openDecisionCount > 0 ? openDecisionCount : undefined,
+      active: isMissionActive,
+      onClick: () => {
+        setMoreOpen(false);
+        navigate('M03_WORK');
+      },
+    },
+    {
       id: 'ai',
       label: bi('AI Chat', 'AI Chat'),
       icon: renderAppleModuleIcon('M17_AI_STEWARD', 19),
-      active: activeModule === 'M17_AI_STEWARD',
+      active: activeModule === 'M17_AI_STEWARD' || activeModule === 'M18_AI_NOTES',
       onClick: () => {
         setMoreOpen(false);
         navigate('M17_AI_STEWARD');
@@ -74,20 +86,13 @@ export const MobileBottomNav: React.FC = () => {
       id: 'projects',
       label: bi('Dự án', 'Projects'),
       icon: renderAppleModuleIcon('M15_PROJECT_HUB', 19),
-      active: activeModule === 'M15_PROJECT_HUB',
+      active:
+        activeModule === 'M15_PROJECT_HUB' ||
+        activeModule === 'M10_KNOWLEDGE' ||
+        activeModule === 'M11_REPORTS',
       onClick: () => {
         setMoreOpen(false);
         navigate('M15_PROJECT_HUB');
-      },
-    },
-    {
-      id: 'health',
-      label: bi('Sức khỏe', 'Health'),
-      icon: renderAppleModuleIcon('M16_SELF_HEALTH', 19),
-      active: activeModule === 'M16_SELF_HEALTH',
-      onClick: () => {
-        setMoreOpen(false);
-        navigate('M16_SELF_HEALTH');
       },
     },
     {
@@ -113,11 +118,14 @@ export const MobileBottomNav: React.FC = () => {
             role="dialog"
             aria-modal="true"
             aria-label={t('mobile.moreTitle')}
-            className="relative z-10 bg-[var(--bg-surface)] border-t border-[var(--border-strong)] max-h-[82vh] flex flex-col pb-[calc(64px+env(safe-area-inset-bottom))]"
+            className="relative z-10 bg-[var(--bg-surface)] border-t border-[var(--border-strong)] rounded-t-2xl max-h-[82vh] flex flex-col pb-[calc(64px+env(safe-area-inset-bottom))]"
           >
-            <div className="px-4 h-12 border-b border-[var(--border-hairline)] flex items-center justify-between">
+            <div className="pt-2 flex justify-center">
+              <span className="w-10 h-1 rounded-full bg-[var(--border-strong)]" />
+            </div>
+            <div className="px-4 h-11 border-b border-[var(--border-hairline)] flex items-center justify-between">
               <span className="font-mono-tech text-[11px] font-bold tracking-[0.12em] uppercase text-[var(--accent-kicker)]">
-                {t('mobile.moreTitle')}
+                {bi('Control System & Tiện ích', 'Control System & Utilities')}
               </span>
               <button
                 type="button"
@@ -130,20 +138,19 @@ export const MobileBottomNav: React.FC = () => {
             </div>
 
             <div className="overflow-y-auto p-3 space-y-4">
-              {/* Remaining 7 Modules (ordered by 4-cluster taxonomy) */}
+              {/* Remaining System Top Models (SYS-03, SYS-04, SYS-05) */}
               <div className="grid grid-cols-1 gap-1.5">
-                {MORE_MODULE_IDS.map((moduleId) => {
-                  const meta = MODULE_CATALOG.find((m) => m.id === moduleId)!;
-                  const active = activeModule === moduleId;
+                {MORE_SYSTEM_MODULES.map((item) => {
+                  const active = activeModule === item.id;
                   return (
                     <button
-                      key={moduleId}
+                      key={item.id}
                       type="button"
                       onClick={() => {
                         setMoreOpen(false);
-                        navigate(moduleId);
+                        navigate(item.id);
                       }}
-                      className={`min-h-[46px] px-3.5 py-2.5 flex items-center justify-between gap-3 border text-left transition-colors ${
+                      className={`min-h-[48px] px-3.5 py-2.5 rounded-xl flex items-center justify-between gap-3 border text-left transition-colors ${
                         active
                           ? 'bg-[var(--bg-elevated)] border-[var(--accent-primary)] text-[var(--text-primary)] font-semibold'
                           : 'bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-primary)]'
@@ -157,13 +164,13 @@ export const MobileBottomNav: React.FC = () => {
                               : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-hairline)]'
                           }`}
                         >
-                          {renderAppleModuleIcon(moduleId, 15)}
+                          {renderAppleModuleIcon(item.id, 15)}
                         </span>
                         <span className="truncate text-[14px]">
                           <span className="font-mono-tech text-[11px] text-[var(--accent-kicker)] mr-2">
-                            {meta.domainId}
+                            {item.code}
                           </span>
-                          {t(`mod.${moduleId}.short`)}
+                          {bi(item.vi, item.en)}
                         </span>
                       </span>
                     </button>
@@ -279,7 +286,14 @@ export const MobileBottomNav: React.FC = () => {
                   style={{ backgroundColor: 'var(--accent-primary)' }}
                 />
               )}
-              <span className={tab.active ? 'text-[var(--accent-primary)]' : ''}>{tab.icon}</span>
+              <span className={`relative ${tab.active ? 'text-[var(--accent-primary)]' : ''}`}>
+                {tab.icon}
+                {tab.badge !== undefined && (
+                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[var(--data-coral)] text-white text-[9.5px] font-bold font-mono-tech leading-none inline-flex items-center justify-center shadow-sm">
+                    {tab.badge > 99 ? '99+' : tab.badge}
+                  </span>
+                )}
+              </span>
               <span className="text-[11.5px] font-medium truncate max-w-full">
                 {tab.label}
               </span>

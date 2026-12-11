@@ -41,14 +41,17 @@ export function resolveCanonicalModuleRoute(moduleId: ModuleId): {
   moduleId: ModuleId;
   subTab: string | null;
 } {
-  if (moduleId === 'M07_VERIFICATION') {
-    return { moduleId: 'M02_DECISIONS', subTab: 'GP07' };
+  if (moduleId === 'M02_DECISIONS' || moduleId === 'M07_VERIFICATION') {
+    return { moduleId: 'M03_WORK', subTab: moduleId === 'M07_VERIFICATION' ? 'GP07' : 'DECISIONS' };
   }
-  if (moduleId === 'M05_SAFETY_LOCKS') {
-    return { moduleId: 'M06_RUNTIME_OPS', subTab: 'SECURITY' };
-  }
-  if (moduleId === 'M13_A2A_FLEET_COMMAND' || moduleId === 'M14_AGENT_LIVE_TRACE') {
-    return { moduleId: 'M04_AI_FLEET', subTab: null };
+  if (
+    moduleId === 'M04_AI_FLEET' ||
+    moduleId === 'M05_SAFETY_LOCKS' ||
+    moduleId === 'M06_RUNTIME_OPS' ||
+    moduleId === 'M12_A2A_INSPECTOR' ||
+    moduleId === 'M13_A2A_FLEET_COMMAND'
+  ) {
+    return { moduleId: 'M16_SELF_HEALTH', subTab: null };
   }
   if (moduleId === 'M18_AI_NOTES') {
     return { moduleId: 'M17_AI_STEWARD', subTab: null };

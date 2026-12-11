@@ -30,17 +30,8 @@ import { StewardProvider } from './state/StewardContext';
 import { StewardCompanion } from './components/steward/StewardCompanion';
 import { ContextualSelectionBar } from './components/steward/ContextualSelectionBar';
 
-const M02DecisionCenter = lazy(() =>
-  import('./modules/M02DecisionCenter').then((m) => ({ default: m.M02DecisionCenter }))
-);
 const M03WorkControl = lazy(() =>
   import('./modules/M03WorkControl').then((m) => ({ default: m.M03WorkControl }))
-);
-const M04AiFleet = lazy(() =>
-  import('./modules/M04AiFleet').then((m) => ({ default: m.M04AiFleet }))
-);
-const M06RuntimeOps = lazy(() =>
-  import('./modules/M06RuntimeOps').then((m) => ({ default: m.M06RuntimeOps }))
 );
 const M08LivingArchitecture = lazy(() =>
   import('./modules/M08LivingArchitecture').then((m) => ({ default: m.M08LivingArchitecture }))
@@ -54,11 +45,8 @@ const M10KnowledgeWorkspace = lazy(() =>
 const M11ReportStudio = lazy(() =>
   import('./modules/M11ReportStudio').then((m) => ({ default: m.M11ReportStudio }))
 );
-const M12A2AInspector = lazy(() =>
-  import('./modules/M12A2AInspector').then((m) => ({ default: m.M12A2AInspector }))
-);
-const M14AgentLiveTrace = lazy(() =>
-  import('./modules/M14AgentLiveTrace').then((m) => ({ default: m.M14AgentLiveTrace }))
+const M14NativeLiveTrace = lazy(() =>
+  import('./modules/M14NativeLiveTrace').then((m) => ({ default: m.M14NativeLiveTrace }))
 );
 const M15ProjectHub = lazy(() =>
   import('./modules/M15ProjectHub').then((m) => ({ default: m.M15ProjectHub }))
@@ -68,9 +56,6 @@ const M16SelfHealthContract = lazy(() =>
 );
 const M17AiSteward = lazy(() =>
   import('./modules/M17AiSteward').then((m) => ({ default: m.M17AiSteward }))
-);
-const M18AiNotes = lazy(() =>
-  import('./modules/M18AiNotes').then((m) => ({ default: m.M18AiNotes }))
 );
 
 const ControlCenterShell: React.FC = () => {
@@ -90,6 +75,19 @@ const ControlCenterShell: React.FC = () => {
 
   const { settings } = useSettings();
   const currentMeta = getModuleMeta(activeModule);
+  const isSystemGridModule =
+    activeModule === 'M01_EXECUTIVE' ||
+    activeModule === 'M02_DECISIONS' ||
+    activeModule === 'M03_WORK' ||
+    activeModule === 'M07_VERIFICATION' ||
+    activeModule === 'M09_ASSETS' ||
+    activeModule === 'M04_AI_FLEET' ||
+    activeModule === 'M05_SAFETY_LOCKS' ||
+    activeModule === 'M06_RUNTIME_OPS' ||
+    activeModule === 'M12_A2A_INSPECTOR' ||
+    activeModule === 'M13_A2A_FLEET_COMMAND' ||
+    activeModule === 'M16_SELF_HEALTH' ||
+    activeModule === 'M08_ARCHITECTURE';
 
   const prevIndexRef = useRef<number>(getCanonicalModuleIndex(activeModule));
   const currentIndex = getCanonicalModuleIndex(activeModule);
@@ -98,6 +96,13 @@ const ControlCenterShell: React.FC = () => {
   useEffect(() => {
     prevIndexRef.current = currentIndex;
   }, [currentIndex]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('sys-grid-proximity', isSystemGridModule);
+    return () => {
+      document.documentElement.classList.remove('sys-grid-proximity');
+    };
+  }, [isSystemGridModule]);
 
   const effectiveTx = resolveEffectiveTransition(settings.pageTransition, settings.reducedMotion);
   const txPreset = getTransitionPreset(effectiveTx);
@@ -109,33 +114,28 @@ const ControlCenterShell: React.FC = () => {
       case 'M01_EXECUTIVE':
         return <M01ExecutiveOverview />;
       case 'M02_DECISIONS':
-        return <M02DecisionCenter />;
       case 'M03_WORK':
-        return <M03WorkControl />;
-      case 'M04_AI_FLEET':
-        return <M04AiFleet />;
-      case 'M05_SAFETY_LOCKS':
-      case 'M06_RUNTIME_OPS':
-        return <M06RuntimeOps />;
       case 'M07_VERIFICATION':
-        return <M02DecisionCenter />;
-      case 'M08_ARCHITECTURE':
-        return <M08LivingArchitecture />;
+        return <M03WorkControl />;
       case 'M09_ASSETS':
         return <M09AssetControl />;
+      case 'M04_AI_FLEET':
+      case 'M05_SAFETY_LOCKS':
+      case 'M06_RUNTIME_OPS':
+      case 'M12_A2A_INSPECTOR':
+      case 'M13_A2A_FLEET_COMMAND':
+      case 'M16_SELF_HEALTH':
+        return <M16SelfHealthContract />;
+      case 'M14_AGENT_LIVE_TRACE':
+        return <M14NativeLiveTrace />;
+      case 'M08_ARCHITECTURE':
+        return <M08LivingArchitecture />;
       case 'M10_KNOWLEDGE':
         return <M10KnowledgeWorkspace />;
       case 'M11_REPORTS':
         return <M11ReportStudio />;
-      case 'M12_A2A_INSPECTOR':
-        return <M12A2AInspector />;
-      case 'M13_A2A_FLEET_COMMAND':
-      case 'M14_AGENT_LIVE_TRACE':
-        return <M04AiFleet />;
       case 'M15_PROJECT_HUB':
         return <M15ProjectHub />;
-      case 'M16_SELF_HEALTH':
-        return <M16SelfHealthContract />;
       case 'M17_AI_STEWARD':
       case 'M18_AI_NOTES':
         return <M17AiSteward />;
@@ -197,10 +197,16 @@ const ControlCenterShell: React.FC = () => {
           <div className="flex-1 flex min-w-0">
             {/* Main Workspace (expands to full-screen width in Deep Focus mode) */}
             <main className="flex-1 min-w-0 flex flex-col">
-              {/* Workspace Scrollable Body (airy Notion/Linear padding; pb-24 on mobile to clear Bottom Nav Bar) */}
+              {/* Workspace Scrollable Body (System Grid modules flush 0px on md+ to align 1:2:2:6:6:6 with Sidebar) */}
               <div
-                className={`flex-1 w-full max-w-[1440px] mx-auto min-w-0 px-3.5 sm:px-6 lg:px-8 pt-3 sm:pt-5 ${
-                  deepFocusMode ? 'pb-10' : 'pb-24 md:pb-10'
+                className={`flex-1 w-full min-w-0 ${
+                  isSystemGridModule
+                    ? 'max-w-none px-3.5 pt-3 pb-24 md:px-0 md:pt-0 md:pb-0'
+                    : `${
+                        activeModule === 'M14_AGENT_LIVE_TRACE' ? 'max-w-[1800px]' : 'max-w-[1440px]'
+                      } mx-auto px-3.5 sm:px-6 lg:px-8 pt-3 sm:pt-5 ${
+                        deepFocusMode ? 'pb-10' : 'pb-24 md:pb-10'
+                      }`
                 }`}
               >
                 {snapshot.meta.lastError && (

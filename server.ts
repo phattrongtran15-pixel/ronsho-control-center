@@ -886,6 +886,95 @@ async function startServer() {
     };
   }
 
+  // =========================================================================
+  // 7C. SAME-ORIGIN NATIVE BRIDGE PASS-THROUGH (/traces, /health, /control-tower)
+  // Streams HTML, JSON, binary GIF/JPG incidents, and LIVE SSE without buffering
+  // so Agent Live Trace v2.9.2 & Work Command Center run natively inside :3000.
+  // =========================================================================
+  const proxyNativeBridge = (mountPrefix: string) => {
+    app.use(mountPrefix, (req, res) => {
+      const upstreamPath = `${mountPrefix}${req.url}`;
+      const forwardHeaders: Record<string, string | string[]> = {};
+      for (const [k, v] of Object.entries(req.headers)) {
+        if (!v) continue;
+        const lower = k.toLowerCase();
+        if (lower === 'host' || lower === 'connection' || lower === 'content-length') continue;
+        forwardHeaders[k] = v;
+      }
+
+      const method = req.method.toUpperCase();
+      const hasJsonBody =
+        method !== 'GET' &&
+        method !== 'HEAD' &&
+        req.body !== undefined &&
+        (typeof req.body === 'string' || Object.keys(req.body ?? {}).length > 0);
+      const serializedBody = hasJsonBody
+        ? typeof req.body === 'string'
+          ? req.body
+          : JSON.stringify(req.body)
+        : null;
+      if (serializedBody !== null) {
+        forwardHeaders['content-type'] = 'application/json';
+        forwardHeaders['content-length'] = String(Buffer.byteLength(serializedBody));
+      }
+
+      const proxyReq = http.request(
+        {
+          hostname: '127.0.0.1',
+          port: 8001,
+          path: upstreamPath,
+          method,
+          headers: forwardHeaders,
+        },
+        (proxyRes) => {
+          const outHeaders: Record<string, string | string[]> = {};
+          for (const [k, v] of Object.entries(proxyRes.headers)) {
+            if (v === undefined) continue;
+            const lower = k.toLowerCase();
+            if (lower === 'x-frame-options' || lower === 'transfer-encoding') continue;
+            outHeaders[k] = v;
+          }
+          const isSse = String(proxyRes.headers['content-type'] ?? '').includes('text/event-stream');
+          if (isSse) {
+            outHeaders['cache-control'] = 'no-cache, no-transform';
+            outHeaders['x-accel-buffering'] = 'no';
+          }
+          res.writeHead(proxyRes.statusCode ?? 502, outHeaders);
+          if (isSse && typeof (res as unknown as { flushHeaders?: () => void }).flushHeaders === 'function') {
+            (res as unknown as { flushHeaders: () => void }).flushHeaders();
+          }
+          proxyRes.pipe(res);
+        }
+      );
+
+      proxyReq.on('error', (err) => {
+        if (!res.headersSent) {
+          res.status(502).json({
+            ok: false,
+            error: `Không thể kết nối Bridge :8001 cho ${upstreamPath}: ${formatErrorMessage(err)}`,
+          });
+        } else {
+          res.end();
+        }
+      });
+
+      req.on('close', () => {
+        if (!res.writableEnded) {
+          proxyReq.destroy();
+        }
+      });
+
+      if (serializedBody !== null) {
+        proxyReq.write(serializedBody);
+      }
+      proxyReq.end();
+    });
+  };
+
+  proxyNativeBridge('/traces');
+  proxyNativeBridge('/health');
+  proxyNativeBridge('/control-tower');
+
   app.use('/api/aios-proxy', async (req, res) => {
     const method = req.method.toUpperCase();
     if (!AIOS_PROXY_ALLOWED_METHODS.has(method)) {
@@ -929,6 +1018,12 @@ async function startServer() {
     if (apiKey) forwardHeaders['X-API-Key'] = apiKey;
     const authHeader = req.header('authorization')?.trim();
     if (authHeader) forwardHeaders['Authorization'] = authHeader;
+    const actorHeader = req.header('x-ron-actor-id')?.trim();
+    if (actorHeader) forwardHeaders['X-RON-ACTOR-ID'] = actorHeader;
+    const workHeader = req.header('x-ron-work-id')?.trim();
+    if (workHeader) forwardHeaders['X-RON-WORK-ID'] = workHeader;
+    const sessionHeader = req.header('x-ron-session-id')?.trim();
+    if (sessionHeader) forwardHeaders['X-RON-SESSION-ID'] = sessionHeader;
 
     const hasBody = method !== 'GET' && req.body !== undefined && Object.keys(req.body ?? {}).length > 0;
     if (hasBody) {
@@ -2319,8 +2414,20 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    app.use(
+      express.static(distDir, {
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('index.html')) {
+            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+          }
+        },
+      })
+    );
+    app.get('/assets/*', (_req, res) => {
+      res.status(404).end('Asset not found');
+    });
     app.get('*', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }

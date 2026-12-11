@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Activity,
   Bot,
@@ -89,6 +89,7 @@ export const SettingsWorkspace: React.FC = () => {
     updateEndpointUrl,
     resetAllSettings,
     exportConfigJson,
+    importConfigJson,
     clearLocalCache,
   } = useSettings();
   const {
@@ -106,6 +107,7 @@ export const SettingsWorkspace: React.FC = () => {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [previewNonce, setPreviewNonce] = useState(0);
+  const importFileRef = useRef<HTMLInputElement | null>(null);
 
   const initials = useMemo(() => {
     const clean = settings.profile.displayName.trim();
@@ -201,6 +203,12 @@ export const SettingsWorkspace: React.FC = () => {
         groupLabel: t('settings.group.app'),
         items: [
           {
+            id: 'operations',
+            label: bi('Vận hành & Biểu đồ', 'Operations & Charts'),
+            icon: <Sliders className="w-4 h-4 shrink-0" />,
+            keywords: 'operations charts viz mode sla aging cancelled labels confirm live mock minimal icon tối giản biểu đồ vận hành',
+          },
+          {
             id: 'profile',
             label: t('settings.section.profile'),
             icon: <User className="w-4 h-4 shrink-0" />,
@@ -233,7 +241,7 @@ export const SettingsWorkspace: React.FC = () => {
         ],
       },
     ],
-    [t]
+    [t, bi]
   );
 
   const filteredGroups = useMemo(() => {
@@ -374,7 +382,7 @@ export const SettingsWorkspace: React.FC = () => {
                 {group.items.map((item) => {
                   const active = settingsSection === item.id;
                   return (
-                    <button
+                      <button
                       key={item.id}
                       type="button"
                       onClick={() => setSettingsSection(item.id)}
@@ -385,9 +393,11 @@ export const SettingsWorkspace: React.FC = () => {
                       }`}
                       style={active ? { borderLeft: '2px solid var(--accent-primary)' } : undefined}
                     >
-                      <span className={active ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'}>
-                        {item.icon}
-                      </span>
+                      {!settings.minimalIconMode && (
+                        <span className={active ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'}>
+                          {item.icon}
+                        </span>
+                      )}
                       <span className="truncate">{item.label}</span>
                     </button>
                   );
@@ -471,7 +481,7 @@ export const SettingsWorkspace: React.FC = () => {
                         : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] border-[var(--border-hairline)]'
                     }`}
                   >
-                    {item.icon}
+                    {!settings.minimalIconMode && item.icon}
                     <span>{item.label}</span>
                   </button>
                 );
@@ -858,6 +868,363 @@ export const SettingsWorkspace: React.FC = () => {
                         <Maximize2 className="w-3.5 h-3.5" />
                         <span>{deepFocusMode ? t('deepFocus.exit') : t('deepFocus.badge')}</span>
                       </button>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* SECTION 2B: OPERATIONS & VISUAL INTELLIGENCE (WAVE 6 PRO SETTINGS) */}
+              {settingsSection === 'operations' && (
+                <>
+                  <div className="pb-4 border-b border-[var(--border-hairline)]">
+                    <h4 className="font-display text-[22px] font-bold text-[var(--text-primary)]">
+                      {bi('Vận hành & Báo cáo Tổng hợp', 'Operations & Combined Reports')}
+                    </h4>
+                    <p className="text-[13.5px] text-[var(--text-secondary)] mt-1">
+                      {bi(
+                        'Chuyển nhanh 2 chế độ màu sắc (Tối · Obsidian / Sáng · Work Command Daylight) cho báo cáo tổng hợp & Work Control, ngưỡng cảnh báo SLA và lớp xác nhận duyệt.',
+                        'Switch between 2 color modes (Obsidian Dark / Work Command Daylight) for combined reports & Work Control, SLA thresholds, and approval guards.'
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="divide-y divide-[var(--border-hairline)] border-b border-[var(--border-hairline)]">
+                    {/* 2-Mode Report & Control Color Scheme */}
+                    <div className="py-4 flex flex-col gap-3">
+                      <div>
+                        <div className="text-[14px] font-semibold text-[var(--text-primary)]">
+                          {bi('Chế độ màu sắc Báo cáo & Work Control (2 chế độ)', 'Report & Work Control Color Mode (2 Modes)')}
+                        </div>
+                        <div className="text-[12.5px] text-[var(--text-muted)] mt-0.5">
+                          {bi(
+                            'Áp dụng ngay lập tức cho toàn bộ bảng điều khiển Work Control, biểu đồ BI và file Báo cáo Tổng (2 Report) khi xuất.',
+                            'Applies immediately to Work Control, BI charts, and exported Combined (2-Report) HTML reports.'
+                          )}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            updateSettings({ themePreference: 'dark' });
+                            flash(bi('Đã chuyển sang Chế độ Tối · Obsidian', 'Switched to Dark · Obsidian'));
+                          }}
+                          className={`p-3 rounded-lg border text-left transition-all cursor-pointer ${
+                            settings.themePreference === 'dark'
+                              ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10 ring-1 ring-[var(--accent-primary)]/40'
+                              : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[13px] font-semibold text-[var(--text-primary)]">
+                              {bi('1. Chế độ Tối · Obsidian', '1. Dark · Obsidian')}
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              <span className="w-3 h-3 rounded-full bg-[#09090b] border border-zinc-600" />
+                              <span className="w-3 h-3 rounded-full bg-[#f97316]" />
+                            </span>
+                          </div>
+                          <div className="text-[11.5px] text-[var(--text-muted)] mt-1">
+                            {bi('Nền đen sâu dịu mắt ban đêm, nổi bật chỉ số cam & biểu đồ BI.', 'Deep obsidian canvas for low-light focus with crisp orange & BI highlights.')}
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            updateSettings({ themePreference: 'light' });
+                            flash(bi('Đã chuyển sang Chế độ Sáng · Work Command', 'Switched to Light · Work Command'));
+                          }}
+                          className={`p-3 rounded-lg border text-left transition-all cursor-pointer ${
+                            settings.themePreference === 'light'
+                              ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10 ring-1 ring-[var(--accent-primary)]/40'
+                              : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[13px] font-semibold text-[var(--text-primary)]">
+                              {bi('2. Chế độ Sáng · Work Command', '2. Light · Work Command')}
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              <span className="w-3 h-3 rounded-full bg-[#f8fafc] border border-slate-300" />
+                              <span className="w-3 h-3 rounded-full bg-[#2563eb]" />
+                            </span>
+                          </div>
+                          <div className="text-[11.5px] text-[var(--text-muted)] mt-1">
+                            {bi('Nền sáng sạch kiểu Work Command Center, tối ưu đọc ban ngày & in báo cáo.', 'Crisp daylight Work Command palette optimized for daytime reading & report export.')}
+                          </div>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Executive Minimal Icon Mode */}
+                    <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <div className="text-[14px] font-semibold text-[var(--text-primary)]">
+                          {bi('Chế độ Tối giản Icon (Executive Minimal)', 'Executive Minimal Icon Mode')}
+                        </div>
+                        <div className="text-[12.5px] text-[var(--text-muted)] mt-0.5">
+                          {bi(
+                            'Lược bỏ các icon trang trí dư thừa trong thanh điều hướng Cài đặt và danh sách duyệt để giao diện gọn, sắc nét và chuyên nghiệp hơn.',
+                            'Remove decorative icons across Settings navigation and Action Required rows for a clean, executive look.'
+                          )}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !settings.minimalIconMode;
+                          updateSettings({ minimalIconMode: next });
+                          flash(next ? bi('Đã bật Tối giản Icon', 'Minimal Icon Mode ON') : bi('Đã hiện đầy đủ Icon', 'Full Icons ON'));
+                        }}
+                        className={`h-10 px-4 font-mono-tech text-[11.5px] font-semibold uppercase border shrink-0 cursor-pointer transition-colors ${
+                          settings.minimalIconMode
+                            ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
+                            : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
+                        }`}
+                      >
+                        {settings.minimalIconMode ? bi('ĐANG BẬT · TỐI GIẢN', 'ON · MINIMAL') : bi('ĐANG TẮT · ĐẦY ĐỦ', 'OFF · FULL')}
+                      </button>
+                    </div>
+
+                    {/* Default Chart Pivot Mode */}
+                    <div className="py-4 flex flex-col gap-3">
+                      <div>
+                        <div className="text-[14px] font-semibold text-[var(--text-primary)]">
+                          {bi('Góc nhìn biểu đồ mặc định (Work Control)', 'Default Work Control Chart View')}
+                        </div>
+                        <div className="text-[12.5px] text-[var(--text-muted)] mt-0.5">
+                          {bi(
+                            'Chọn góc nhìn mở sẵn mỗi khi anh truy cập SYS-02 Work Control.',
+                            'Choose which visual intelligence pivot opens by default in SYS-02 Work Control.'
+                          )}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {(
+                          [
+                            { id: 'LIFECYCLE', label: bi('Vòng đời (8 chặng)', 'Lifecycle') },
+                            { id: 'PRIORITY', label: bi('Ưu tiên P0–P2', 'Priority P0–P2') },
+                            { id: 'OWNER', label: bi('Tải AI Owner', 'AI Owner Load') },
+                            { id: 'TREND_AGING', label: bi('Nhịp & Tuổi SLA', 'Trend & Aging') },
+                          ] as const
+                        ).map((opt) => {
+                          const active = settings.defaultVizMode === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => {
+                                updateSettings({ defaultVizMode: opt.id });
+                                flash(opt.label);
+                              }}
+                              className={`h-10 px-3 text-[12px] font-semibold border cursor-pointer transition-colors ${
+                                active
+                                  ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
+                                  : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Default Hide Cancelled */}
+                    <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <div className="text-[14px] font-semibold text-[var(--text-primary)]">
+                          {bi('Mặc định ẩn Work đã hủy (Cancelled)', 'Hide Cancelled Works by Default')}
+                        </div>
+                        <div className="text-[12.5px] text-[var(--text-muted)] mt-0.5">
+                          {bi(
+                            'Tập trung biểu đồ vào 7 chặng vận hành thật, tránh cột Cancelled làm lấn tỷ lệ.',
+                            'Focus charts on the 7 active lifecycle stages without Cancelled distorting scale.'
+                          )}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !settings.defaultHideCancelled;
+                          updateSettings({ defaultHideCancelled: next });
+                          flash(next ? bi('Mặc định ẩn Cancelled', 'Hide Cancelled ON') : bi('Mặc định hiện đủ 8 chặng', 'Show all 8 stages'));
+                        }}
+                        className={`h-10 px-4 font-mono-tech text-[11.5px] font-semibold uppercase border shrink-0 cursor-pointer transition-colors ${
+                          settings.defaultHideCancelled
+                            ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
+                            : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
+                        }`}
+                      >
+                        {settings.defaultHideCancelled ? bi('ĐANG ẨN', 'HIDDEN') : bi('HIỆN ĐỦ 8 CHẶNG', 'SHOW ALL')}
+                      </button>
+                    </div>
+
+                    {/* Show Chart Data Labels */}
+                    <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <div className="text-[14px] font-semibold text-[var(--text-primary)]">
+                          {bi('Hiển thị số liệu trực tiếp trên cột biểu đồ', 'Show Direct Data Labels on Bars')}
+                        </div>
+                        <div className="text-[12.5px] text-[var(--text-muted)] mt-0.5">
+                          {bi(
+                            'Gắn con số ngay trên đỉnh cột để đọc nhanh trên điện thoại mà không cần chạm giữ.',
+                            'Render count labels directly above chart bars for instant readability on mobile.'
+                          )}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !settings.showChartDataLabels;
+                          updateSettings({ showChartDataLabels: next });
+                          flash(next ? bi('Đã bật nhãn số biểu đồ', 'Chart labels ON') : bi('Đã tắt nhãn số biểu đồ', 'Chart labels OFF'));
+                        }}
+                        className={`h-10 px-4 font-mono-tech text-[11.5px] font-semibold uppercase border shrink-0 cursor-pointer transition-colors ${
+                          settings.showChartDataLabels
+                            ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
+                            : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
+                        }`}
+                      >
+                        {settings.showChartDataLabels ? bi('HIỂN THỊ', 'VISIBLE') : bi('ẨN NHÃN', 'HIDDEN')}
+                      </button>
+                    </div>
+
+                    {/* Decision Confirmation Guards */}
+                    <div className="py-4 flex flex-col gap-3">
+                      <div>
+                        <div className="text-[14px] font-semibold text-[var(--text-primary)]">
+                          {bi('Lớp xác nhận an toàn khi Duyệt / Từ chối', 'Approval Confirmation Guardrails')}
+                        </div>
+                        <div className="text-[12.5px] text-[var(--text-muted)] mt-0.5">
+                          {bi(
+                            'Chủ động bật/tắt bước hỏi lại 1 nhịp trước khi ghi quyết định vào AIOS.db thật hoặc chế độ thử nghiệm.',
+                            'Control whether a 1-step confirmation prompt is required for LIVE AIOS.db vs MOCK decisions.'
+                          )}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = !settings.confirmLiveDecisions;
+                            updateSettings({ confirmLiveDecisions: next });
+                            flash(next ? bi('Bật xác nhận LIVE', 'LIVE guard ON') : bi('Duyệt 1 chạm LIVE', '1-tap LIVE'));
+                          }}
+                          className={`p-3 text-left border cursor-pointer transition-colors ${
+                            settings.confirmLiveDecisions
+                              ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10'
+                              : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[13px] font-semibold text-[var(--text-primary)]">
+                              {bi('Xác nhận khi ghi LIVE (AIOS.db)', 'Confirm LIVE Writes')}
+                            </span>
+                            <span className="font-mono-tech text-[10.5px] font-bold uppercase text-[var(--accent-kicker)]">
+                              {settings.confirmLiveDecisions ? 'ON' : 'OFF'}
+                            </span>
+                          </div>
+                          <div className="text-[11.5px] text-[var(--text-muted)] mt-1">
+                            {bi('Khuyến nghị BẬT để tránh chạm nhầm trên điện thoại.', 'Recommended ON to prevent accidental taps.')}
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = !settings.confirmMockDecisions;
+                            updateSettings({ confirmMockDecisions: next });
+                            flash(next ? bi('Bật xác nhận MOCK', 'MOCK guard ON') : bi('Duyệt 1 chạm MOCK', '1-tap MOCK'));
+                          }}
+                          className={`p-3 text-left border cursor-pointer transition-colors ${
+                            settings.confirmMockDecisions
+                              ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10'
+                              : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[13px] font-semibold text-[var(--text-primary)]">
+                              {bi('Xác nhận ở chế độ thử (MOCK)', 'Confirm MOCK Decisions')}
+                            </span>
+                            <span className="font-mono-tech text-[10.5px] font-bold uppercase text-[var(--accent-kicker)]">
+                              {settings.confirmMockDecisions ? 'ON' : 'OFF'}
+                            </span>
+                          </div>
+                          <div className="text-[11.5px] text-[var(--text-muted)] mt-1">
+                            {bi('TẮT để thao tác thử nghiệm nhanh 1 chạm.', 'Keep OFF for fast 1-tap dry runs.')}
+                          </div>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* SLA Aging Thresholds */}
+                    <div className="py-4 flex flex-col gap-3">
+                      <div>
+                        <div className="text-[14px] font-semibold text-[var(--text-primary)]">
+                          {bi('Ngưỡng cảnh báo Tuổi kẹt SLA (Ngày)', 'SLA Aging Thresholds (Days)')}
+                        </div>
+                        <div className="text-[12.5px] text-[var(--text-muted)] mt-0.5">
+                          {bi(
+                            'Tự định nghĩa mốc cảnh báo vàng và mốc treo đỏ trong biểu đồ Tuổi kẹt SLA.',
+                            'Define custom amber warning and red critical aging thresholds for open Works.'
+                          )}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="p-3 border border-[var(--border-hairline)] bg-[var(--bg-surface)] space-y-2">
+                          <div className="text-[12px] font-semibold text-[var(--text-secondary)]">
+                            {bi('Mốc cảnh báo (Vàng)', 'Warning Threshold (Amber)')}
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            {([1, 2, 3, 5] as const).map((days) => (
+                              <button
+                                key={`warn-${days}`}
+                                type="button"
+                                onClick={() => {
+                                  const nextCrit =
+                                    settings.slaCriticalDays <= days ? 7 : settings.slaCriticalDays;
+                                  updateSettings({ slaWarnDays: days, slaCriticalDays: nextCrit });
+                                  flash(`${bi('Cảnh báo', 'Warn')}: ${days}d`);
+                                }}
+                                className={`flex-1 h-9 font-mono-tech text-[12px] font-semibold border cursor-pointer transition-colors ${
+                                  settings.slaWarnDays === days
+                                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
+                                    : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] border-[var(--border-hairline)] hover:text-[var(--text-primary)]'
+                                }`}
+                              >
+                                {days}d
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="p-3 border border-[var(--border-hairline)] bg-[var(--bg-surface)] space-y-2">
+                          <div className="text-[12px] font-semibold text-[var(--text-secondary)]">
+                            {bi('Mốc treo quá hạn (Đỏ)', 'Critical Overdue (Red)')}
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            {([5, 7, 14, 30] as const).map((days) => (
+                              <button
+                                key={`crit-${days}`}
+                                type="button"
+                                disabled={days <= settings.slaWarnDays}
+                                onClick={() => {
+                                  updateSettings({ slaCriticalDays: days });
+                                  flash(`${bi('Quá hạn', 'Critical')}: >${days}d`);
+                                }}
+                                className={`flex-1 h-9 font-mono-tech text-[12px] font-semibold border cursor-pointer transition-colors disabled:opacity-35 disabled:cursor-not-allowed ${
+                                  settings.slaCriticalDays === days
+                                    ? 'bg-[var(--data-coral)] text-white border-[var(--data-coral)]'
+                                    : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] border-[var(--border-hairline)] hover:text-[var(--text-primary)]'
+                                }`}
+                              >
+                                {days}d
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </>
@@ -1567,17 +1934,49 @@ export const SettingsWorkspace: React.FC = () => {
                           {t('settings.data.importExportDesc')}
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          exportConfigJson();
-                          flash(bi('Đã xuất cấu hình JSON', 'Exported config JSON'));
-                        }}
-                        className="h-10 px-3.5 font-mono-tech text-[11px] font-semibold uppercase border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] inline-flex items-center gap-1.5 shrink-0"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        <span>{t('common.export')}</span>
-                      </button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <input
+                          ref={importFileRef}
+                          type="file"
+                          accept="application/json,.json"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (!file) return;
+                            const reader = new FileReader();
+                            reader.onload = () => {
+                              const raw = typeof reader.result === 'string' ? reader.result : '';
+                              const res = importConfigJson(raw);
+                              flash(
+                                res.ok
+                                  ? bi('Đã nhập cấu hình JSON', 'Imported config JSON')
+                                  : res.error ?? bi('Lỗi nhập JSON', 'Import failed')
+                              );
+                            };
+                            reader.readAsText(file);
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => importFileRef.current?.click()}
+                          className="h-10 px-3.5 font-mono-tech text-[11px] font-semibold uppercase border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                        >
+                          {!settings.minimalIconMode && <Upload className="w-3.5 h-3.5" />}
+                          <span>{bi('Nhập JSON', 'Import JSON')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            exportConfigJson();
+                            flash(bi('Đã xuất cấu hình JSON', 'Exported config JSON'));
+                          }}
+                          className="h-10 px-3.5 font-mono-tech text-[11px] font-semibold uppercase border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                        >
+                          {!settings.minimalIconMode && <Download className="w-3.5 h-3.5" />}
+                          <span>{t('common.export')}</span>
+                        </button>
+                      </div>
                     </div>
 
                     <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

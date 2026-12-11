@@ -32,9 +32,13 @@ export type FontFamilyId = 'plus-jakarta-sans' | 'jetbrains-mono' | 'system-ui';
 export type FontSizeScaleId = 'small' | 'default' | 'large' | 'xl';
 export type LayoutDensityId = 'compact' | 'comfortable' | 'spacious';
 export type TimezoneFormatId = 'LOCAL_ICT' | 'UTC';
+export type DefaultVizModeId = 'LIFECYCLE' | 'PRIORITY' | 'OWNER' | 'TREND_AGING';
+export type SlaWarnDaysId = 1 | 2 | 3 | 5;
+export type SlaCriticalDaysId = 5 | 7 | 14 | 30;
 export type SettingsSectionId =
   | 'profile'
   | 'general'
+  | 'operations'
   | 'appearance'
   | 'shortcuts'
   | 'data'
@@ -88,6 +92,14 @@ export interface ControlCenterSettings {
   highContrastFocus: boolean;
   anomalyAudioAlerts: boolean;
   anomalyAudioVolume: AnomalyAudioVolume;
+  defaultVizMode: DefaultVizModeId;
+  defaultHideCancelled: boolean;
+  showChartDataLabels: boolean;
+  confirmLiveDecisions: boolean;
+  confirmMockDecisions: boolean;
+  slaWarnDays: SlaWarnDaysId;
+  slaCriticalDays: SlaCriticalDaysId;
+  minimalIconMode: boolean;
   endpoints: LocalServiceEndpoint[];
 }
 
@@ -228,54 +240,108 @@ export const DEFAULT_SETTINGS: ControlCenterSettings = {
   highContrastFocus: false,
   anomalyAudioAlerts: true,
   anomalyAudioVolume: 'low',
+  defaultVizMode: 'LIFECYCLE',
+  defaultHideCancelled: true,
+  showChartDataLabels: true,
+  confirmLiveDecisions: true,
+  confirmMockDecisions: false,
+  slaWarnDays: 3,
+  slaCriticalDays: 7,
+  minimalIconMode: true,
   endpoints: DEFAULT_ENDPOINTS,
 };
 
 const SETTINGS_STORAGE_KEY = 'ronsho_cc_settings_v2';
+
+function normalizeSettingsPayload(
+  parsed: Partial<ControlCenterSettings> & { fontFamily?: string }
+): ControlCenterSettings {
+  const normalizedFont: FontFamilyId =
+    parsed.fontFamily === 'jetbrains-mono' || parsed.fontFamily === 'system-ui'
+      ? parsed.fontFamily
+      : 'plus-jakarta-sans';
+  const normalizedVolume: AnomalyAudioVolume =
+    parsed.anomalyAudioVolume === 'medium' || parsed.anomalyAudioVolume === 'high'
+      ? parsed.anomalyAudioVolume
+      : 'low';
+  const normalizedSurface: SurfaceStyleId =
+    parsed.surfaceStyle === 'sharp' ? 'sharp' : 'soft';
+  const normalizedVizMode: DefaultVizModeId =
+    parsed.defaultVizMode === 'PRIORITY' ||
+    parsed.defaultVizMode === 'OWNER' ||
+    parsed.defaultVizMode === 'TREND_AGING'
+      ? parsed.defaultVizMode
+      : 'LIFECYCLE';
+  const normalizedSlaWarn: SlaWarnDaysId =
+    parsed.slaWarnDays === 1 || parsed.slaWarnDays === 2 || parsed.slaWarnDays === 3 || parsed.slaWarnDays === 5
+      ? parsed.slaWarnDays
+      : DEFAULT_SETTINGS.slaWarnDays;
+  const normalizedSlaCritical: SlaCriticalDaysId =
+    parsed.slaCriticalDays === 5 ||
+    parsed.slaCriticalDays === 7 ||
+    parsed.slaCriticalDays === 14 ||
+    parsed.slaCriticalDays === 30
+      ? parsed.slaCriticalDays
+      : DEFAULT_SETTINGS.slaCriticalDays;
+  return {
+    ...DEFAULT_SETTINGS,
+    ...parsed,
+    fontFamily: normalizedFont,
+    surfaceStyle: normalizedSurface,
+    pointerGlowPreset: normalizePointerGlowPreset(parsed.pointerGlowPreset),
+    pointerGlowIntensity: clampGlowIntensity(parsed.pointerGlowIntensity),
+    hoverSpringLift: normalizeHoverSpringLift(parsed.hoverSpringLift),
+    clickPressBounce:
+      typeof parsed.clickPressBounce === 'boolean'
+        ? parsed.clickPressBounce
+        : DEFAULT_SETTINGS.clickPressBounce,
+    pageTransition: normalizePageTransition(parsed.pageTransition),
+    transitionSpeed: normalizeTransitionSpeed(parsed.transitionSpeed),
+    anomalyAudioAlerts:
+      typeof parsed.anomalyAudioAlerts === 'boolean'
+        ? parsed.anomalyAudioAlerts
+        : DEFAULT_SETTINGS.anomalyAudioAlerts,
+    anomalyAudioVolume: normalizedVolume,
+    defaultVizMode: normalizedVizMode,
+    defaultHideCancelled:
+      typeof parsed.defaultHideCancelled === 'boolean'
+        ? parsed.defaultHideCancelled
+        : DEFAULT_SETTINGS.defaultHideCancelled,
+    showChartDataLabels:
+      typeof parsed.showChartDataLabels === 'boolean'
+        ? parsed.showChartDataLabels
+        : DEFAULT_SETTINGS.showChartDataLabels,
+    confirmLiveDecisions:
+      typeof parsed.confirmLiveDecisions === 'boolean'
+        ? parsed.confirmLiveDecisions
+        : DEFAULT_SETTINGS.confirmLiveDecisions,
+    confirmMockDecisions:
+      typeof parsed.confirmMockDecisions === 'boolean'
+        ? parsed.confirmMockDecisions
+        : DEFAULT_SETTINGS.confirmMockDecisions,
+    slaWarnDays: normalizedSlaWarn,
+    slaCriticalDays: normalizedSlaCritical,
+    minimalIconMode:
+      typeof parsed.minimalIconMode === 'boolean'
+        ? parsed.minimalIconMode
+        : DEFAULT_SETTINGS.minimalIconMode,
+    profile: {
+      ...DEFAULT_SETTINGS.profile,
+      ...(parsed.profile || {}),
+    },
+    endpoints:
+      Array.isArray(parsed.endpoints) && parsed.endpoints.length > 0
+        ? parsed.endpoints
+        : DEFAULT_ENDPOINTS,
+  };
+}
 
 function loadSettings(): ControlCenterSettings {
   try {
     const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<ControlCenterSettings> & { fontFamily?: string };
-    const normalizedFont: FontFamilyId =
-      parsed.fontFamily === 'jetbrains-mono' || parsed.fontFamily === 'system-ui'
-        ? parsed.fontFamily
-        : 'plus-jakarta-sans';
-    const normalizedVolume: AnomalyAudioVolume =
-      parsed.anomalyAudioVolume === 'medium' || parsed.anomalyAudioVolume === 'high'
-        ? parsed.anomalyAudioVolume
-        : 'low';
-    const normalizedSurface: SurfaceStyleId =
-      parsed.surfaceStyle === 'sharp' ? 'sharp' : 'soft';
-    return {
-      ...DEFAULT_SETTINGS,
-      ...parsed,
-      fontFamily: normalizedFont,
-      surfaceStyle: normalizedSurface,
-      pointerGlowPreset: normalizePointerGlowPreset(parsed.pointerGlowPreset),
-      pointerGlowIntensity: clampGlowIntensity(parsed.pointerGlowIntensity),
-      hoverSpringLift: normalizeHoverSpringLift(parsed.hoverSpringLift),
-      clickPressBounce:
-        typeof parsed.clickPressBounce === 'boolean'
-          ? parsed.clickPressBounce
-          : DEFAULT_SETTINGS.clickPressBounce,
-      pageTransition: normalizePageTransition(parsed.pageTransition),
-      transitionSpeed: normalizeTransitionSpeed(parsed.transitionSpeed),
-      anomalyAudioAlerts:
-        typeof parsed.anomalyAudioAlerts === 'boolean'
-          ? parsed.anomalyAudioAlerts
-          : DEFAULT_SETTINGS.anomalyAudioAlerts,
-      anomalyAudioVolume: normalizedVolume,
-      profile: {
-        ...DEFAULT_SETTINGS.profile,
-        ...(parsed.profile || {}),
-      },
-      endpoints:
-        Array.isArray(parsed.endpoints) && parsed.endpoints.length > 0
-          ? parsed.endpoints
-          : DEFAULT_ENDPOINTS,
-    };
+    return normalizeSettingsPayload(parsed);
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -298,6 +364,7 @@ interface SettingsContextValue {
   toggleDarkLight: () => void;
   resetAllSettings: () => void;
   exportConfigJson: () => void;
+  importConfigJson: (rawJson: string) => { ok: boolean; error?: string };
   clearLocalCache: () => void;
 }
 
@@ -348,6 +415,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     root.setAttribute('data-transition-speed', settings.transitionSpeed);
     root.setAttribute('data-reduced-motion', settings.reducedMotion ? 'on' : 'off');
     root.setAttribute('data-high-contrast-focus', settings.highContrastFocus ? 'on' : 'off');
+    root.setAttribute('data-minimal-icons', settings.minimalIconMode ? 'on' : 'off');
     root.style.setProperty('--ui-font-size', FONT_SIZE_PX[settings.fontSizeScale]);
 
     const hoverVars = resolveHoverCssVars({
@@ -378,7 +446,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const handlePointerMove = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
       if (!target || typeof target.closest !== 'function') return;
-      const surface = target.closest('.editorial-card, .bento-tile, .interactive-surface') as HTMLElement | null;
+      const surface = target.closest('.editorial-card, .bento-tile, .interactive-surface, .border-glow-surface') as HTMLElement | null;
       if (!surface) return;
       const rect = surface.getBoundingClientRect();
       surface.style.setProperty('--mx', `${e.clientX - rect.left}px`);
@@ -476,6 +544,29 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, [settings]);
 
+  const importConfigJson = useCallback((rawJson: string): { ok: boolean; error?: string } => {
+    try {
+      const parsed = JSON.parse(rawJson) as {
+        settings?: Partial<ControlCenterSettings> & { fontFamily?: string };
+      } & Partial<ControlCenterSettings> & { fontFamily?: string };
+      const candidate =
+        parsed && typeof parsed === 'object' && parsed.settings && typeof parsed.settings === 'object'
+          ? parsed.settings
+          : parsed;
+      if (!candidate || typeof candidate !== 'object') {
+        return { ok: false, error: 'Định dạng JSON cấu hình không hợp lệ.' };
+      }
+      const next = normalizeSettingsPayload(candidate);
+      setSettings(next);
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Không thể đọc tệp JSON cấu hình.',
+      };
+    }
+  }, []);
+
   const value = useMemo<SettingsContextValue>(
     () => ({
       settings,
@@ -494,6 +585,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       toggleDarkLight,
       resetAllSettings,
       exportConfigJson,
+      importConfigJson,
       clearLocalCache,
     }),
     [
@@ -512,6 +604,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       toggleDarkLight,
       resetAllSettings,
       exportConfigJson,
+      importConfigJson,
       clearLocalCache,
     ]
   );

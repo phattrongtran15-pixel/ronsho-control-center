@@ -1665,7 +1665,7 @@ export class LiveBridgeAiosAdapter implements AiosDataAdapter {
     this.onStatusChange = options.onStatusChange;
   }
 
-  private buildHeaders(hasBody: boolean): Record<string, string> {
+  private buildHeaders(hasBody: boolean, isMutation = false): Record<string, string> {
     const headers: Record<string, string> = {
       Accept: 'application/json',
     };
@@ -1674,6 +1674,11 @@ export class LiveBridgeAiosAdapter implements AiosDataAdapter {
     }
     if (hasBody) {
       headers['Content-Type'] = 'application/json';
+    }
+    if (isMutation) {
+      headers['X-RON-ACTOR-ID'] = 'RON_HUMAN_SOVEREIGN';
+      headers['X-RON-WORK-ID'] = 'WORK-RON-SOVEREIGN-CONSOLE';
+      headers['X-RON-SESSION-ID'] = 'RONSHO-CONTROL-CENTER-UI';
     }
     if (this.apiKey) {
       headers['X-API-Key'] = this.apiKey;
@@ -1710,6 +1715,80 @@ export class LiveBridgeAiosAdapter implements AiosDataAdapter {
     // Automatically retry idempotent GET requests once on timeout (e.g., Tailscale cold TLS handshake)
     const maxAttempts = method === 'GET' ? 1 + this.maxTimeoutRetries : 1;
 
+    const parseUpstreamResponse = async (
+      resp: Response,
+      targetLabel: string
+    ): Promise<AiosEnvelope<T>> => {
+      const latency = Math.max(1, Date.now() - started);
+      let parsed: unknown = null;
+      try {
+        parsed = await resp.json();
+      } catch {
+        parsed = null;
+      }
+
+      if (!resp.ok) {
+        const obj = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+        const errMsg =
+          (typeof obj?.error === 'string' && obj.error.trim()) ||
+          (typeof obj?.reason === 'string' && obj.reason.trim()) ||
+          (typeof obj?.detail === 'string' && obj.detail.trim()) ||
+          (typeof obj?.message === 'string' && obj.message.trim()) ||
+          `HTTP ${resp.status} từ ${targetLabel}`;
+        return {
+          ok: false,
+          source: 'unknown',
+          truth_state: 'ERROR',
+          updated_at_utc: nowUtcIso(),
+          data: null,
+          error: errMsg,
+          latency_ms: latency,
+        };
+      }
+
+      // Normalize standardized envelope or wrap clean JSON payload
+      if (parsed && typeof parsed === 'object' && 'truth_state' in parsed && 'data' in parsed) {
+        const rawEnv = parsed as AiosEnvelope<T>;
+        const normSource = String(rawEnv.source ?? '').toLowerCase();
+        const normTruth = String(rawEnv.truth_state ?? '').toUpperCase();
+        const source: AiosSource =
+          normSource === 'aios_db' ? 'aios_db' : normSource === 'mock' ? 'mock' : 'unknown';
+        const truth_state: TruthState =
+          normTruth === 'VERIFIED' ||
+          normTruth === 'MOCK' ||
+          normTruth === 'UNKNOWN' ||
+          normTruth === 'STALE' ||
+          normTruth === 'ERROR'
+            ? (normTruth as TruthState)
+            : 'UNKNOWN';
+
+        const resolvedBadge: AiosConnectionBadgeState =
+          source === 'aios_db' && truth_state === 'VERIFIED'
+            ? 'LIVE_AIOS_DB'
+            : source === 'mock'
+              ? 'MOCK_FALLBACK'
+              : 'UNKNOWN_OFFLINE';
+        this.onStatusChange?.(resolvedBadge, rawEnv.error ?? null);
+        return {
+          ...rawEnv,
+          source,
+          truth_state,
+          updated_at_utc: rawEnv.updated_at_utc || nowUtcIso(),
+          latency_ms: latency,
+        };
+      }
+
+      this.onStatusChange?.('LIVE_AIOS_DB', null);
+      return {
+        ok: true,
+        source: 'aios_db',
+        truth_state: 'VERIFIED',
+        updated_at_utc: nowUtcIso(),
+        data: parsed as T,
+        latency_ms: latency,
+      };
+    };
+
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), this.timeoutMs);
@@ -1720,85 +1799,48 @@ export class LiveBridgeAiosAdapter implements AiosDataAdapter {
           ...(this.useSameOriginProxy
             ? { credentials: 'same-origin' as const }
             : { mode: 'cors' as const, credentials: 'omit' as const }),
-          headers: this.buildHeaders(Boolean(body)),
+          headers: this.buildHeaders(Boolean(body), method !== 'GET'),
           ...(body ? { body: JSON.stringify(body) } : {}),
           signal: controller.signal,
         });
         clearTimeout(timer);
-        const latency = Math.max(1, Date.now() - started);
-
-        let parsed: unknown = null;
-        try {
-          parsed = await resp.json();
-        } catch {
-          parsed = null;
-        }
-
-        if (!resp.ok) {
-          const errMsg =
-            parsed &&
-            typeof parsed === 'object' &&
-            'error' in parsed &&
-            typeof (parsed as { error?: unknown }).error === 'string'
-              ? (parsed as { error: string }).error
-              : `HTTP ${resp.status} từ ${url}`;
-          return {
-            ok: false,
-            source: 'unknown',
-            truth_state: 'ERROR',
-            updated_at_utc: nowUtcIso(),
-            data: null,
-            error: errMsg,
-            latency_ms: latency,
-          };
-        }
-
-        // Normalize standardized envelope or wrap clean JSON payload
-        if (parsed && typeof parsed === 'object' && 'truth_state' in parsed && 'data' in parsed) {
-          const rawEnv = parsed as AiosEnvelope<T>;
-          const normSource = String(rawEnv.source ?? '').toLowerCase();
-          const normTruth = String(rawEnv.truth_state ?? '').toUpperCase();
-          const source: AiosSource =
-            normSource === 'aios_db' ? 'aios_db' : normSource === 'mock' ? 'mock' : 'unknown';
-          const truth_state: TruthState =
-            normTruth === 'VERIFIED' ||
-            normTruth === 'MOCK' ||
-            normTruth === 'UNKNOWN' ||
-            normTruth === 'STALE' ||
-            normTruth === 'ERROR'
-              ? (normTruth as TruthState)
-              : 'UNKNOWN';
-
-          const resolvedBadge: AiosConnectionBadgeState =
-            source === 'aios_db' && truth_state === 'VERIFIED'
-              ? 'LIVE_AIOS_DB'
-              : source === 'mock'
-                ? 'MOCK_FALLBACK'
-                : 'UNKNOWN_OFFLINE';
-          this.onStatusChange?.(resolvedBadge, rawEnv.error ?? null);
-          return {
-            ...rawEnv,
-            source,
-            truth_state,
-            updated_at_utc: rawEnv.updated_at_utc || nowUtcIso(),
-            latency_ms: latency,
-          };
-        }
-
-        this.onStatusChange?.('LIVE_AIOS_DB', null);
-        return {
-          ok: true,
-          source: 'aios_db',
-          truth_state: 'VERIFIED',
-          updated_at_utc: nowUtcIso(),
-          data: parsed as T,
-          latency_ms: latency,
-        };
+        return await parseUpstreamResponse(resp, url);
       } catch (err) {
         clearTimeout(timer);
         const isAbort = err instanceof Error && err.name === 'AbortError';
         if (isAbort && attempt < maxAttempts) {
           continue;
+        }
+
+        // Seamless Same-Origin Express Proxy fallback when direct cross-origin fetch to :8001
+        // fails in browser (e.g. CORS preflight, Private Network Access, or phone/LAN origin).
+        const canFallbackToProxy =
+          !isAbort &&
+          !this.useSameOriginProxy &&
+          typeof window !== 'undefined' &&
+          (window.location?.protocol === 'http:' || window.location?.protocol === 'https:');
+
+        if (canFallbackToProxy) {
+          const proxyUrl = `${AIOS_SAME_ORIGIN_PROXY_PREFIX}${subPath}`;
+          const proxyController = new AbortController();
+          const proxyTimer = setTimeout(() => proxyController.abort(), this.timeoutMs);
+          try {
+            const proxyHeaders: Record<string, string> = {
+              ...this.buildHeaders(Boolean(body), method !== 'GET'),
+              'X-AIOS-Target-URL': this.baseUrl,
+            };
+            const proxyResp = await this.fetchImpl(proxyUrl, {
+              method,
+              credentials: 'same-origin' as const,
+              headers: proxyHeaders,
+              ...(body ? { body: JSON.stringify(body) } : {}),
+              signal: proxyController.signal,
+            });
+            clearTimeout(proxyTimer);
+            return await parseUpstreamResponse(proxyResp, proxyUrl);
+          } catch {
+            clearTimeout(proxyTimer);
+          }
         }
 
         const isHttpsPage =
@@ -1946,10 +1988,11 @@ export class LiveBridgeAiosAdapter implements AiosDataAdapter {
 
     const resp = await this.requestBridge<ActionReceipt>(params.method, params.subPath, params.body);
     if (!resp.ok || !resp.data) {
+      const isServerRejected = resp.truth_state === 'ERROR';
       return {
         ok: false,
         source: 'unknown',
-        truth_state: 'UNKNOWN',
+        truth_state: isServerRejected ? 'ERROR' : 'UNKNOWN',
         updated_at_utc: nowUtcIso(),
         error: resp.error ?? 'Bridge offline — chế độ READ_ONLY_FALLBACK.',
         latency_ms: resp.latency_ms,
@@ -1960,11 +2003,13 @@ export class LiveBridgeAiosAdapter implements AiosDataAdapter {
           accepted: false,
           readback_ok: false,
           requires_sovereign_approval: params.requires_sovereign_approval,
-          blocked_reason: 'READ_ONLY_FALLBACK',
-          truth_state: 'UNKNOWN',
+          blocked_reason: isServerRejected ? 'VALIDATION_ERROR' : 'READ_ONLY_FALLBACK',
+          truth_state: isServerRejected ? 'ERROR' : 'UNKNOWN',
           source: 'unknown',
           updated_at_utc: nowUtcIso(),
-          message: `READ_ONLY_FALLBACK: Bridge (${this.baseUrl}) đang offline — cấm ghi giả và cấm báo "Đã lưu vào AIOS.db".`,
+          message: isServerRejected
+            ? resp.error ?? `Bridge (${this.baseUrl}) từ chối thao tác.`
+            : `READ_ONLY_FALLBACK: Bridge (${this.baseUrl}) đang offline — cấm ghi giả và cấm báo "Đã lưu vào AIOS.db".`,
         },
       };
     }
@@ -2231,9 +2276,8 @@ export class LiveBridgeAiosAdapter implements AiosDataAdapter {
       method: 'PATCH',
       subPath: `/works/${encodeURIComponent(input.work_id)}/status`,
       body: {
-        status: input.status,
+        target_status: input.status,
         sovereign_confirmed: input.sovereign_confirmed,
-        note: input.note ?? '',
       },
       requires_sovereign_approval: input.status === 'ACCEPTED',
       sovereign_confirmed: input.sovereign_confirmed,

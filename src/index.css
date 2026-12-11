@@ -68,6 +68,22 @@
   --space-card: 18px;
   --space-gap: 16px;
   --row-height: 44px;
+
+  /* Unified System Vertical Grid Concept (1 : 2 : 2 : 6 : 6 : 6 · 1U = 48px) */
+  --sys-grid-unit: 48px;
+  --sys-band-1: 48px;
+  --sys-band-2: 96px;
+  --sys-band-3: 96px;
+  --sys-band-4: 288px;
+  --sys-band-5: 288px;
+  --sys-band-6: 288px;
+}
+
+@media (min-width: 768px) {
+  html.sys-grid-proximity {
+    scroll-snap-type: y proximity;
+    scroll-padding-top: 3rem;
+  }
 }
 
 .dark {
@@ -521,7 +537,14 @@ body {
   transition-duration: 95ms;
 }
 
-/* Pointer-following luminous spotlight aura on cards, KPI blocks & bento tiles */
+/* Static container with subtle illuminated border only (NO transform/scale on hover or active so nested buttons never shift under the cursor) */
+.border-glow-surface {
+  position: relative;
+  border-radius: var(--ui-radius);
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+
+/* Pointer-following luminous spotlight aura on compact cards, KPI blocks & bento tiles (tight, subtle radius) */
 [data-hover-effects="on"] .editorial-card::before,
 [data-hover-effects="on"] .interactive-surface::before,
 [data-hover-effects="on"] .bento-tile::before {
@@ -532,27 +555,71 @@ body {
   pointer-events: none;
   opacity: 0;
   background: radial-gradient(
-    var(--pointer-glow-size, 420px) circle at var(--mx, 50%) var(--my, 50%),
+    var(--pointer-glow-size, 200px) circle at var(--mx, 50%) var(--my, 50%),
     color-mix(
       in srgb,
-      var(--accent-primary) var(--pointer-glow-accent-mix, 45%),
+      var(--accent-primary) var(--pointer-glow-accent-mix, 35%),
       white
     ),
-    transparent 62%
+    transparent 65%
   );
-  transition: opacity 200ms ease;
+  transition: opacity 180ms ease;
   z-index: 1;
 }
 
 [data-hover-effects="on"] .editorial-card:hover::before,
 [data-hover-effects="on"] .interactive-surface:hover::before,
 [data-hover-effects="on"] .bento-tile:hover::before {
-  opacity: var(--pointer-glow-alpha, 0.14);
+  opacity: calc(var(--pointer-glow-alpha, 0.14) * 0.45);
 }
 
 [data-pointer-glow="off"] .editorial-card::before,
 [data-pointer-glow="off"] .interactive-surface::before,
 [data-pointer-glow="off"] .bento-tile::before {
+  opacity: 0 !important;
+}
+
+/* Pointer-tracking Illuminated Border Reveal Glow (Linear / Raycast style) */
+[data-hover-effects="on"] .interactive-surface::after,
+[data-hover-effects="on"] .border-glow-surface::after,
+[data-hover-effects="on"] .bento-tile::after,
+[data-hover-effects="on"]:not([data-surface-style="sharp"]) .editorial-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 4;
+  background: radial-gradient(
+    220px circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--accent-primary) 90%, white),
+    color-mix(in srgb, var(--accent-primary) 34%, transparent) 40%,
+    transparent 70%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  transition: opacity 180ms ease;
+}
+
+[data-hover-effects="on"] .interactive-surface:hover::after,
+[data-hover-effects="on"] .border-glow-surface:hover::after,
+[data-hover-effects="on"] .bento-tile:hover::after,
+[data-hover-effects="on"]:not([data-surface-style="sharp"]) .editorial-card:hover::after {
+  opacity: 1;
+}
+
+[data-pointer-glow="off"] .interactive-surface::after,
+[data-pointer-glow="off"] .border-glow-surface::after,
+[data-pointer-glow="off"] .bento-tile::after,
+[data-pointer-glow="off"]:not([data-surface-style="sharp"]) .editorial-card::after {
   opacity: 0 !important;
 }
 

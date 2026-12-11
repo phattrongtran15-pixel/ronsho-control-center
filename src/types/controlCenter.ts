@@ -96,6 +96,7 @@ export interface WorkItem {
   mission: string;
   domain: string;
   state: CanonicalWorkState;
+  rawState?: string;
   needsRon: boolean;
   priority: 'P0' | 'P1' | 'P2';
   ownerActorId: string;

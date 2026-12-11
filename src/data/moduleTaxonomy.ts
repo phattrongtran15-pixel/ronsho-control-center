@@ -4,10 +4,7 @@ import type { WorkspaceDomainId } from './backendArchitectureSpec';
 export type { WorkspaceDomainId };
 
 export type ModuleClusterId =
-  | 'TOP_WORK'
-  | 'TOP_MISSION'
-  | 'TOP_ASSET'
-  | 'TOP_ARCH'
+  | 'SYS_CORE'
   | 'AI_CHAT'
   | 'PRJ_CORE'
   | 'PUB';
@@ -47,11 +44,15 @@ export interface ModuleTaxonomyEntry {
 }
 
 /**
- * RONSHO-CENTER CONTROL — Standardized 3-Domain Control Panel Architecture:
- * 1. System (REPORTS · SYS): 4 Top Models (Work Control, Mission Control, Asset Control, Kiến trúc Control)
- *    Each module = 1 single page (Top: 3s Visual Radar -> Middle: Review & Decision -> Bottom: Detail)
- * 2. AI (AI_WORKSPACE · AI): Streamlined 1 single AI Chat workspace (Kilo-style minimal layout)
- * 3. Project (PROJECTS · PRJ): Live Project Space (preserved untouched)
+ * RONSHO-CENTER CONTROL — Standardized 3-Domain Control Panel Architecture (v3.0):
+ * 1. System (REPORTS · SYS): 5 Single-Page Top Models:
+ *    - Overview (M01_EXECUTIVE)
+ *    - Work Control (M03_WORK)
+ *    - Asset Control (M09_ASSETS)
+ *    - Radar Center (M16_SELF_HEALTH)
+ *    - Master Architecture (M08_ARCHITECTURE)
+ * 2. AI (AI_WORKSPACE · AI): AI Chat (managed separately — untouched)
+ * 3. Project (PROJECTS · PRJ): Live Projects (managed separately — untouched)
  */
 export const WORKSPACE_DOMAINS: readonly WorkspaceDomainMeta[] = [
   {
@@ -59,16 +60,16 @@ export const WORKSPACE_DOMAINS: readonly WorkspaceDomainMeta[] = [
     shortCode: 'SYS',
     labelVi: 'System',
     labelEn: 'System',
-    taglineVi: 'Work Control · Mission Control · Asset Control · Kiến trúc Control',
-    taglineEn: 'Work Control · Mission Control · Asset Control · Architecture Control',
-    defaultModuleId: 'M03_WORK',
+    taglineVi: 'Overview · Work Control · Asset Control · Radar Center · Live Trace · Master Architecture',
+    taglineEn: 'Overview · Work Control · Asset Control · Radar Center · Live Trace · Master Architecture',
+    defaultModuleId: 'M01_EXECUTIVE',
   },
   {
     id: 'AI_WORKSPACE',
     shortCode: 'AI',
     labelVi: 'AI',
     labelEn: 'AI',
-    taglineVi: 'AI Chat tinh gọn (1 khung chat duy nhất)',
+    taglineVi: 'AI Chat (1 khung chat duy nhất)',
     taglineEn: 'Streamlined AI Chat workspace',
     defaultModuleId: 'M17_AI_STEWARD',
   },
@@ -84,45 +85,18 @@ export const WORKSPACE_DOMAINS: readonly WorkspaceDomainMeta[] = [
 ] as const;
 
 export const MODULE_CLUSTERS: readonly ModuleClusterMeta[] = [
-  // DOMAIN 1 · SYSTEM (4 Top Models)
+  // DOMAIN 1 · SYSTEM (5 Single-Page Top Models)
   {
-    id: 'TOP_WORK',
+    id: 'SYS_CORE',
     domainId: 'REPORTS',
-    groupKey: 'group.top_work',
-    labelVi: 'Work Control',
-    labelEn: 'Work Control',
-    taglineVi: 'Quản trị Work · Phán quyết & Rủi ro P0',
-    taglineEn: 'Work Management · Risk & Decisions',
-  },
-  {
-    id: 'TOP_MISSION',
-    domainId: 'REPORTS',
-    groupKey: 'group.top_mission',
-    labelVi: 'Mission Control',
-    labelEn: 'Mission Control',
-    taglineVi: 'Tổng quan Điều hành · Hạ tầng Runtime · Sức khỏe AIOS',
-    taglineEn: 'Executive · Runtime Ops · AIOS Self-Health',
-  },
-  {
-    id: 'TOP_ASSET',
-    domainId: 'REPORTS',
-    groupKey: 'group.top_asset',
-    labelVi: 'Asset Control',
-    labelEn: 'Asset Control',
-    taglineVi: 'Kho Tài sản & Năng lực · Đội AI & Phiên hoạt động',
-    taglineEn: 'Asset Registry · AI Fleet & Active Sessions',
-  },
-  {
-    id: 'TOP_ARCH',
-    domainId: 'REPORTS',
-    groupKey: 'group.top_arch',
-    labelVi: 'Kiến trúc Control',
-    labelEn: 'Architecture Control',
-    taglineVi: 'Kiến trúc 5-Trụ & 10 Core Blocks · Giao thức A2A',
-    taglineEn: '5-Pillar & 10 Core Blocks · A2A Protocol',
+    groupKey: 'group.sys_core',
+    labelVi: 'Control System',
+    labelEn: 'Control System',
+    taglineVi: '5 trang điều hành cốt lõi (1 chức năng = 1 trang duy nhất)',
+    taglineEn: '5 core single-page control modules',
   },
 
-  // DOMAIN 2 · AI (1 Top Model: AI Chat)
+  // DOMAIN 2 · AI (Untouched)
   {
     id: 'AI_CHAT',
     domainId: 'AI_WORKSPACE',
@@ -155,132 +129,87 @@ export const MODULE_CLUSTERS: readonly ModuleClusterMeta[] = [
 ] as const;
 
 export const CANONICAL_MODULE_TAXONOMY: readonly ModuleTaxonomyEntry[] = [
-  // ── SYSTEM · TOP MODEL 1: WORK CONTROL ──
-  {
-    id: 'M03_WORK',
-    code: 'W1',
-    domainId: 'SYS-W1',
-    workspaceDomain: 'REPORTS',
-    reportCode: 'SYS-W1',
-    clusterId: 'TOP_WORK',
-    groupKey: 'group.top_work',
-    group: 'Work Control',
-    label: 'Tổng quan Work',
-    shortLabel: 'Tổng quan Work',
-    description: 'Bức tranh 3 giây trạng thái Work, hàng đợi tắc nghẽn cần xử lý và danh sách chi tiết.',
-  },
-  {
-    id: 'M02_DECISIONS',
-    code: 'W2',
-    domainId: 'SYS-W2',
-    workspaceDomain: 'REPORTS',
-    reportCode: 'SYS-W2',
-    clusterId: 'TOP_WORK',
-    groupKey: 'group.top_work',
-    group: 'Work Control',
-    label: 'Phán quyết & Rủi ro',
-    shortLabel: 'Phán quyết & Rủi ro',
-    description: 'Radar rủi ro P0/P1, hàng đợi cần anh Ron duyệt/từ chối và nhật ký kiểm định.',
-  },
-
-  // ── SYSTEM · TOP MODEL 2: MISSION CONTROL ──
+  // ── SYSTEM · 5 SINGLE-PAGE TOP MODELS ──
   {
     id: 'M01_EXECUTIVE',
-    code: 'M1',
-    domainId: 'SYS-M1',
+    code: 'S1',
+    domainId: 'SYS-01',
     workspaceDomain: 'REPORTS',
-    reportCode: 'SYS-M1',
-    clusterId: 'TOP_MISSION',
-    groupKey: 'group.top_mission',
-    group: 'Mission Control',
-    label: 'Tổng quan Điều hành',
-    shortLabel: 'Tổng quan Điều hành',
-    description: 'Toàn cảnh sức khỏe hệ thống trong 3 giây, điểm nóng cần quyết định và phiên bàn giao.',
+    reportCode: 'SYS-01',
+    clusterId: 'SYS_CORE',
+    groupKey: 'group.sys_core',
+    group: 'Control System',
+    label: 'Overview',
+    shortLabel: 'Overview',
+    description: 'Biểu đồ, số đếm và highlight toàn hệ thống trong 3 giây — tinh gọn, không nhồi chi tiết.',
   },
   {
-    id: 'M06_RUNTIME_OPS',
-    code: 'M2',
-    domainId: 'SYS-M2',
+    id: 'M03_WORK',
+    code: 'S2',
+    domainId: 'SYS-02',
     workspaceDomain: 'REPORTS',
-    reportCode: 'SYS-M2',
-    clusterId: 'TOP_MISSION',
-    groupKey: 'group.top_mission',
-    group: 'Mission Control',
-    label: 'Hạ tầng & Runtime Ops',
-    shortLabel: 'Hạ tầng & Runtime',
-    description: 'Giám sát cổng dịch vụ, sự cố hạ tầng cần xử lý và bảng nhật ký vận hành.',
+    reportCode: 'SYS-02',
+    clusterId: 'SYS_CORE',
+    groupKey: 'group.sys_core',
+    group: 'Control System',
+    label: 'Work Control',
+    shortLabel: 'Work Control',
+    description: 'Hợp nhất Work Command Center, vòng đời Work, hàng đợi Action Required và kiểm định GP-07.',
+  },
+  {
+    id: 'M09_ASSETS',
+    code: 'S3',
+    domainId: 'SYS-03',
+    workspaceDomain: 'REPORTS',
+    reportCode: 'SYS-03',
+    clusterId: 'SYS_CORE',
+    groupKey: 'group.sys_core',
+    group: 'Control System',
+    label: 'Asset Control',
+    shortLabel: 'Asset Control',
+    description: 'Kiểm soát 6 nhóm tài sản vận hành: Runtime, Service, Daemon, Worker, Skill, Flow.',
   },
   {
     id: 'M16_SELF_HEALTH',
-    code: 'M3',
-    domainId: 'SYS-M3',
+    code: 'S4',
+    domainId: 'SYS-04',
     workspaceDomain: 'REPORTS',
-    reportCode: 'SYS-M3',
-    clusterId: 'TOP_MISSION',
-    groupKey: 'group.top_mission',
-    group: 'Mission Control',
-    label: 'Sức khỏe & Hợp đồng AIOS',
-    shortLabel: 'Sức khỏe AIOS',
-    description: 'Kiểm định tự động 5-Trụ, phát hiện nút lỗi/chậm SLA và đối soát Adapter AIOS.db.',
-  },
-
-  // ── SYSTEM · TOP MODEL 3: ASSET CONTROL ──
-  {
-    id: 'M09_ASSETS',
-    code: 'A1',
-    domainId: 'SYS-A1',
-    workspaceDomain: 'REPORTS',
-    reportCode: 'SYS-A1',
-    clusterId: 'TOP_ASSET',
-    groupKey: 'group.top_asset',
-    group: 'Asset Control',
-    label: 'Kho Tài sản & Năng lực',
-    shortLabel: 'Kho Tài sản',
-    description: 'Kiểm kê tài sản hệ thống (Blocks, Assets, Services, Workflows), phát hiện sai lệch SHA-256.',
+    reportCode: 'SYS-04',
+    clusterId: 'SYS_CORE',
+    groupKey: 'group.sys_core',
+    group: 'Control System',
+    label: 'Radar Center',
+    shortLabel: 'Radar Center',
+    description: 'Radar sức khỏe 5-Trụ, sự cố hạ tầng, đội AI, khóa file B03/FCFS và hàng đợi A2A DLQ.',
   },
   {
-    id: 'M04_AI_FLEET',
-    code: 'A2',
-    domainId: 'SYS-A2',
+    id: 'M14_AGENT_LIVE_TRACE',
+    code: 'S5',
+    domainId: 'SYS-05',
     workspaceDomain: 'REPORTS',
-    reportCode: 'SYS-A2',
-    clusterId: 'TOP_ASSET',
-    groupKey: 'group.top_asset',
-    group: 'Asset Control',
-    label: 'Đội AI & Phiên hoạt động',
-    shortLabel: 'Đội AI & Phiên',
-    description: 'Đèn trạng thái 4 hãng, phiên AI đang chạy, xung đột khóa file FCFS và nhật ký phiên.',
+    reportCode: 'SYS-05',
+    clusterId: 'SYS_CORE',
+    groupKey: 'group.sys_core',
+    group: 'Control System',
+    label: 'Live Trace',
+    shortLabel: 'Live Trace',
+    description: 'Báo cáo nguyên bản Agent Live Trace v2.9.2 (LIVE SSE · 3 phân khu · 10 AI) và chuyển nhanh Work Command gốc.',
   },
-
-  // ── SYSTEM · TOP MODEL 4: KIẾN TRÚC CONTROL ──
   {
     id: 'M08_ARCHITECTURE',
-    code: 'K1',
-    domainId: 'SYS-K1',
+    code: 'S6',
+    domainId: 'SYS-06',
     workspaceDomain: 'REPORTS',
-    reportCode: 'SYS-K1',
-    clusterId: 'TOP_ARCH',
-    groupKey: 'group.top_arch',
-    group: 'Kiến trúc Control',
-    label: 'Kiến trúc 5-Trụ & 10 Core Blocks',
-    shortLabel: '5-Trụ & Core Blocks',
-    description: 'Sơ đồ 10 Core Blocks & 5-Trụ Backend, cảnh báo lệch cấu trúc và bảng hợp đồng khối.',
-  },
-  {
-    id: 'M12_A2A_INSPECTOR',
-    code: 'K2',
-    domainId: 'SYS-K2',
-    workspaceDomain: 'REPORTS',
-    reportCode: 'SYS-K2',
-    clusterId: 'TOP_ARCH',
-    groupKey: 'group.top_arch',
-    group: 'Kiến trúc Control',
-    label: 'Giao thức & Luồng A2A',
-    shortLabel: 'Giao thức A2A',
-    description: 'Trạng thái luồng A2A/DLQ, tác vụ lỗi cần can thiệp và bảng Agent Cards / Wire Log.',
+    reportCode: 'SYS-06',
+    clusterId: 'SYS_CORE',
+    groupKey: 'group.sys_core',
+    group: 'Control System',
+    label: 'Master Architecture',
+    shortLabel: 'Master Architecture',
+    description: 'Kiến trúc Gen-2 (7+1 & Single Vault), 10 Core Modules 3-2-4+1, 12 Contract Baselines và Góc nhìn AI (Bootstrap Packet).',
   },
 
-  // ── AI · TOP MODEL 1: AI CHAT ──
+  // ── AI · UNTOUCHED ──
   {
     id: 'M17_AI_STEWARD',
     code: 'AI',
@@ -295,7 +224,7 @@ export const CANONICAL_MODULE_TAXONOMY: readonly ModuleTaxonomyEntry[] = [
     description: 'Khung Chat AI tinh gọn theo phong cách Kilo, kết nối đầy đủ Provider & Model hệ thống.',
   },
 
-  // ── PROJECT (UNTOUCHED) ──
+  // ── PROJECT · UNTOUCHED ──
   {
     id: 'M15_PROJECT_HUB',
     code: 'P1',
@@ -350,18 +279,11 @@ export function getModulesByDomain(domainId: WorkspaceDomainId): ModuleTaxonomyE
 }
 
 export function getModuleWorkspaceDomain(moduleId: ModuleId): WorkspaceDomainId {
-  if (moduleId === 'M18_AI_NOTES') return 'AI_WORKSPACE';
-  if (
-    moduleId === 'M05_SAFETY_LOCKS' ||
-    moduleId === 'M07_VERIFICATION' ||
-    moduleId === 'M13_A2A_FLEET_COMMAND' ||
-    moduleId === 'M14_AGENT_LIVE_TRACE'
-  ) {
-    return 'REPORTS';
+  if (moduleId === 'M18_AI_NOTES' || moduleId === 'M17_AI_STEWARD') return 'AI_WORKSPACE';
+  if (moduleId === 'M15_PROJECT_HUB' || moduleId === 'M10_KNOWLEDGE' || moduleId === 'M11_REPORTS') {
+    return 'PROJECTS';
   }
-  return (
-    CANONICAL_MODULE_TAXONOMY.find((m) => m.id === moduleId)?.workspaceDomain ?? 'REPORTS'
-  );
+  return 'REPORTS';
 }
 
 export function getClusterMeta(clusterId: ModuleClusterId): ModuleClusterMeta {
@@ -373,16 +295,18 @@ export function getModulesByCluster(clusterId: ModuleClusterId): ModuleTaxonomyE
 }
 
 export function getCanonicalModuleIndex(moduleId: ModuleId): number {
-  const normalizedId =
-    moduleId === 'M13_A2A_FLEET_COMMAND' || moduleId === 'M14_AGENT_LIVE_TRACE'
-      ? 'M04_AI_FLEET'
-      : moduleId === 'M07_VERIFICATION'
-        ? 'M02_DECISIONS'
-        : moduleId === 'M05_SAFETY_LOCKS'
-          ? 'M06_RUNTIME_OPS'
-          : moduleId === 'M18_AI_NOTES'
-            ? 'M17_AI_STEWARD'
-            : moduleId;
+  const normalizedId: ModuleId =
+    moduleId === 'M02_DECISIONS' || moduleId === 'M07_VERIFICATION'
+      ? 'M03_WORK'
+      : moduleId === 'M04_AI_FLEET' ||
+          moduleId === 'M05_SAFETY_LOCKS' ||
+          moduleId === 'M06_RUNTIME_OPS' ||
+          moduleId === 'M12_A2A_INSPECTOR' ||
+          moduleId === 'M13_A2A_FLEET_COMMAND'
+        ? 'M16_SELF_HEALTH'
+        : moduleId === 'M18_AI_NOTES'
+          ? 'M17_AI_STEWARD'
+          : moduleId;
   const idx = CANONICAL_MODULE_TAXONOMY.findIndex((m) => m.id === normalizedId);
   return idx === -1 ? 0 : idx;
 }

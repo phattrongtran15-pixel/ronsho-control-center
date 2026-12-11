@@ -149,7 +149,7 @@ export const CommandBar: React.FC = () => {
   return (
     <header
       data-testid="top-header"
-      className="no-print relative z-30 shrink-0 h-[52px] md:h-12 top-header-surface border-b border-[var(--border-hairline)] flex items-center min-w-0"
+      className="no-print sticky top-0 z-30 shrink-0 h-[52px] md:h-12 top-header-surface bg-[var(--bg-canvas)]/95 backdrop-blur-md border-b border-[var(--border-hairline)] flex items-center min-w-0"
     >
       {/* MOBILE (< md): Airy Notion/Linear single-row header (only 2 clean actions) */}
       <div className="flex md:hidden items-center justify-between gap-3 px-4 w-full min-w-0">

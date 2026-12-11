@@ -304,8 +304,8 @@ export const SidebarNav: React.FC = () => {
           data-testid="workspace-domain-rail"
           className="w-[54px] shrink-0 h-full flex flex-col items-center bg-[var(--bg-canvas)] border-r border-[var(--border-hairline)]"
         >
-          {/* Brand Emblem (flush h-11 with slim CommandBar) */}
-          <div className="h-11 w-full border-b border-[var(--border-hairline)] flex items-center justify-center shrink-0">
+          {/* Brand Emblem (BAND 1: flush h-12 = 48px with CommandBar) */}
+          <div className="h-12 w-full border-b border-[var(--border-hairline)] flex items-center justify-center shrink-0">
             <button
               type="button"
               onClick={() => navigate('M01_EXECUTIVE')}
@@ -388,10 +388,10 @@ export const SidebarNav: React.FC = () => {
             )}
           </nav>
 
-          {/* Bottom Rail Utilities — EXACT h-[92px] matching Tier 2 footer seam */}
+          {/* Bottom Rail Utilities — EXACT h-[96px] (2U) matching Tier 2 footer seam */}
           <div
             data-testid="sidebar-tier1-footer"
-            className="w-full h-[92px] px-1.5 border-t border-[var(--border-hairline)] flex flex-col items-center justify-center gap-1.5 shrink-0"
+            className="w-full h-[96px] px-1.5 border-t border-[var(--border-hairline)] flex flex-col items-center justify-center gap-1.5 shrink-0"
           >
             <button
               type="button"
@@ -425,10 +425,12 @@ export const SidebarNav: React.FC = () => {
             data-testid="workspace-domain-panel"
             className="flex-1 min-w-0 h-full flex flex-col bg-[var(--bg-surface)]"
           >
-            {/* Active Domain Header (h-11 flush with slim CommandBar hairline) */}
+            {/* BAND 1 (1U = 48px) · Active Domain Header (flush h-12 with CommandBar hairline) */}
             <div
               data-testid="sidebar-brand-header"
-              className="h-11 border-b border-[var(--border-hairline)] px-3 flex items-center justify-between gap-2 shrink-0"
+              data-grid-band="1"
+              data-grid-units="1"
+              className="h-12 border-b border-[var(--border-hairline)] px-3 flex items-center justify-between gap-2 shrink-0"
             >
               <div className="min-w-0 flex-1 flex items-center gap-1.5">
                 <span className="text-[13px] font-bold text-[var(--text-primary)] truncate leading-none">
@@ -450,173 +452,358 @@ export const SidebarNav: React.FC = () => {
               </button>
             </div>
 
-            {/* Global System Search Bar (hidden in AI_WORKSPACE which has Kilo session controls) */}
-            {activeDomain !== 'AI_WORKSPACE' && (
-              <div className="px-2.5 pt-2.5 pb-1.5 shrink-0">
-                <button
-                  type="button"
-                  data-testid="sidebar-global-search"
-                  onClick={() => setCommandPaletteOpen(true)}
-                  aria-label="Command Palette (Ctrl+K)"
-                  title={t('nav.searchPlaceholder')}
-                  className="w-full h-8 px-2.5 flex items-center justify-between gap-1.5 rounded-[var(--ui-radius-sm)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors min-w-0 cursor-pointer"
-                >
-                  <span className="flex items-center gap-1.5 truncate min-w-0">
-                    <SfMagnifyingGlass size={13} className="text-[var(--text-muted)] shrink-0" />
-                    <span className="truncate">{bi('Tìm toàn hệ thống...', 'Search system...')}</span>
-                  </span>
-                  <kbd className="font-mono-tech text-[9.5px] px-1 py-0.5 rounded-[var(--ui-radius-xs)] bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-[var(--text-muted)] shrink-0">
-                    Ctrl+K
-                  </kbd>
-                </button>
-              </div>
-            )}
-
-            {/* Domain Navigation Tree or Kilo-Style AI Session Sidebar */}
+            {/* Domain Navigation Tree: REPORTS uses strict 2U / 2U / 6U Band Frame matching Main */}
             {activeDomain === 'AI_WORKSPACE' ? (
               <AiSessionSidebarPane />
-            ) : (
-              <nav aria-label={t('nav.operationalModules')} className="flex-1 overflow-y-auto py-2 px-2.5 space-y-3.5">
-              {/* Pinned Shortcuts (Cross-Domain) */}
-              {favoriteItems.length > 0 && (
-                <div className="pb-2.5 border-b border-[var(--border-hairline)]">
-                  <div className="px-1.5 mb-1.5 text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1.5">
-                    <Star className="w-3 h-3 text-[var(--accent-primary)]" aria-hidden="true" />
-                    <span>{t('nav.pinned')}</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1 px-0.5">
-                    {favoriteItems.map((m) => {
-                      const isActive = activeModule === m.id;
-                      return (
-                        <button
-                          key={`fav-${m.id}`}
-                          type="button"
-                          onClick={() => navigate(m.id)}
-                          className={`px-2 py-1 rounded-[var(--ui-radius-xs)] text-[11.5px] border transition-colors cursor-pointer ${
-                            isActive
-                              ? 'bg-[var(--filter-active-bg)] text-[var(--filter-active-ink)] border-[var(--filter-active-bg)] font-semibold'
-                              : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border-[var(--border-hairline)]'
-                          }`}
-                        >
-                          {t(`mod.${m.id}.short`)}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+            ) : activeDomain === 'REPORTS' ? (
+              (() => {
+                const systemItems = activeClusters.flatMap((c) =>
+                  MODULE_CATALOG.filter((m) => m.clusterId === c.id)
+                );
+                const band3Items = systemItems.slice(0, 2);
+                const band4Items = systemItems.slice(2);
+                const renderNavRow = (m: (typeof MODULE_CATALOG)[number]) => {
+                  const isActive = activeModule === m.id;
+                  const metric = getMetricSuffix(m.id);
+                  const isFav = favorites.includes(m.id);
+                  const label = t(`mod.${m.id}.short`);
+                  return (
+                    <div key={m.id} className="group/item flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        data-testid={`sidebar-nav-${m.id}`}
+                        onClick={() => navigate(m.id)}
+                        title={`${m.domainId} · ${t(`mod.${m.id}.title`)}`}
+                        aria-current={isActive ? 'page' : undefined}
+                        className={`flex-1 min-w-0 flex items-center justify-between gap-2 px-2 py-1.5 rounded-[var(--ui-radius-sm)] text-[12.5px] transition-colors text-left border cursor-pointer ${
+                          isActive
+                            ? 'bg-[var(--bg-hover)] text-[var(--text-primary)] font-semibold border-[var(--border-strong)]'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] border-transparent'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={`w-6 h-6 rounded-[7px] inline-flex items-center justify-center shrink-0 transition-colors ${
+                              isActive
+                                ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] shadow-xs'
+                                : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] border border-[var(--border-hairline)]/80 group-hover/item:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            {renderAppleModuleIcon(m.id, 14)}
+                          </span>
+                          <span className="truncate">{label}</span>
+                        </span>
+                        {metric && (
+                          <span
+                            className={`font-mono-tech text-[10.5px] tabular-nums shrink-0 ${
+                              metric.critical
+                                ? 'text-[var(--data-coral)] font-bold'
+                                : metric.warn
+                                  ? 'text-[var(--accent-kicker)] font-bold'
+                                  : 'text-[var(--text-muted)]'
+                            }`}
+                          >
+                            {metric.text}
+                          </span>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleFavorite(m.id)}
+                        aria-label={isFav ? `Unpin ${label}` : `Pin ${label}`}
+                        className={`p-1 opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer ${
+                          isFav
+                            ? 'opacity-100 text-[var(--accent-primary)]'
+                            : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        <Star className="w-3 h-3" fill={isFav ? 'currentColor' : 'none'} />
+                      </button>
+                    </div>
+                  );
+                };
 
-              {/* Active Domain Clusters & Modules */}
-              {activeClusters.map((cluster) => {
-                const items = MODULE_CATALOG.filter((m) => m.clusterId === cluster.id);
                 return (
-                  <div key={cluster.id} data-testid={`sidebar-cluster-${cluster.id}`}>
-                    <div className="px-1.5 mb-1.5 flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-[var(--text-muted)] truncate">
-                        {bi(cluster.labelVi, cluster.labelEn)}
-                      </span>
-                      <span className="font-mono-tech text-[9.5px] text-[var(--text-muted)] opacity-70 shrink-0">
-                        {items.length}
-                      </span>
+                  <nav
+                    aria-label={t('nav.operationalModules')}
+                    className="flex-1 min-h-0 flex flex-col overflow-y-auto"
+                  >
+                    {/* SIDEBAR BAND 2 (2U = 96px) · Search + Control System Header (flush with Main Band 2) */}
+                    <div
+                      data-testid="sidebar-band-2"
+                      data-grid-band="2"
+                      data-grid-units="2"
+                      className="h-[96px] min-h-[96px] max-h-[96px] shrink-0 px-2.5 py-2.5 border-b border-[var(--border-hairline)] flex flex-col justify-between"
+                    >
+                      <button
+                        type="button"
+                        data-testid="sidebar-global-search"
+                        onClick={() => setCommandPaletteOpen(true)}
+                        aria-label="Command Palette (Ctrl+K)"
+                        title={t('nav.searchPlaceholder')}
+                        className="w-full h-8 px-2.5 flex items-center justify-between gap-1.5 rounded-[var(--ui-radius-sm)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors min-w-0 cursor-pointer"
+                      >
+                        <span className="flex items-center gap-1.5 truncate min-w-0">
+                          <SfMagnifyingGlass size={13} className="text-[var(--text-muted)] shrink-0" />
+                          <span className="truncate">{bi('Tìm toàn hệ thống...', 'Search system...')}</span>
+                        </span>
+                        <kbd className="font-mono-tech text-[9.5px] px-1 py-0.5 rounded-[var(--ui-radius-xs)] bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-[var(--text-muted)] shrink-0">
+                          Ctrl+K
+                        </kbd>
+                      </button>
+
+                      <div className="px-1 flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-[var(--text-muted)] truncate">
+                          {activeClusters[0]
+                            ? bi(activeClusters[0].labelVi, activeClusters[0].labelEn)
+                            : 'Control System'}
+                        </span>
+                        <span className="font-mono-tech text-[9.5px] text-[var(--text-muted)] opacity-75 shrink-0">
+                          {systemItems.length}
+                        </span>
+                      </div>
                     </div>
 
-                    <div className="space-y-1">
-                      {items.map((m) => {
-                        const isActive = activeModule === m.id;
-                        const metric = getMetricSuffix(m.id);
-                        const isFav = favorites.includes(m.id);
-                        const label = t(`mod.${m.id}.short`);
-                        return (
-                          <div key={m.id} className="group/item flex items-center gap-0.5">
+                    {/* SIDEBAR BAND 3 (2U = 96px) · Primary Core Modules (flush with Main Band 3 KPI Strip) */}
+                    <div
+                      data-testid="sidebar-band-3"
+                      data-grid-band="3"
+                      data-grid-units="2"
+                      className="h-[96px] min-h-[96px] max-h-[96px] shrink-0 px-2.5 py-2 border-b border-[var(--border-hairline)] flex flex-col justify-center gap-1"
+                    >
+                      {band3Items.map(renderNavRow)}
+                    </div>
+
+                    {/* SIDEBAR BAND 4 (6U = 288px) · System Modules + Other Domains (flush with Main Band 4 Radar) */}
+                    <div
+                      data-testid="sidebar-band-4"
+                      data-grid-band="4"
+                      data-grid-units="6"
+                      className="h-[288px] min-h-[288px] max-h-[288px] shrink-0 px-2.5 py-2 border-b border-[var(--border-hairline)] flex flex-col justify-between overflow-y-auto"
+                    >
+                      <div className="space-y-1">{band4Items.map(renderNavRow)}</div>
+
+                      <div className="pt-2 border-t border-[var(--border-hairline)]">
+                        <div className="px-1.5 mb-1 text-[10.5px] font-semibold text-[var(--text-muted)]">
+                          {bi('Chuyển Miền nhanh', 'Other Domains')}
+                        </div>
+                        <div className="space-y-0.5">
+                          {WORKSPACE_DOMAINS.filter((d) => d.id !== activeDomain).map((other) => (
                             <button
+                              key={`jump-${other.id}`}
                               type="button"
-                              data-testid={`sidebar-nav-${m.id}`}
-                              onClick={() => navigate(m.id)}
-                              title={`${m.domainId} · ${t(`mod.${m.id}.title`)}`}
-                              aria-current={isActive ? 'page' : undefined}
-                              className={`flex-1 min-w-0 flex items-center justify-between gap-2 px-2 py-1.5 rounded-[var(--ui-radius-sm)] text-[12.5px] transition-colors text-left border cursor-pointer ${
-                                isActive
-                                  ? 'bg-[var(--bg-hover)] text-[var(--text-primary)] font-semibold border-[var(--border-strong)]'
-                                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] border-transparent'
-                              }`}
+                              onClick={() => handleSelectDomain(other.id)}
+                              className="w-full px-2 py-1 rounded-[var(--ui-radius-xs)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
                             >
                               <span className="flex items-center gap-2 min-w-0">
-                                <span
-                                  className={`w-6 h-6 rounded-[7px] inline-flex items-center justify-center shrink-0 transition-colors ${
-                                    isActive
-                                      ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] shadow-xs'
-                                      : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] border border-[var(--border-hairline)]/80 group-hover/item:text-[var(--text-primary)]'
-                                  }`}
-                                >
-                                  {renderAppleModuleIcon(m.id, 14)}
+                                <span className="text-[var(--text-muted)] shrink-0">
+                                  {renderDomainIcon(other.id, 13)}
                                 </span>
-                                <span className="truncate">{label}</span>
+                                <span className="truncate">{bi(other.labelVi, other.labelEn)}</span>
                               </span>
-                              {metric && (
-                                <span
-                                  className={`font-mono-tech text-[10.5px] tabular-nums shrink-0 ${
-                                    metric.critical
-                                      ? 'text-[var(--data-coral)] font-bold'
-                                      : metric.warn
-                                        ? 'text-[var(--accent-kicker)] font-bold'
-                                        : 'text-[var(--text-muted)]'
+                              <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* SIDEBAR BAND 5+ · Pinned Shortcuts / Breathing Frame */}
+                    <div className="flex-1 min-h-0 px-2.5 py-2 overflow-y-auto">
+                      {favoriteItems.length > 0 && (
+                        <div>
+                          <div className="px-1.5 mb-1.5 text-[10.5px] font-semibold text-[var(--text-muted)] flex items-center gap-1.5">
+                            <Star className="w-3 h-3 text-[var(--accent-primary)]" aria-hidden="true" />
+                            <span>{t('nav.pinned')}</span>
+                          </div>
+                          <div className="flex flex-wrap gap-1 px-0.5">
+                            {favoriteItems.map((m) => {
+                              const isActive = activeModule === m.id;
+                              return (
+                                <button
+                                  key={`fav-${m.id}`}
+                                  type="button"
+                                  onClick={() => navigate(m.id)}
+                                  className={`px-2 py-1 rounded-[var(--ui-radius-xs)] text-[11px] border transition-colors cursor-pointer ${
+                                    isActive
+                                      ? 'bg-[var(--filter-active-bg)] text-[var(--filter-active-ink)] border-[var(--filter-active-bg)] font-semibold'
+                                      : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border-[var(--border-hairline)]'
                                   }`}
                                 >
-                                  {metric.text}
-                                </span>
-                              )}
-                            </button>
+                                  {t(`mod.${m.id}.short`)}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </nav>
+                );
+              })()
+            ) : (
+              <>
+                <div className="px-2.5 pt-2.5 pb-1.5 shrink-0">
+                  <button
+                    type="button"
+                    data-testid="sidebar-global-search"
+                    onClick={() => setCommandPaletteOpen(true)}
+                    aria-label="Command Palette (Ctrl+K)"
+                    title={t('nav.searchPlaceholder')}
+                    className="w-full h-8 px-2.5 flex items-center justify-between gap-1.5 rounded-[var(--ui-radius-sm)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors min-w-0 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-1.5 truncate min-w-0">
+                      <SfMagnifyingGlass size={13} className="text-[var(--text-muted)] shrink-0" />
+                      <span className="truncate">{bi('Tìm toàn hệ thống...', 'Search system...')}</span>
+                    </span>
+                    <kbd className="font-mono-tech text-[9.5px] px-1 py-0.5 rounded-[var(--ui-radius-xs)] bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-[var(--text-muted)] shrink-0">
+                      Ctrl+K
+                    </kbd>
+                  </button>
+                </div>
+
+                <nav aria-label={t('nav.operationalModules')} className="flex-1 overflow-y-auto py-2 px-2.5 space-y-3.5">
+                  {/* Pinned Shortcuts (Cross-Domain) */}
+                  {favoriteItems.length > 0 && (
+                    <div className="pb-2.5 border-b border-[var(--border-hairline)]">
+                      <div className="px-1.5 mb-1.5 text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1.5">
+                        <Star className="w-3 h-3 text-[var(--accent-primary)]" aria-hidden="true" />
+                        <span>{t('nav.pinned')}</span>
+                      </div>
+                      <div className="flex flex-wrap gap-1 px-0.5">
+                        {favoriteItems.map((m) => {
+                          const isActive = activeModule === m.id;
+                          return (
                             <button
+                              key={`fav-${m.id}`}
                               type="button"
-                              onClick={() => toggleFavorite(m.id)}
-                              aria-label={isFav ? `Unpin ${label}` : `Pin ${label}`}
-                              className={`p-1 opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer ${
-                                isFav
-                                  ? 'opacity-100 text-[var(--accent-primary)]'
-                                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                              onClick={() => navigate(m.id)}
+                              className={`px-2 py-1 rounded-[var(--ui-radius-xs)] text-[11.5px] border transition-colors cursor-pointer ${
+                                isActive
+                                  ? 'bg-[var(--filter-active-bg)] text-[var(--filter-active-ink)] border-[var(--filter-active-bg)] font-semibold'
+                                  : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border-[var(--border-hairline)]'
                               }`}
                             >
-                              <Star className="w-3 h-3" fill={isFav ? 'currentColor' : 'none'} />
+                              {t(`mod.${m.id}.short`)}
                             </button>
-                          </div>
-                        );
-                      })}
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Active Domain Clusters & Modules */}
+                  {activeClusters.map((cluster) => {
+                    const items = MODULE_CATALOG.filter((m) => m.clusterId === cluster.id);
+                    return (
+                      <div key={cluster.id} data-testid={`sidebar-cluster-${cluster.id}`}>
+                        <div className="px-1.5 mb-1.5 flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold text-[var(--text-muted)] truncate">
+                            {bi(cluster.labelVi, cluster.labelEn)}
+                          </span>
+                          <span className="font-mono-tech text-[9.5px] text-[var(--text-muted)] opacity-70 shrink-0">
+                            {items.length}
+                          </span>
+                        </div>
+
+                        <div className="space-y-1">
+                          {items.map((m) => {
+                            const isActive = activeModule === m.id;
+                            const metric = getMetricSuffix(m.id);
+                            const isFav = favorites.includes(m.id);
+                            const label = t(`mod.${m.id}.short`);
+                            return (
+                              <div key={m.id} className="group/item flex items-center gap-0.5">
+                                <button
+                                  type="button"
+                                  data-testid={`sidebar-nav-${m.id}`}
+                                  onClick={() => navigate(m.id)}
+                                  title={`${m.domainId} · ${t(`mod.${m.id}.title`)}`}
+                                  aria-current={isActive ? 'page' : undefined}
+                                  className={`flex-1 min-w-0 flex items-center justify-between gap-2 px-2 py-1.5 rounded-[var(--ui-radius-sm)] text-[12.5px] transition-colors text-left border cursor-pointer ${
+                                    isActive
+                                      ? 'bg-[var(--bg-hover)] text-[var(--text-primary)] font-semibold border-[var(--border-strong)]'
+                                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] border-transparent'
+                                  }`}
+                                >
+                                  <span className="flex items-center gap-2 min-w-0">
+                                    <span
+                                      className={`w-6 h-6 rounded-[7px] inline-flex items-center justify-center shrink-0 transition-colors ${
+                                        isActive
+                                          ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] shadow-xs'
+                                          : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] border border-[var(--border-hairline)]/80 group-hover/item:text-[var(--text-primary)]'
+                                      }`}
+                                    >
+                                      {renderAppleModuleIcon(m.id, 14)}
+                                    </span>
+                                    <span className="truncate">{label}</span>
+                                  </span>
+                                  {metric && (
+                                    <span
+                                      className={`font-mono-tech text-[10.5px] tabular-nums shrink-0 ${
+                                        metric.critical
+                                          ? 'text-[var(--data-coral)] font-bold'
+                                          : metric.warn
+                                            ? 'text-[var(--accent-kicker)] font-bold'
+                                            : 'text-[var(--text-muted)]'
+                                      }`}
+                                    >
+                                      {metric.text}
+                                    </span>
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleFavorite(m.id)}
+                                  aria-label={isFav ? `Unpin ${label}` : `Pin ${label}`}
+                                  className={`p-1 opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer ${
+                                    isFav
+                                      ? 'opacity-100 text-[var(--accent-primary)]'
+                                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                                  }`}
+                                >
+                                  <Star className="w-3 h-3" fill={isFav ? 'currentColor' : 'none'} />
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {/* Quick Cross-Domain Switcher Hint */}
+                  <div className="pt-3 border-t border-[var(--border-hairline)]">
+                    <div className="px-1.5 mb-1.5 text-[10.5px] font-semibold text-[var(--text-muted)]">
+                      {bi('Chuyển Miền nhanh', 'Other Domains')}
+                    </div>
+                    <div className="space-y-1">
+                      {WORKSPACE_DOMAINS.filter((d) => d.id !== activeDomain).map((other) => (
+                        <button
+                          key={`jump-${other.id}`}
+                          type="button"
+                          onClick={() => handleSelectDomain(other.id)}
+                          className="w-full px-2 py-1.5 rounded-[var(--ui-radius-xs)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2 min-w-0">
+                            <span className="text-[var(--text-muted)] shrink-0">
+                              {renderDomainIcon(other.id, 13)}
+                            </span>
+                            <span className="truncate">{bi(other.labelVi, other.labelEn)}</span>
+                          </span>
+                          <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                        </button>
+                      ))}
                     </div>
                   </div>
-                );
-              })}
-
-              {/* Quick Cross-Domain Switcher Hint */}
-              <div className="pt-3 border-t border-[var(--border-hairline)]">
-                <div className="px-1.5 mb-1.5 text-[10.5px] font-semibold text-[var(--text-muted)]">
-                  {bi('Chuyển Miền nhanh', 'Other Domains')}
-                </div>
-                <div className="space-y-1">
-                  {WORKSPACE_DOMAINS.filter((d) => d.id !== activeDomain).map((other) => (
-                    <button
-                      key={`jump-${other.id}`}
-                      type="button"
-                      onClick={() => handleSelectDomain(other.id)}
-                      className="w-full px-2 py-1.5 rounded-[var(--ui-radius-xs)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2 min-w-0">
-                        <span className="text-[var(--text-muted)] shrink-0">
-                          {renderDomainIcon(other.id, 13)}
-                        </span>
-                        <span className="truncate">{bi(other.labelVi, other.labelEn)}</span>
-                      </span>
-                      <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
-                    </button>
-                  ))}
-                </div>
-              </div>
-              </nav>
+                </nav>
+              </>
             )}
 
-            {/* Bottom Domain Status & Profile Strip — EXACT h-[92px] flush with Tier 1 footer border */}
+            {/* Bottom Domain Status & Profile Strip — EXACT h-[96px] (2U) flush with Tier 1 footer border */}
             <div
               data-testid="sidebar-tier2-footer"
-              className="h-[92px] p-2 border-t border-[var(--border-hairline)] flex flex-col justify-between gap-1.5 shrink-0"
+              className="h-[96px] p-2 border-t border-[var(--border-hairline)] flex flex-col justify-between gap-1.5 shrink-0"
             >
               <div className="h-[24px] px-1 flex items-center justify-between gap-1.5">
                 <button
@@ -898,12 +1085,19 @@ export const SidebarNav: React.FC = () => {
             saveStoredWidth(SIDEBAR_WIDTH_STORAGE_KEY, SIDEBAR_DEFAULT);
           }}
           title={bi('Kéo co giãn · Nháy đúp để đặt lại mặc định', 'Drag to resize · Double-click to reset')}
-          className={`absolute top-0 right-0 bottom-0 w-1.5 cursor-col-resize z-20 transition-colors ${
-            isResizing
-              ? 'bg-[var(--accent-primary)]/60'
-              : 'hover:bg-[var(--accent-primary)]/35'
+          className={`group absolute top-0 -right-1 bottom-0 w-2.5 cursor-col-resize z-30 flex items-center justify-center transition-colors ${
+            isResizing ? 'bg-[var(--accent-primary)]/25' : 'hover:bg-[var(--accent-primary)]/15'
           }`}
-        />
+        >
+          <span
+            aria-hidden="true"
+            className={`w-[3px] h-10 rounded-full transition-colors ${
+              isResizing
+                ? 'bg-[var(--accent-primary)]'
+                : 'bg-[var(--border-strong)]/80 group-hover:bg-[var(--accent-primary)]'
+            }`}
+          />
+        </div>
       )}
     </aside>
   );
