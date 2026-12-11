@@ -867,9 +867,14 @@ export function buildSelfHealthReport(params: {
   });
 
   const p0Gaps = params.snapshot.gaps.filter((g) => g.severity === 'P0').length;
-  const degradedServices = params.snapshot.services.filter(
+  const degradedServiceItems = params.snapshot.services.filter(
     (s) => s.semanticStatus === 'DEGRADED' || s.semanticStatus === 'ERROR_404'
-  ).length;
+  );
+  const degradedServices = degradedServiceItems.length;
+  const error404Services = degradedServiceItems.filter((s) => s.semanticStatus === 'ERROR_404').length;
+  const degradedPortSummary = degradedServiceItems
+    .map((s) => `:${s.port} ${s.semanticStatus}`)
+    .join(', ');
   const driftBlocks = params.snapshot.blocks.filter((b) => b.comparison === 'DRIFT').length;
 
   const dbStepHealth: DiagnosticStageHealth = isLiveWritable
@@ -986,12 +991,19 @@ export function buildSelfHealthReport(params: {
         step_index: 2,
         pillar_name: 'Rule Process',
         endpoint_or_target: 'Pulse Semantic vs HTTP 200',
-        health: degradedServices > 0 ? 'SICK' : 'HEALTHY',
+        health:
+          degradedServices === 0
+            ? 'HEALTHY'
+            : params.mode === 'LIVE' && error404Services > 0
+              ? 'SICK'
+              : 'DEGRADED',
         truth_state: dbStepTruth,
         detail_vi:
-          degradedServices > 0
-            ? `${degradedServices} cổng đang DEGRADED/404 (:8001 Pulse & :8788 /health).`
-            : 'Tất cả cổng trả trạng thái ngữ nghĩa ONLINE.',
+          degradedServices === 0
+            ? 'Tất cả cổng trả trạng thái ngữ nghĩa ONLINE.'
+            : params.mode === 'MOCK'
+              ? `Chế độ MOCK fixture: ${degradedServices} cổng mô phỏng bất thường (${degradedPortSummary}) — hạ mức DEGRADED (chưa phải lỗi hạ tầng thật).`
+              : `${degradedServices} cổng đang bất thường (${degradedPortSummary}).`,
       },
       {
         step_index: 3,
@@ -2542,6 +2554,22 @@ export class LiveBridgeAiosAdapter implements AiosDataAdapter {
  * CONFIG PERSISTENCE HELPERS (VITE_AIOS_BRIDGE_URL + localStorage)
  * ============================================================================ */
 
+export function shouldDefaultToLiveMode(
+  locationLike?: { protocol?: string; hostname?: string } | null
+): boolean {
+  const loc =
+    locationLike !== undefined
+      ? locationLike
+      : typeof window !== 'undefined'
+        ? window.location
+        : null;
+  if (!loc || !loc.hostname) return false;
+  const host = loc.hostname.toLowerCase();
+  const isLocalHost = host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
+  const isTailscaleHost = host.endsWith('.ts.net');
+  return isLocalHost || isTailscaleHost;
+}
+
 export function getDefaultBridgeConfig(): AiosBridgeConfig {
   const isHttpsPreview = shouldUseSameOriginProxy();
   let envUrl = '';
@@ -2561,7 +2589,7 @@ export function getDefaultBridgeConfig(): AiosBridgeConfig {
     : envUrl || AIOS_DEFAULT_BRIDGE_URL;
 
   return {
-    mode: 'MOCK',
+    mode: shouldDefaultToLiveMode() ? 'LIVE' : 'MOCK',
     baseUrl: defaultUrl,
     apiKey: '',
     bearerToken: '',

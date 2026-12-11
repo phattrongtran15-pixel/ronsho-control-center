@@ -510,6 +510,7 @@ export const SidebarNav: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => toggleFavorite(m.id)}
+                        aria-pressed={isFav}
                         aria-label={isFav ? `Unpin ${label}` : `Pin ${label}`}
                         className={`p-1 opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer ${
                           isFav
@@ -755,6 +756,7 @@ export const SidebarNav: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => toggleFavorite(m.id)}
+                                  aria-pressed={isFav}
                                   aria-label={isFav ? `Unpin ${label}` : `Pin ${label}`}
                                   className={`p-1 opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer ${
                                     isFav
@@ -852,7 +854,8 @@ export const SidebarNav: React.FC = () => {
         <div ref={profilePopoverRef} className="relative">
           {profileMenuOpen && (
             <div
-              role="menu"
+              role="dialog"
+              aria-label={bi('Tiện ích nhanh', 'Quick Utilities')}
               data-testid="sidebar-settings-menu"
               className="fixed bottom-14 left-3 w-[248px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] rounded-[var(--ui-radius-sm)] shadow-2xl z-50 overflow-hidden"
             >

@@ -355,9 +355,11 @@ export const M16SelfHealthContract: React.FC = () => {
       }
       detailTitle="Sổ giám sát Radar Chi tiết"
       detailActions={
-        <div className="inline-flex rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5 text-[11.5px]">
+        <div role="tablist" aria-label="Sổ giám sát Radar Chi tiết" className="inline-flex rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5 text-[11.5px]">
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === 'PROBES'}
             onClick={() => setActiveTab('PROBES')}
             className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
               activeTab === 'PROBES'
@@ -369,6 +371,8 @@ export const M16SelfHealthContract: React.FC = () => {
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === 'FLEET_LOCKS'}
             onClick={() => setActiveTab('FLEET_LOCKS')}
             className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
               activeTab === 'FLEET_LOCKS'
@@ -380,6 +384,8 @@ export const M16SelfHealthContract: React.FC = () => {
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === 'A2A_INCIDENTS'}
             onClick={() => setActiveTab('A2A_INCIDENTS')}
             className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
               activeTab === 'A2A_INCIDENTS'
@@ -391,6 +397,8 @@ export const M16SelfHealthContract: React.FC = () => {
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === 'BRIDGE_TELEMETRY'}
             onClick={() => setActiveTab('BRIDGE_TELEMETRY')}
             className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
               activeTab === 'BRIDGE_TELEMETRY'

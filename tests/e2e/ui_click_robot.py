@@ -91,7 +91,8 @@ UI_STATE_JS = """
   const fullText = (mainEl.innerText || '').replace(/\\s+/g, ' ');
   const textSig = fullText.slice(0, 1500) + '|' + fullText.slice(-1500);
   const sideW = sideEl ? Math.round(sideEl.getBoundingClientRect().width) : 0;
-  return { hash: location.hash, main_text: textSig, main_len: mainEl.innerHTML.length, side_w: sideW, dialogs, theme };
+  const sideLen = sideEl ? sideEl.innerHTML.length : 0;
+  return { hash: location.hash, main_text: textSig, main_len: mainEl.innerHTML.length, side_w: sideW, side_len: sideLen, dialogs, theme };
 }
 """
 
@@ -164,7 +165,8 @@ def open_page(page: Page, base: str, module_id: str, live: bool) -> None:
         page.reload(wait_until="domcontentloaded")
     else:
         page.goto(target, wait_until="domcontentloaded")
-    page.wait_for_timeout(1000 if live else 650)
+        page.reload(wait_until="domcontentloaded")
+    page.wait_for_timeout(1200 if live else 650)
 
 
 def baseline_mutations(page: Page) -> int:
@@ -179,6 +181,8 @@ def ui_changed(before: dict, after: dict) -> bool:
     if abs(before["main_len"] - after["main_len"]) > 10:
         return True
     if before["side_w"] != after["side_w"] or before["dialogs"] != after["dialogs"]:
+        return True
+    if abs(before.get("side_len", 0) - after.get("side_len", 0)) > 10:
         return True
     return before["theme"] != after["theme"]
 
@@ -211,9 +215,9 @@ def interact_control(page: Page, item: dict) -> tuple[bool, str]:
             if opts < 2:
                 return True, "SKIP_SINGLE_OPTION"
             cur = loc.evaluate("el => el.selectedIndex")
-            loc.select_option(index=1 if cur == 0 else 0, timeout=2500)
+            loc.select_option(index=1 if cur == 0 else 0, timeout=4000)
             return True, ""
-        loc.click(timeout=2500)
+        loc.click(timeout=4000)
         return True, ""
     except Exception as exc:  # noqa: BLE001
         return False, str(exc).splitlines()[0][:160]
@@ -341,16 +345,27 @@ def main() -> int:
             headless=True,
             args=["--disable-gpu", "--no-sandbox"],
         )
-        page = browser.new_page(viewport={"width": 1440, "height": 900})
-        page.add_init_script(build_mode_init_js(args.live))
-        page.add_init_script(MUTATION_INIT_JS)
-        probe = Probe(page)
+        def new_isolated_page():
+            ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+            pg = ctx.new_page()
+            pg.add_init_script(build_mode_init_js(args.live))
+            pg.add_init_script(MUTATION_INIT_JS)
+            return ctx, pg, Probe(pg)
+
         if not args.only or "SIDEBAR" in args.only.split(","):
-            report.append(run_sidebar(page, probe, args.base, out, args.live))
+            ctx, page, probe = new_isolated_page()
+            try:
+                report.append(run_sidebar(page, probe, args.base, out, args.live))
+            finally:
+                ctx.close()
         for code, name, mod in PAGES:
             if args.only and code not in args.only.split(","):
                 continue
-            report.append(run_page(page, probe, args.base, code, name, mod, out, args.live))
+            ctx, page, probe = new_isolated_page()
+            try:
+                report.append(run_page(page, probe, args.base, code, name, mod, out, args.live))
+            finally:
+                ctx.close()
         browser.close()
     summary, broken = summarize(report)
     payload = {

@@ -67,7 +67,7 @@ export const M14NativeLiveTrace: React.FC = () => {
         <iframe
           key={iframeSrc}
           src={iframeSrc}
-          title={view === 'LIVE_TRACE' ? 'RON-SHO Agent Live Trace v2.9.2' : 'RON-SHO Work Command Center'}
+          title="RON-SHO Agent Live Trace v2.9.2"
           className="w-full border-0 block"
           style={{
             height: deepFocusMode ? 'calc(100vh - 115px)' : 'calc(100vh - 185px)',

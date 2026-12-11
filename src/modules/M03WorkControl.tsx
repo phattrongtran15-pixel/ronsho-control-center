@@ -1576,7 +1576,7 @@ export const M03WorkControl: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 w-full sm:w-auto shrink-0">
+                      <div className="relative z-10 flex items-center gap-1.5 w-full sm:w-auto shrink-0">
                         {isConfirming ? (
                           <>
                             <span className="text-[11px] font-semibold text-amber-500 mr-1">

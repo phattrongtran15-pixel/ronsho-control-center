@@ -7,3 +7,4 @@ coverage/
 .env*
 !.env.example
 .playwright-cli/
+tests/e2e/__pycache__/
