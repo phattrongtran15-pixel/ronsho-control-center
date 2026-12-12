@@ -307,7 +307,7 @@ export const M01ExecutiveOverview: React.FC = () => {
           ))}
         </div>
       }
-      detailTitle="Nhịp đập 5 Phân khu Điều hành"
+      detailTitle="Nhịp đập 6 Phân khu Điều hành"
       detailContent={
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {pulseCards.map((card) => (

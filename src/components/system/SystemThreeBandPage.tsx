@@ -98,17 +98,17 @@ export const SystemThreeBandPage: React.FC<SystemThreeBandPageProps> = ({
         </div>
       </header>
 
-      {/* BAND 3 (2U = 96px) · KPI STRIP (aligned flush with Sidebar Band 3) */}
+      {/* BAND 3 (2U = 96px on lg+ single-row; auto-height on mobile/md when KPIs wrap to 2 rows) */}
       <section
         aria-label="Key Metrics"
         data-testid="system-band-3"
         data-grid-band="3"
         data-grid-units="2"
-        className="w-full md:h-[96px] md:min-h-[96px] md:max-h-[96px] md:snap-start md:scroll-mt-12 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] flex items-center"
+        className="w-full lg:h-[96px] lg:min-h-[96px] lg:max-h-[96px] border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] flex items-center"
       >
-        <div className="w-full max-w-[1440px] mx-auto px-0 md:px-6 lg:px-8 py-2.5 md:py-2 h-full">
+        <div className="w-full max-w-[1440px] mx-auto px-0 md:px-6 lg:px-8 py-2.5 lg:py-2 lg:h-full">
           <div
-            className={`grid grid-cols-2 gap-2 sm:gap-2.5 h-full ${
+            className={`grid grid-cols-2 gap-2 sm:gap-2.5 lg:h-full ${
               kpis.length >= 6
                 ? 'sm:grid-cols-3 lg:grid-cols-6'
                 : kpis.length >= 5
@@ -153,7 +153,7 @@ export const SystemThreeBandPage: React.FC<SystemThreeBandPageProps> = ({
                     key={kpi.label}
                     type="button"
                     onClick={kpi.onClick}
-                    className={`interactive-surface relative overflow-hidden rounded-xl border bg-[var(--bg-surface)] px-3 py-2 sm:px-3.5 md:h-full flex flex-col justify-center ${TONE_BORDER_CLASS[tone]} ${interactiveClass} ${activeClass}`}
+                    className={`interactive-surface relative overflow-hidden rounded-xl border bg-[var(--bg-surface)] px-3 py-2 sm:px-3.5 lg:h-full flex flex-col justify-center ${TONE_BORDER_CLASS[tone]} ${interactiveClass} ${activeClass}`}
                   >
                     {content}
                   </button>
@@ -163,7 +163,7 @@ export const SystemThreeBandPage: React.FC<SystemThreeBandPageProps> = ({
               return (
                 <div
                   key={kpi.label}
-                  className={`interactive-surface relative overflow-hidden rounded-xl border bg-[var(--bg-surface)] px-3 py-2 sm:px-3.5 md:h-full flex flex-col justify-center ${TONE_BORDER_CLASS[tone]} ${activeClass}`}
+                  className={`interactive-surface relative overflow-hidden rounded-xl border bg-[var(--bg-surface)] px-3 py-2 sm:px-3.5 lg:h-full flex flex-col justify-center ${TONE_BORDER_CLASS[tone]} ${activeClass}`}
                 >
                   {content}
                 </div>
@@ -173,14 +173,14 @@ export const SystemThreeBandPage: React.FC<SystemThreeBandPageProps> = ({
         </div>
       </section>
 
-      {/* BAND 4 (6U = 288px) · VISUAL INTELLIGENCE RADAR / CHARTS (aligned flush with Sidebar Band 4) */}
+      {/* BAND 4 (6U = 288px on lg+; auto-height on mobile/md so stacked charts never clip) */}
       {radarChart && (
         <section
           aria-label="3-Second Issue Radar"
           data-testid="system-band-4"
           data-grid-band="4"
           data-grid-units="6"
-          className="w-full md:h-[288px] md:min-h-[288px] md:max-h-[288px] md:snap-start md:scroll-mt-12 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] flex flex-col"
+          className="w-full lg:h-[288px] lg:min-h-[288px] lg:max-h-[288px] border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] flex flex-col"
         >
           <div className="w-full max-w-[1440px] mx-auto px-0 md:px-6 lg:px-8 py-2.5 flex-1 min-h-0 flex flex-col">
             <div className="border-glow-surface relative flex-1 min-h-0 overflow-y-auto rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3">
