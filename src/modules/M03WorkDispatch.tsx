@@ -68,6 +68,7 @@ export const M03WorkDispatch: React.FC = () => {
   const [fOwner, setFOwner] = useState('ALL');
   const [fTimeline, setFTimeline] = useState('ALL');
   const [fBlocker, setFBlocker] = useState('ALL');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   // Column selection + Shift range
   const [selectedByCol, setSelectedByCol] = useState<Record<StationKey, Set<string>>>(() => ({
@@ -347,60 +348,74 @@ export const M03WorkDispatch: React.FC = () => {
     >
       {/* LOCKED ROW 1: COMPACT FILTER + 8-VIEW SWITCHER + LIVE SYNC */}
       <div className="shrink-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 flex flex-wrap items-center gap-1.5">
-        <div className="relative flex-1 min-w-[180px]">
+        <div className="relative flex-1 min-w-[150px]">
           <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Tìm Work ID, Job, tiêu đề, blocker..."
+            placeholder="Tìm Work ID, Job, tiêu đề..."
             className="w-full h-7 pl-8 pr-2.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)]"
           />
         </div>
 
-        <select
-          value={fDomain}
-          onChange={(e) => setFDomain(e.target.value)}
-          className="h-7 px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11px] text-[var(--text-primary)]"
+        <button
+          type="button"
+          onClick={() => setMobileFiltersOpen((v) => !v)}
+          className={`md:hidden h-7 px-2.5 rounded-md border text-[11px] font-semibold cursor-pointer ${
+            mobileFiltersOpen || fDomain !== 'ALL' || fOwner !== 'ALL' || fTimeline !== 'ALL' || fBlocker !== 'ALL'
+              ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--accent-kicker)]'
+              : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+          }`}
         >
-          <option value="ALL">Nhóm: Tất cả</option>
-          {domainOptions.map((d) => (
-            <option key={d} value={d}>{d}</option>
-          ))}
-        </select>
+          Bộ lọc{mobileFiltersOpen ? ' ▴' : ' ▾'}
+        </button>
 
-        <select
-          value={fOwner}
-          onChange={(e) => setFOwner(e.target.value)}
-          className="h-7 px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11px] text-[var(--text-primary)]"
-        >
-          <option value="ALL">Owner: Tất cả</option>
-          {ownerOptions.map((o) => (
-            <option key={o} value={o}>{o}</option>
-          ))}
-        </select>
+        <div className={`${mobileFiltersOpen ? 'flex flex-wrap w-full gap-1.5 pt-1' : 'hidden'} md:contents`}>
+          <select
+            value={fDomain}
+            onChange={(e) => setFDomain(e.target.value)}
+            className="h-7 px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11px] text-[var(--text-primary)]"
+          >
+            <option value="ALL">Nhóm: Tất cả</option>
+            {domainOptions.map((d) => (
+              <option key={d} value={d}>{d}</option>
+            ))}
+          </select>
 
-        <select
-          value={fTimeline}
-          onChange={(e) => setFTimeline(e.target.value)}
-          className="h-7 px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11px] text-[var(--text-primary)]"
-        >
-          <option value="ALL">Timeline: Tất cả</option>
-          <option value="REALTIME">REALTIME</option>
-          <option value="ONTIME">ONTIME</option>
-          <option value="LATE">LATE</option>
-          <option value="SHIPPED">SHIPPED</option>
-        </select>
+          <select
+            value={fOwner}
+            onChange={(e) => setFOwner(e.target.value)}
+            className="h-7 px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11px] text-[var(--text-primary)]"
+          >
+            <option value="ALL">Owner: Tất cả</option>
+            {ownerOptions.map((o) => (
+              <option key={o} value={o}>{o}</option>
+            ))}
+          </select>
 
-        <select
-          value={fBlocker}
-          onChange={(e) => setFBlocker(e.target.value)}
-          className="h-7 px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11px] text-[var(--text-primary)]"
-        >
-          <option value="ALL">Blocker: Tất cả</option>
-          <option value="YES">Có Blocker</option>
-          <option value="NO">Không Blocker</option>
-        </select>
+          <select
+            value={fTimeline}
+            onChange={(e) => setFTimeline(e.target.value)}
+            className="h-7 px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11px] text-[var(--text-primary)]"
+          >
+            <option value="ALL">Timeline: Tất cả</option>
+            <option value="REALTIME">REALTIME</option>
+            <option value="ONTIME">ONTIME</option>
+            <option value="LATE">LATE</option>
+            <option value="SHIPPED">SHIPPED</option>
+          </select>
+
+          <select
+            value={fBlocker}
+            onChange={(e) => setFBlocker(e.target.value)}
+            className="h-7 px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11px] text-[var(--text-primary)]"
+          >
+            <option value="ALL">Blocker: Tất cả</option>
+            <option value="YES">Có Blocker</option>
+            <option value="NO">Không Blocker</option>
+          </select>
+        </div>
 
         {(q || fDomain !== 'ALL' || fOwner !== 'ALL' || fTimeline !== 'ALL' || fBlocker !== 'ALL') && (
           <button

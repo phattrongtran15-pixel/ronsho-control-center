@@ -109,37 +109,44 @@ export const M01ExecutiveOverview: React.FC = () => {
   }> = [
     {
       id: 'M03_WORK',
-      title: 'Work Control',
-      metric: `${snapshot.counts.totalWorks ?? snapshot.works.length} Work · ${p0Decisions.length} P0`,
-      status: p0Decisions.length > 0 ? 'Cần anh duyệt' : 'Thông suốt',
+      title: 'Tổng quan Công việc',
+      metric: `${snapshot.counts.totalWorks ?? snapshot.works.length} việc · ${p0Decisions.length} P0`,
+      status: p0Decisions.length > 0 ? 'Cần phê duyệt' : 'Thông suốt',
       critical: p0Decisions.length > 0,
     },
     {
+      id: 'CMD_WORK',
+      title: 'Điều độ Công việc',
+      metric: `8 Trạm · 8 Góc nhìn`,
+      status: 'Kanban · Gantt · KPI',
+      critical: false,
+    },
+    {
       id: 'M09_ASSETS',
-      title: 'Asset Control',
-      metric: `${snapshot.services.length} Service · ${snapshot.workflows.length} Flow`,
+      title: 'Quản trị Tài sản',
+      metric: `${snapshot.services.length} Dịch vụ · ${snapshot.workflows.length} Quy trình`,
       status: degradedServices > 0 ? `${degradedServices} dịch vụ lỗi` : 'Đầy đủ 6 nhóm',
       critical: degradedServices > 0,
     },
     {
       id: 'M16_SELF_HEALTH',
-      title: 'Radar Center',
+      title: 'Giám sát Hệ thống',
       metric: `${diagnosticReport.healthy_count} xanh · ${diagnosticReport.sick_count + a2a.dlq.length} lỗi`,
       status: diagnosticReport.sick_count + a2a.dlq.length > 0 ? 'Có cảnh báo' : 'Ổn định',
       critical: diagnosticReport.sick_count + a2a.dlq.length > 0,
     },
     {
       id: 'M14_AGENT_LIVE_TRACE',
-      title: 'Live Trace',
-      metric: `LIVE SSE · :8001 Native`,
-      status: 'Mở trực tiếp',
+      title: 'Nhật ký Thực thi',
+      metric: `Luồng SSE Thời gian thực`,
+      status: 'Đang phát trực tiếp',
       critical: false,
     },
     {
       id: 'M08_ARCHITECTURE',
-      title: 'Master Architecture',
-      metric: `10 Core Modules · 12 CB`,
-      status: driftedBlocks > 0 ? `${driftedBlocks} drift` : 'Chuẩn Gen-2',
+      title: 'Kiến trúc Hệ thống',
+      metric: `10 Khối lõi · 12 Hợp đồng`,
+      status: driftedBlocks > 0 ? `${driftedBlocks} lệch chuẩn` : 'Chuẩn Gen-2',
       critical: driftedBlocks > 0,
     },
   ];
@@ -149,8 +156,8 @@ export const M01ExecutiveOverview: React.FC = () => {
       testId="module-m01-executive"
       code="SYS-01"
       topModel="Control System"
-      title="Overview"
-      subtitle="Biểu đồ, số đếm và highlight toàn hệ thống trong 3 giây — tinh gọn, không nhồi chi tiết."
+      title="Tổng quan Điều hành"
+      subtitle="Toàn cảnh chỉ số, điểm nóng ưu tiên và tình trạng vận hành toàn hệ thống trong 3 giây."
       headerActions={
         <button
           type="button"
@@ -198,22 +205,21 @@ export const M01ExecutiveOverview: React.FC = () => {
                 <XAxis dataKey="name" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                 <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} allowDecimals={false} />
                 <Tooltip
-                  cursor={{ fill: 'rgba(255, 255, 255, 0.025)', radius: 6 }}
+                  cursor={{ fill: 'var(--bg-hover)', radius: 6 }}
                   contentStyle={{
-                    backgroundColor: 'rgba(12, 14, 18, 0.68)',
-                    backdropFilter: 'blur(6px)',
-                    border: '1px solid rgba(255, 255, 255, 0.10)',
-                    borderRadius: 6,
-                    padding: '5px 9px',
+                    backgroundColor: 'var(--bg-surface)',
+                    border: '1px solid var(--border-strong)',
+                    borderRadius: 8,
+                    padding: '6px 10px',
                     fontSize: 11.5,
-                    color: '#f1f5f9',
-                    boxShadow: 'none',
+                    color: 'var(--text-primary)',
+                    boxShadow: '0 4px 12px rgba(0,0,0,0.18)',
                   }}
-                  labelStyle={{ color: '#cbd5e1', fontWeight: 600, fontSize: 11, marginBottom: 2 }}
-                  itemStyle={{ color: '#f8fafc', padding: 0, fontSize: 11.5 }}
+                  labelStyle={{ color: 'var(--text-secondary)', fontWeight: 600, fontSize: 11, marginBottom: 2 }}
+                  itemStyle={{ color: 'var(--text-primary)', padding: 0, fontSize: 11.5 }}
                 />
                 <Bar dataKey="count" radius={[6, 6, 0, 0]}>
-                  <LabelList dataKey="count" position="top" style={{ fill: '#cbd5e1', fontSize: 10.5, fontWeight: 600 }} />
+                  <LabelList dataKey="count" position="top" style={{ fill: 'var(--text-secondary)', fontSize: 10.5, fontWeight: 600 }} />
                   {signalChart.map((entry) => (
                     <Cell key={entry.name} fill={entry.color} />
                   ))}
@@ -225,25 +231,25 @@ export const M01ExecutiveOverview: React.FC = () => {
           <div className="h-[195px] w-full flex flex-col justify-between rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="text-[12px] font-semibold text-[var(--text-secondary)]">
-                Tóm tắt Vòng đời Work (Chi tiết BI ở Work Control)
+                Tóm tắt Vòng đời Công việc (6 chặng chính)
               </div>
               <button
                 type="button"
                 onClick={() => navigate('M03_WORK')}
                 className="text-[11px] font-semibold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 cursor-pointer"
               >
-                <span>Mở Work Control</span>
+                <span>Mở Tổng quan Công việc</span>
                 <ArrowRight className="w-3 h-3" />
               </button>
             </div>
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 my-auto">
-              {workFunnelChart.slice(1, 5).map((stage) => (
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 my-auto">
+              {workFunnelChart.slice(0, 6).map((stage) => (
                 <div
                   key={stage.name}
-                  className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2"
+                  className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1.5"
                 >
-                  <div className="text-[10.5px] text-[var(--text-muted)] truncate">{stage.name}</div>
-                  <div className="text-[18px] font-bold font-mono-tech mt-0.5" style={{ color: stage.color }}>
+                  <div className="text-[10px] text-[var(--text-muted)] truncate">{stage.name}</div>
+                  <div className="text-[16px] font-bold font-mono-tech mt-0.5" style={{ color: stage.color }}>
                     {stage.count}
                   </div>
                 </div>

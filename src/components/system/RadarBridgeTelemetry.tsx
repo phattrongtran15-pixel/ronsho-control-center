@@ -149,43 +149,11 @@ export const RadarBridgeTelemetry: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => void handleToggleKillSwitch()}
-            disabled={killBusy || !pulse}
-            className={`h-8 px-3 rounded-lg text-[11.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
-              isLocked
-                ? 'bg-emerald-600 text-white hover:bg-emerald-500'
-                : killConfirm
-                  ? 'bg-red-600 text-white hover:bg-red-500'
-                  : 'border border-red-500/40 bg-red-500/10 text-red-400 hover:bg-red-500/20'
-            }`}
-          >
-            <ShieldAlert className="w-3.5 h-3.5" />
-            <span>
-              {isLocked
-                ? 'Mở khóa hệ thống'
-                : killConfirm
-                  ? 'Xác nhận KHÓA ngay?'
-                  : 'Khóa khẩn cấp (Kill Switch)'}
-            </span>
-          </button>
-
-          {killConfirm && (
-            <button
-              type="button"
-              onClick={() => setKillConfirm(false)}
-              className="h-8 px-2.5 rounded-lg border border-[var(--border-hairline)] text-[11.5px] text-[var(--text-muted)] cursor-pointer"
-            >
-              Hủy
-            </button>
-          )}
-
-          <button
-            type="button"
             onClick={() => navigate('M14_AGENT_LIVE_TRACE')}
             className="h-8 px-3 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 text-[var(--accent-kicker)] text-[11.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[var(--accent-primary)]/20"
           >
             <Activity className="w-3.5 h-3.5" />
-            <span>Mở Agent Live Trace</span>
+            <span>Mở Nhật ký Thực thi</span>
           </button>
 
           <button

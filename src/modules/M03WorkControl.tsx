@@ -113,7 +113,7 @@ function resolveWorkStage(w: WorkItem): WorkLifecycleStage {
 }
 
 export const M03WorkControl: React.FC = () => {
-  const { snapshot, selectEntity, refreshSnapshot, isRefreshing } = useControlCenter();
+  const { snapshot, selectEntity, refreshSnapshot, isRefreshing, navigate } = useControlCenter();
   const { adapter, config } = useAiosAdapter();
   const { settings, resolvedTheme, toggleDarkLight } = useSettings();
 

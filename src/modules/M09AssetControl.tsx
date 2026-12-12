@@ -217,31 +217,31 @@ export const M09AssetControl: React.FC = () => {
   return (
     <SystemThreeBandPage
       testId="module-m09-asset-control"
-      code="SYS-03"
+      code="SYS-04"
       topModel="Control System"
-      title="Asset Control"
-      subtitle="Kho tài sản hệ thống chuẩn duy nhất: 6 nhóm vận hành, Master Asset Registry và danh mục Skills SSOT."
+      title="Quản trị Tài sản"
+      subtitle="Kho tài sản hệ thống chuẩn duy nhất: 6 nhóm vận hành, danh bạ Registry SHA-256 và danh mục Kỹ năng."
       kpis={[
         {
           label: 'Tài sản Vận hành',
           value: rows.length,
           tone: 'nominal',
-          hint: `${countsByGroup.SERVICE} Service · ${countsByGroup.DAEMON} Daemon · ${countsByGroup.FLOW} Flow`,
+          hint: `${countsByGroup.SERVICE} Dịch vụ · ${countsByGroup.DAEMON} Daemon · ${countsByGroup.FLOW} Quy trình`,
         },
         {
-          label: 'Skills SSOT',
+          label: 'Kỹ năng hệ thống',
           value: skillsDisplayCount,
           tone: 'nominal',
           hint: inventory?.skills_ssot_check?.ok
-            ? 'capabilities/skills khớp junction'
+            ? 'Đã đồng bộ đúng nguồn chuẩn'
             : `${countsByGroup.SKILL} kiểm soát trực tiếp`,
         },
         {
-          label: 'Master Registry',
+          label: 'Danh bạ Registry',
           value: inventory ? `${inventory.valid_cards}/${inventory.total_cards}` : `${snapshot.assets.length}`,
           tone: inventory && inventory.invalid_cards > 0 ? 'warning' : 'nominal',
           hint: inventory
-            ? `${inventory.invalid_cards} thẻ thiếu trường schema`
+            ? `${inventory.invalid_cards} thẻ thiếu trường chuẩn`
             : 'Chế độ snapshot nội bộ',
         },
         {
@@ -250,8 +250,8 @@ export const M09AssetControl: React.FC = () => {
           tone: totalReviewIssues > 0 ? 'critical' : 'nominal',
           hint:
             delegatedToRadarCount > 0
-              ? `Hash/Flow/Schema (${delegatedToRadarCount} hạ tầng ở SYS-04)`
-              : 'Hash Drift · Flow Gap · Schema',
+              ? `Lệch mã/Schema (${delegatedToRadarCount} hạ tầng ở SYS-05)`
+              : 'Kiểm soát Hash · Quy trình · Schema',
         },
       ]}
       radarChart={
@@ -266,7 +266,7 @@ export const M09AssetControl: React.FC = () => {
                 onClick={() => navigate('M16_SELF_HEALTH')}
                 className="text-[11px] font-medium text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 cursor-pointer"
               >
-                <span>{delegatedToRadarCount} cảnh báo Service/AI tại SYS-04 Radar</span>
+                <span>{delegatedToRadarCount} cảnh báo hạ tầng tại SYS-05 Giám sát</span>
                 <ArrowRight className="w-3 h-3" />
               </button>
             )}

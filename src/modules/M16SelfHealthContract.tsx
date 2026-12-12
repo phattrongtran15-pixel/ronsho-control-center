@@ -82,10 +82,10 @@ export const M16SelfHealthContract: React.FC = () => {
   return (
     <SystemThreeBandPage
       testId="module-m16-self-health"
-      code="SYS-04"
-      topModel="System"
-      title="Radar Center"
-      subtitle="Giám sát tập trung 5-Trụ AIOS, sự cố cổng Runtime, đội AI, khóa file FCFS và hàng đợi lỗi A2A DLQ."
+      code="SYS-05"
+      topModel="Control System"
+      title="Giám sát Hệ thống"
+      subtitle="Giám sát tập trung 5 trụ sức khỏe, sự cố cổng dịch vụ, phiên AI, khóa file FCFS và hàng đợi lỗi A2A."
       headerActions={
         <>
           <button
@@ -150,19 +150,18 @@ export const M16SelfHealthContract: React.FC = () => {
               <XAxis dataKey="name" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
               <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} allowDecimals={false} />
               <Tooltip
-                cursor={{ fill: 'rgba(255, 255, 255, 0.025)', radius: 6 }}
+                cursor={{ fill: 'var(--bg-hover)', radius: 6 }}
                 contentStyle={{
-                  backgroundColor: 'rgba(12, 14, 18, 0.68)',
-                  backdropFilter: 'blur(6px)',
-                  border: '1px solid rgba(255, 255, 255, 0.10)',
-                  borderRadius: 6,
-                  padding: '5px 9px',
+                  backgroundColor: 'var(--bg-surface)',
+                  border: '1px solid var(--border-strong)',
+                  borderRadius: 8,
+                  padding: '6px 10px',
                   fontSize: 11.5,
-                  color: '#f1f5f9',
-                  boxShadow: 'none',
+                  color: 'var(--text-primary)',
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.18)',
                 }}
-                labelStyle={{ color: '#cbd5e1', fontWeight: 600, fontSize: 11, marginBottom: 2 }}
-                itemStyle={{ color: '#f8fafc', padding: 0, fontSize: 11.5 }}
+                labelStyle={{ color: 'var(--text-secondary)', fontWeight: 600, fontSize: 11, marginBottom: 2 }}
+                itemStyle={{ color: 'var(--text-primary)', padding: 0, fontSize: 11.5 }}
               />
               <Bar dataKey="count" radius={[6, 6, 0, 0]}>
                 {chartData.map((entry) => (
@@ -458,105 +457,6 @@ export const M16SelfHealthContract: React.FC = () => {
                 ))}
               </tbody>
             </table>
-          </div>
-        ) : activeTab === 'FLEET_LOCKS' ? (
-          <div className="h-[420px] overflow-auto pr-1 space-y-4">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-[12.5px]">
-                <thead className="sticky top-0 z-10 bg-[var(--bg-surface)] shadow-[0_1px_0_0_var(--border-hairline)]">
-                  <tr className="border-b border-[var(--border-hairline)] text-[11px] text-[var(--text-muted)] uppercase">
-                    <th className="py-2 pr-3">AI Home</th>
-                    <th className="py-2 pr-3">Actor</th>
-                    <th className="py-2 pr-3">Trạng thái</th>
-                    <th className="py-2 pr-3">Work đang bám</th>
-                    <th className="py-2">Checkpoint</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-hairline)]">
-                  {sessions.map((s) => (
-                    <tr
-                      key={s.id}
-                      onClick={() => selectEntity({ type: 'SESSION', id: s.id }, true)}
-                      className="hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
-                    >
-                      <td className="py-2 pr-3 font-medium text-[var(--text-primary)]">
-                        {s.aiHome}
-                      </td>
-                      <td className="py-2 pr-3 font-mono-tech text-[11px] text-[var(--text-secondary)]">
-                        {s.actorId}
-                      </td>
-                      <td className="py-2 pr-3 font-mono-tech text-[11px]">
-                        <span
-                          className={
-                            s.status === 'ONLINE'
-                              ? 'text-[var(--accent-kicker)] font-semibold'
-                              : s.status === 'DEGRADED'
-                                ? 'text-[var(--data-coral)] font-semibold'
-                                : 'text-[var(--text-muted)]'
-                          }
-                        >
-                          {s.status}
-                        </span>
-                      </td>
-                      <td className="py-2 pr-3 font-mono-tech text-[11px] text-[var(--text-secondary)]">
-                        {s.workId ?? '—'}
-                      </td>
-                      <td className="py-2 text-[var(--text-secondary)] truncate max-w-[220px]">
-                        {s.checkpoint}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {locks.length > 0 && (
-              <div className="overflow-x-auto pt-2 border-t border-[var(--border-hairline)]">
-                <div className="text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1.5">
-                  Khóa File FCFS ({locks.length})
-                </div>
-                <table className="w-full text-left border-collapse text-[12.5px]">
-                  <thead className="sticky top-0 z-10 bg-[var(--bg-surface)] shadow-[0_1px_0_0_var(--border-hairline)]">
-                    <tr className="border-b border-[var(--border-hairline)] text-[11px] text-[var(--text-muted)] uppercase">
-                      <th className="py-2 pr-3">Actor</th>
-                      <th className="py-2 pr-3">Phạm vi khóa</th>
-                      <th className="py-2 pr-3">Trạng thái</th>
-                      <th className="py-2">Token</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--border-hairline)]">
-                    {locks.map((l) => (
-                      <tr
-                        key={l.id}
-                        onClick={() => selectEntity({ type: 'LOCK', id: l.id }, true)}
-                        className="hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
-                      >
-                        <td className="py-2 pr-3 font-mono-tech text-[11px] text-[var(--text-primary)]">
-                          {l.actorId}
-                        </td>
-                        <td className="py-2 pr-3 font-mono-tech text-[11px] text-[var(--text-secondary)] truncate max-w-[280px]">
-                          {l.scopePath}
-                        </td>
-                        <td className="py-2 pr-3 font-mono-tech text-[11px]">
-                          <span
-                            className={
-                              l.status === 'CONFLICT_REJECTED'
-                                ? 'text-[var(--data-coral)] font-semibold'
-                                : 'text-[var(--accent-kicker)] font-semibold'
-                            }
-                          >
-                            {l.status}
-                          </span>
-                        </td>
-                        <td className="py-2 font-mono-tech text-[11px] text-[var(--text-muted)]">
-                          #{l.fencingToken}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
           </div>
         ) : (
           <div className="h-[420px] overflow-auto pr-1 space-y-4">

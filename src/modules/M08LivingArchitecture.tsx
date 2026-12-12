@@ -253,10 +253,10 @@ export const M08LivingArchitecture: React.FC = () => {
   return (
     <SystemThreeBandPage
       testId="module-m08-architecture"
-      code="SYS-06"
-      topModel="System"
-      title="Master Architecture"
-      subtitle="Kiến trúc Gen-2 (7+1 & Single Vault · POL-TOPOLOGY-01), 10 Core Modules (3-2-4+1), Đồ thị phụ thuộc AST/SOP và 12 Contract Baselines."
+      code="SYS-07"
+      topModel="Control System"
+      title="Kiến trúc Hệ thống"
+      subtitle="Bản đồ 10 khối lõi (3-2-4+1), đồ thị phụ thuộc AST/SOP, 12 hợp đồng chuẩn hóa và công cụ kiểm thử góc nhìn AI."
       kpis={[
         {
           label: 'Topology Gen-2',
@@ -321,19 +321,18 @@ export const M08LivingArchitecture: React.FC = () => {
                 <XAxis dataKey="name" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                 <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} allowDecimals={false} />
                 <Tooltip
-                  cursor={{ fill: 'rgba(255, 255, 255, 0.025)', radius: 6 }}
+                  cursor={{ fill: 'var(--bg-hover)', radius: 6 }}
                   contentStyle={{
-                    backgroundColor: 'rgba(12, 14, 18, 0.68)',
-                    backdropFilter: 'blur(6px)',
-                    border: '1px solid rgba(255, 255, 255, 0.10)',
-                    borderRadius: 6,
-                    padding: '5px 9px',
+                    backgroundColor: 'var(--bg-surface)',
+                    border: '1px solid var(--border-strong)',
+                    borderRadius: 8,
+                    padding: '6px 10px',
                     fontSize: 11.5,
-                    color: '#f1f5f9',
-                    boxShadow: 'none',
+                    color: 'var(--text-primary)',
+                    boxShadow: '0 4px 12px rgba(0,0,0,0.18)',
                   }}
-                  labelStyle={{ color: '#cbd5e1', fontWeight: 600, fontSize: 11, marginBottom: 2 }}
-                  itemStyle={{ color: '#f8fafc', padding: 0, fontSize: 11.5 }}
+                  labelStyle={{ color: 'var(--text-secondary)', fontWeight: 600, fontSize: 11, marginBottom: 2 }}
+                  itemStyle={{ color: 'var(--text-primary)', padding: 0, fontSize: 11.5 }}
                 />
                 <Bar dataKey="files" radius={[6, 6, 0, 0]}>
                   {chartData.map((entry) => (
@@ -725,14 +724,14 @@ export const M08LivingArchitecture: React.FC = () => {
           <div className="h-[380px] overflow-auto pr-1 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div className="text-[11.5px] text-[var(--text-muted)]">
-                Số liệu kiểm kê động (F33). Danh bạ chi tiết Skills/Services nằm tại SYS-03 Asset Control.
+                Số liệu kiểm kê động (F33). Danh bạ chi tiết Kỹ năng/Dịch vụ nằm tại SYS-04 Quản trị Tài sản.
               </div>
               <button
                 type="button"
-                onClick={() => navigate('M09_ASSET')}
+                onClick={() => navigate('M09_ASSETS')}
                 className="text-[11.5px] font-semibold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 shrink-0 cursor-pointer"
               >
-                <span>Mở Kho Tài sản SYS-03</span>
+                <span>Mở Kho Tài sản SYS-04</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>

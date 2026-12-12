@@ -123,7 +123,10 @@ export const M14NativeLiveTrace: React.FC = () => {
   const [actFilter, setActFilter] = useState<string>('ALL');
   const [sinceDays, setSinceDays] = useState<number>(0);
   const [query, setQuery] = useState<string>('');
-  const [zones, setZones] = useState({ z1: true, z2: true, z3: true });
+  const [zones, setZones] = useState(() => {
+    const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+    return isMobile ? { z1: false, z2: false, z3: true } : { z1: true, z2: true, z3: true };
+  });
 
   const flash = useCallback((msg: string) => {
     setNotice(msg);
@@ -394,7 +397,7 @@ export const M14NativeLiveTrace: React.FC = () => {
 
         {/* ROW 2: 10-AI HORIZONTAL PILLS + FILTERS + 3 ZONE TOGGLES */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="flex flex-nowrap md:flex-wrap items-center gap-1 overflow-x-auto snap-rail w-full md:w-auto pb-0.5 md:pb-0">
             {PLATFORMS.map((p) => {
               const cnt = platCounts[p.key] || 0;
               const active = platFilter === p.key;
@@ -403,7 +406,7 @@ export const M14NativeLiveTrace: React.FC = () => {
                   key={p.key}
                   type="button"
                   onClick={() => setPlatFilter(p.key)}
-                  className={`h-6 px-2 rounded font-mono-tech text-[10px] font-bold transition-colors cursor-pointer ${
+                  className={`h-6 px-2 rounded font-mono-tech text-[10px] font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                     active
                       ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
                       : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
