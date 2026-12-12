@@ -29,6 +29,7 @@ import { AiosAdapterProvider } from './state/AiosAdapterContext';
 import { StewardProvider } from './state/StewardContext';
 import { StewardCompanion } from './components/steward/StewardCompanion';
 import { ContextualSelectionBar } from './components/steward/ContextualSelectionBar';
+import { NativeCommandCenter5Tabs } from './components/system/NativeCommandCenter5Tabs';
 
 const M03WorkControl = lazy(() =>
   import('./modules/M03WorkControl').then((m) => ({ default: m.M03WorkControl }))
@@ -127,7 +128,15 @@ const ControlCenterShell: React.FC = () => {
       case 'M16_SELF_HEALTH':
         return <M16SelfHealthContract />;
       case 'M14_AGENT_LIVE_TRACE':
+      case 'CMD_TRACES':
         return <M14NativeLiveTrace />;
+      case 'CMD_WORK':
+        return <NativeCommandCenter5Tabs initialTab="work" standalonePage />;
+      case 'CMD_SESSIONS':
+      case 'CMD_HEALTH':
+        return <M16SelfHealthContract />;
+      case 'CMD_AI_GUIDE':
+        return <M08LivingArchitecture />;
       case 'M08_ARCHITECTURE':
         return <M08LivingArchitecture />;
       case 'M10_KNOWLEDGE':
@@ -204,8 +213,13 @@ const ControlCenterShell: React.FC = () => {
                     ? 'max-w-none px-2 sm:px-3 pt-2 pb-2'
                     : isSystemGridModule
                       ? 'max-w-none px-3.5 pt-3 pb-24 md:px-0 md:pt-0 md:pb-0'
-                      : activeModule === 'M14_AGENT_LIVE_TRACE'
-                        ? 'max-w-none px-3 pt-3 pb-24 md:pb-4'
+                      : activeModule === 'M14_AGENT_LIVE_TRACE' ||
+                          activeModule === 'CMD_WORK' ||
+                          activeModule === 'CMD_SESSIONS' ||
+                          activeModule === 'CMD_HEALTH' ||
+                          activeModule === 'CMD_TRACES' ||
+                          activeModule === 'CMD_AI_GUIDE'
+                        ? 'max-w-none px-3 pt-2 pb-20 md:pb-2'
                         : 'max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-3 sm:pt-5 pb-24 md:pb-10'
                 }`}
               >

@@ -5,6 +5,7 @@ import { useControlCenter } from '../state/ControlCenterContext';
 import { useAiosAdapter } from '../state/AiosAdapterContext';
 import { SystemThreeBandPage } from '../components/system/SystemThreeBandPage';
 import { ArchBootstrapPanel } from '../components/system/ArchBootstrapPanel';
+import { NativeCommandCenter5Tabs } from '../components/system/NativeCommandCenter5Tabs';
 import {
   filterBlockDependencies,
   type ArchitectureGraphPayload,
@@ -488,13 +489,13 @@ export const M08LivingArchitecture: React.FC = () => {
                 : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
-            Góc nhìn AI / Bootstrap
+            Góc nhìn AI &amp; Công cụ
           </button>
         </div>
       }
       detailContent={
         activeTab === 'BOOTSTRAP' ? (
-          <ArchBootstrapPanel />
+          <NativeCommandCenter5Tabs initialTab="ai" standalonePage />
         ) : activeTab === 'GRAPH' ? (
           <div className="h-[380px] overflow-auto pr-1 space-y-3">
             {!graphData ? (

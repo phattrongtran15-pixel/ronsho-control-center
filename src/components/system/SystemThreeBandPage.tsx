@@ -72,12 +72,12 @@ export const SystemThreeBandPage: React.FC<SystemThreeBandPageProps> = ({
 }) => {
   return (
     <div data-testid={testId} className="w-full pb-16 md:pb-0">
-      {/* BAND 2 (2U = 96px) · PAGE IDENTITY HEADER (aligned flush with Sidebar Band 2) */}
+      {/* BAND 2 (STICKY PAGE HEADLINE — stays locked below CommandBar when scrolling) */}
       <header
         data-testid="system-page-header"
         data-grid-band="2"
         data-grid-units="2"
-        className="w-full md:h-[96px] md:min-h-[96px] md:max-h-[96px] md:snap-start md:scroll-mt-12 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] flex items-center"
+        className="w-full md:sticky md:top-12 md:z-20 md:h-[76px] md:min-h-[76px] md:max-h-[76px] border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/95 backdrop-blur-md flex items-center"
       >
         <div className="w-full max-w-[1440px] mx-auto px-0 md:px-6 lg:px-8 py-2.5 md:py-0 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
           <div className="min-w-0 flex-1">
@@ -186,14 +186,14 @@ export const SystemThreeBandPage: React.FC<SystemThreeBandPageProps> = ({
         </section>
       )}
 
-      {/* BAND 5 (6U = 288px) · REVIEW & DECISION ZONE (FIXED 288px FRAME + INTERNAL SCROLL — NEVER JUMPS) */}
+      {/* BAND 5 (6U = 288px) · REVIEW & DECISION ZONE */}
       {!hideReviewBand && (
         <section
           aria-label="Review and Decision Zone"
           data-testid="system-band-5"
           data-grid-band="5"
           data-grid-units="6"
-          className="w-full md:h-[288px] md:min-h-[288px] md:max-h-[288px] md:snap-start md:scroll-mt-12 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] flex flex-col"
+          className="w-full md:h-[288px] md:min-h-[288px] md:max-h-[288px] border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] flex flex-col"
         >
           <div className="w-full max-w-[1440px] mx-auto px-0 md:px-6 lg:px-8 py-2.5 flex-1 min-h-0 flex flex-col">
             <div className="border-glow-surface relative flex-1 min-h-0 flex flex-col overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)]">
@@ -229,30 +229,26 @@ export const SystemThreeBandPage: React.FC<SystemThreeBandPageProps> = ({
         </section>
       )}
 
-      {/* BAND 6 (min 6U = 288px, auto-fills remaining viewport below Band 5 so Band 5 can scroll flush to Topbar) */}
+      {/* BAND 6 · DETAIL LEDGER (Full viewport height below sticky CommandBar + sticky Page Headline) */}
       {detailContent && (
         <section
           aria-label="Detail Ledger"
           data-testid="system-band-6"
           data-grid-band="6"
           data-grid-units="6"
-          className={`w-full ${
-            hideReviewBand
-              ? 'md:h-[max(360px,calc(100dvh-5.25rem))]'
-              : 'md:h-[max(288px,calc(100dvh-5.25rem-288px))]'
-          } md:min-h-[288px] md:snap-start md:scroll-mt-12 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] flex flex-col`}
+          className="w-full md:h-[max(620px,calc(100dvh-7.75rem))] md:min-h-[600px] border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] flex flex-col"
         >
           <div className="w-full max-w-[1440px] mx-auto px-0 md:px-6 lg:px-8 py-2.5 flex-1 min-h-0 flex flex-col">
             <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
               {detailTitle && (
-                <div className="shrink-0 px-4 py-2.5 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2 bg-[var(--bg-surface)]">
+                <div className="shrink-0 px-4 py-2 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2 bg-[var(--bg-surface)]">
                   <h2 className="text-[13.5px] font-semibold text-[var(--text-primary)] truncate">
                     {detailTitle}
                   </h2>
                   {detailActions && <div className="flex items-center gap-2">{detailActions}</div>}
                 </div>
               )}
-              <div className="flex-1 min-h-0 overflow-y-auto px-4 py-2.5">
+              <div className="flex-1 min-h-0 overflow-y-auto px-3 py-2 flex flex-col">
                 {detailContent}
               </div>
             </div>

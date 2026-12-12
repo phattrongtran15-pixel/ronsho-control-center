@@ -270,6 +270,16 @@ export const SidebarNav: React.FC = () => {
         return { text: 'AI' };
       case 'M18_AI_NOTES':
         return { text: 'Note' };
+      case 'CMD_WORK':
+        return { text: `${snapshot.counts.totalWorks}` };
+      case 'CMD_SESSIONS':
+        return { text: `${snapshot.sessions.length} AI` };
+      case 'CMD_HEALTH':
+        return { text: '4-Hop' };
+      case 'CMD_TRACES':
+        return { text: 'SSE' };
+      case 'CMD_AI_GUIDE':
+        return { text: 'AI' };
       default:
         return null;
     }

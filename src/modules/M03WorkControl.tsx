@@ -35,6 +35,7 @@ import {
   type ShiftBoardSummaryCounts,
   type WorkCommandKpiFilter,
 } from '../components/system/MissionShiftBoardPanel';
+import { NativeCommandCenter5Tabs } from '../components/system/NativeCommandCenter5Tabs';
 import {
   classifyDemandOrigin,
   DEMAND_ORIGIN_META,
@@ -128,7 +129,7 @@ export const M03WorkControl: React.FC = () => {
     settings.defaultVizMode
   );
   const [actionTab, setActionTab] = useState<'APPROVAL' | 'BOTTLENECK'>('APPROVAL');
-  const [detailTab, setDetailTab] = useState<'SHIFT_BOARD' | 'GP07'>('SHIFT_BOARD');
+  const [detailTab, setDetailTab] = useState<'COMMAND_5TABS' | 'GP07'>('COMMAND_5TABS');
   const [shiftSummary, setShiftSummary] = useState<ShiftBoardSummaryCounts | null>(null);
   const [shiftKpiFilter, setShiftKpiFilter] = useState<WorkCommandKpiFilter | null>(null);
   const [shiftRefreshNonce, setShiftRefreshNonce] = useState<number>(0);
@@ -596,7 +597,7 @@ export const M03WorkControl: React.FC = () => {
   const cmdTotal = shiftSummary ? shiftSummary.total : works.length;
 
   const handleSelectCommandKpi = (key: WorkCommandKpiFilter) => {
-    setDetailTab('SHIFT_BOARD');
+    setDetailTab('COMMAND_5TABS');
     setShiftKpiFilter((prev) => (prev === key ? 'ALL' : key));
   };
 
@@ -1771,46 +1772,23 @@ export const M03WorkControl: React.FC = () => {
           )}
         </div>
       }
-      detailTitle="Work Command Center & Sổ Kiểm định GP-07"
+      detailTitle="Sổ Kiểm định Độc lập (GP-07)"
       detailActions={
-        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
-          <div className="inline-flex rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5 text-[11.5px] self-start">
-            <button
-              type="button"
-              onClick={() => setDetailTab('SHIFT_BOARD')}
-              className={`min-h-[32px] sm:min-h-0 px-3 sm:px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
-                detailTab === 'SHIFT_BOARD'
-                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              Work Command ({cmdTotal})
-            </button>
-            <button
-              type="button"
-              onClick={() => setDetailTab('GP07')}
-              className={`min-h-[32px] sm:min-h-0 px-3 sm:px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
-                detailTab === 'GP07'
-                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              GP-07 ({verifications.length + verifiedWorksWithoutReceipt.length})
-            </button>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => navigate('CMD_WORK')}
+            className="h-7 px-3 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] text-[11.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90 transition-opacity"
+          >
+            <span>Mở Điều độ 8 trạm (Chi tiết · {cmdTotal}) ↗</span>
+          </button>
+          <span className="px-2.5 py-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11.5px] font-semibold text-[var(--text-primary)]">
+            Sổ GP-07 ({verifications.length + verifiedWorksWithoutReceipt.length})
+          </span>
         </div>
       }
       detailContent={
-        <div className="min-h-[472px]">
-        {detailTab === 'SHIFT_BOARD' ? (
-          <MissionShiftBoardPanel
-            externalKpiFilter={shiftKpiFilter}
-            externalStateFilter={stageFilter === 'ALL' || stageFilter === 'OTHER' ? null : stageFilter}
-            refreshNonce={shiftRefreshNonce}
-            onSummaryChange={setShiftSummary}
-            hideInternalKpiCards={true}
-          />
-        ) : (
+        <div className="flex-1 min-h-[360px] flex flex-col">
           <div className="space-y-3 min-h-[320px]">
             {/* Reconcile Verified KPI vs Missing Independent GP-07 Receipts */}
             {verifications.length === 0 && verifiedWorksWithoutReceipt.length > 0 && (
@@ -1940,7 +1918,6 @@ export const M03WorkControl: React.FC = () => {
               </table>
             </div>
           </div>
-        )}
         </div>
       }
     />

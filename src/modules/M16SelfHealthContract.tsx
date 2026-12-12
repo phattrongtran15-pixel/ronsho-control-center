@@ -6,6 +6,7 @@ import { useControlCenter } from '../state/ControlCenterContext';
 import { useA2AProtocol } from '../state/A2AProtocolContext';
 import { SystemThreeBandPage } from '../components/system/SystemThreeBandPage';
 import { RadarBridgeTelemetry } from '../components/system/RadarBridgeTelemetry';
+import { NativeCommandCenter5Tabs } from '../components/system/NativeCommandCenter5Tabs';
 
 type RadarTab = 'PROBES' | 'FLEET_LOCKS' | 'A2A_INCIDENTS' | 'BRIDGE_TELEMETRY';
 
@@ -380,7 +381,7 @@ export const M16SelfHealthContract: React.FC = () => {
                 : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
-            Đội AI & Khóa ({sessions.length + locks.length})
+            AI & Phiên · Khóa File ({sessions.length + locks.length})
           </button>
           <button
             type="button"
@@ -406,13 +407,15 @@ export const M16SelfHealthContract: React.FC = () => {
                 : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
-            4-Hop · OEE · Hộp đen
+            4-Hop · Gatus · OEE & GIF
           </button>
         </div>
       }
       detailContent={
         activeTab === 'BRIDGE_TELEMETRY' ? (
-          <RadarBridgeTelemetry />
+          <NativeCommandCenter5Tabs initialTab="health" standalonePage />
+        ) : activeTab === 'FLEET_LOCKS' ? (
+          <NativeCommandCenter5Tabs initialTab="sessions" standalonePage />
         ) : activeTab === 'PROBES' ? (
           <div className="h-[420px] overflow-auto pr-1">
             <table className="w-full text-left border-collapse text-[12.5px]">

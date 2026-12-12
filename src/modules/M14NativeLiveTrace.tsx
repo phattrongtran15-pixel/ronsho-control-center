@@ -1,13 +1,34 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, ExternalLink, Maximize2, Minimize2, RefreshCw } from 'lucide-react';
 import { useControlCenter } from '../state/ControlCenterContext';
+import { useSettings } from '../state/SettingsContext';
 
 export const M14NativeLiveTrace: React.FC = () => {
   const { deepFocusMode, setDeepFocusMode } = useControlCenter();
+  const { resolvedTheme } = useSettings();
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
 
-  const iframeSrc = useMemo(() => `/traces/ui?_r=${reloadNonce}`, [reloadNonce]);
-  const directHref = '/traces/ui';
+  const bootThemeRef = useRef(resolvedTheme);
+  const iframeSrc = useMemo(
+    () => `/traces/ui?theme=${encodeURIComponent(bootThemeRef.current)}&_r=${reloadNonce}`,
+    [reloadNonce]
+  );
+  const directHref = `/traces/ui?theme=${encodeURIComponent(resolvedTheme)}`;
+
+  const syncThemeToIframe = (theme: string) => {
+    const win = iframeRef.current?.contentWindow;
+    if (!win) return;
+    try {
+      win.postMessage({ type: 'RONSHO_THEME_SYNC', theme }, window.location.origin);
+    } catch {
+      // ignore timing error while iframe boots
+    }
+  };
+
+  useEffect(() => {
+    syncThemeToIframe(resolvedTheme);
+  }, [resolvedTheme]);
 
   return (
     <section
@@ -26,7 +47,7 @@ export const M14NativeLiveTrace: React.FC = () => {
               <span>Agent Live Trace v2.9.2 (Nguyên bản · LIVE SSE)</span>
             </h1>
             <p className="text-[11.5px] text-[var(--text-muted)] truncate">
-              Luồng theo dõi thời gian thực SSE trực tiếp qua cổng hợp nhất :3000 (Work Command đã hợp nhất tại SYS-02).
+              Luồng theo dõi thời gian thực SSE đồng bộ Sáng/Tối trực tiếp qua cổng hợp nhất :3000.
             </p>
           </div>
         </div>
@@ -34,7 +55,10 @@ export const M14NativeLiveTrace: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => setReloadNonce((n) => n + 1)}
+            onClick={() => {
+              bootThemeRef.current = resolvedTheme;
+              setReloadNonce((n) => n + 1);
+            }}
             className="h-8 px-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-hover)] text-[11.5px] text-[var(--text-secondary)] inline-flex items-center gap-1.5 cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -62,16 +86,18 @@ export const M14NativeLiveTrace: React.FC = () => {
         </div>
       </div>
 
-      {/* Zero-Rewrite Borderless Native Report Frame */}
-      <div className="rounded-xl border border-[var(--border-hairline)] bg-[#0b0e14] overflow-hidden shadow-sm">
+      {/* Zero-Rewrite Borderless Native Report Frame (Theme-Synced) */}
+      <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden shadow-sm">
         <iframe
+          ref={iframeRef}
           key={iframeSrc}
           src={iframeSrc}
+          onLoad={() => syncThemeToIframe(resolvedTheme)}
           title="RON-SHO Agent Live Trace v2.9.2"
           className="w-full border-0 block"
           style={{
-            height: deepFocusMode ? 'calc(100vh - 102px)' : 'calc(100vh - 172px)',
-            minHeight: '680px',
+            height: deepFocusMode ? 'calc(100vh - 102px)' : 'calc(100vh - 156px)',
+            minHeight: '640px',
           }}
         />
       </div>

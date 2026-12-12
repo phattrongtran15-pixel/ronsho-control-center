@@ -16,7 +16,12 @@ export type ModuleId =
   | 'M15_PROJECT_HUB'
   | 'M16_SELF_HEALTH'
   | 'M17_AI_STEWARD'
-  | 'M18_AI_NOTES';
+  | 'M18_AI_NOTES'
+  | 'CMD_WORK'
+  | 'CMD_SESSIONS'
+  | 'CMD_HEALTH'
+  | 'CMD_TRACES'
+  | 'CMD_AI_GUIDE';
 
 export type ThemeMode = 'dark' | 'light';
 export type DensityMode = 'compact' | 'comfortable' | 'presentation';

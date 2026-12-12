@@ -5,6 +5,7 @@ export type { WorkspaceDomainId };
 
 export type ModuleClusterId =
   | 'SYS_CORE'
+  | 'SYS_CMD5'
   | 'AI_CHAT'
   | 'PRJ_CORE'
   | 'PUB';
@@ -85,15 +86,15 @@ export const WORKSPACE_DOMAINS: readonly WorkspaceDomainMeta[] = [
 ] as const;
 
 export const MODULE_CLUSTERS: readonly ModuleClusterMeta[] = [
-  // DOMAIN 1 · SYSTEM (5 Single-Page Top Models)
+  // DOMAIN 1 · SYSTEM (6 Single-Page Unified Control Models · Zero Overlap)
   {
     id: 'SYS_CORE',
     domainId: 'REPORTS',
     groupKey: 'group.sys_core',
     labelVi: 'Control System',
     labelEn: 'Control System',
-    taglineVi: '5 trang điều hành cốt lõi (1 chức năng = 1 trang duy nhất)',
-    taglineEn: '5 core single-page control modules',
+    taglineVi: '6 trang điều hành hợp nhất (0 trùng lặp · chuẩn 15 khung)',
+    taglineEn: '6 unified zero-overlap control modules',
   },
 
   // DOMAIN 2 · AI (Untouched)
@@ -152,9 +153,22 @@ export const CANONICAL_MODULE_TAXONOMY: readonly ModuleTaxonomyEntry[] = [
     clusterId: 'SYS_CORE',
     groupKey: 'group.sys_core',
     group: 'Control System',
-    label: 'Work Control',
-    shortLabel: 'Work Control',
-    description: 'Hợp nhất Work Command Center, vòng đời Work, hàng đợi Action Required và kiểm định GP-07.',
+    label: 'Work Control (Tổng quan)',
+    shortLabel: 'Work Tổng quan',
+    description: 'Báo cáo tổng quan BI vòng đời Work, hàng đợi duyệt nhanh Action Required P0 và Sổ Kiểm định GP-07.',
+  },
+  {
+    id: 'CMD_WORK',
+    code: 'S2B',
+    domainId: 'SYS-02B',
+    workspaceDomain: 'REPORTS',
+    reportCode: 'SYS-02B',
+    clusterId: 'SYS_CORE',
+    groupKey: 'group.sys_core',
+    group: 'Control System',
+    label: 'Điều độ 8 trạm (Chi tiết)',
+    shortLabel: 'Điều độ 8 trạm',
+    description: 'Báo cáo chi tiết toàn màn hình: Kanban 8 trạm, Progress Tracker, Gantt, Issue, To-do, Milestones, RACI, KPI & LIVE 15s.',
   },
   {
     id: 'M09_ASSETS',
@@ -206,7 +220,7 @@ export const CANONICAL_MODULE_TAXONOMY: readonly ModuleTaxonomyEntry[] = [
     group: 'Control System',
     label: 'Master Architecture',
     shortLabel: 'Master Architecture',
-    description: 'Kiến trúc Gen-2 (7+1 & Single Vault), 10 Core Modules 3-2-4+1, 12 Contract Baselines và Góc nhìn AI (Bootstrap Packet).',
+    description: 'Kiến trúc Gen-2 (7+1 & Single Vault), 10 Core Modules 3-2-4+1, 12 Contract Baselines, Góc nhìn AI & 6 Công cụ kỹ thuật.',
   },
 
   // ── AI · UNTOUCHED ──

@@ -669,5 +669,15 @@ export function renderAppleModuleIcon(moduleId: ModuleId, size = 16, className =
       return <SfStewardChat size={size} className={className} />;
     case 'M18_AI_NOTES':
       return <SfNoteCanvas size={size} className={className} />;
+    case 'CMD_WORK':
+      return <SfWorkColumns size={size} className={className} />;
+    case 'CMD_SESSIONS':
+      return <SfAppleCpu size={size} className={className} />;
+    case 'CMD_HEALTH':
+      return <SfStethoscopePulse size={size} className={className} />;
+    case 'CMD_TRACES':
+      return <SfWaveformPulse size={size} className={className} />;
+    case 'CMD_AI_GUIDE':
+      return <SfBookClosed size={size} className={className} />;
   }
 }

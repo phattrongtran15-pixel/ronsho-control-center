@@ -9,6 +9,7 @@ import { useI18n } from '../../i18n/I18nContext';
 import { useAiosAdapter } from '../../state/AiosAdapterContext';
 import { useSteward } from '../../state/StewardContext';
 import { StewardGlyph } from '../steward/StewardGlyph';
+import { GlobalKillSwitchButton } from './GlobalKillSwitchButton';
 import {
   AIOS_BRIDGE_PREFIX,
   AIOS_BRIDGE_TIMEOUT_MS,
@@ -649,6 +650,10 @@ export const CommandBar: React.FC = () => {
               </div>
             )}
           </div>
+
+          <span aria-hidden="true" className="w-px h-4 bg-[var(--border-hairline)]" />
+
+          <GlobalKillSwitchButton />
 
           <span aria-hidden="true" className="w-px h-4 bg-[var(--border-hairline)]" />
 
