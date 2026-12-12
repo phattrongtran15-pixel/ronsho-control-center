@@ -34,6 +34,9 @@ import { NativeCommandCenter5Tabs } from './components/system/NativeCommandCente
 const M03WorkControl = lazy(() =>
   import('./modules/M03WorkControl').then((m) => ({ default: m.M03WorkControl }))
 );
+const M03WorkDispatch = lazy(() =>
+  import('./modules/M03WorkDispatch').then((m) => ({ default: m.M03WorkDispatch }))
+);
 const M08LivingArchitecture = lazy(() =>
   import('./modules/M08LivingArchitecture').then((m) => ({ default: m.M08LivingArchitecture }))
 );
@@ -131,7 +134,7 @@ const ControlCenterShell: React.FC = () => {
       case 'CMD_TRACES':
         return <M14NativeLiveTrace />;
       case 'CMD_WORK':
-        return <NativeCommandCenter5Tabs initialTab="work" standalonePage />;
+        return <M03WorkDispatch />;
       case 'CMD_SESSIONS':
       case 'CMD_HEALTH':
         return <M16SelfHealthContract />;

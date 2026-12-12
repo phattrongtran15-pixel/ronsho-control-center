@@ -241,7 +241,8 @@ export const SidebarNav: React.FC = () => {
       case 'M02_DECISIONS':
         return { text: `${p0RiskDecisions}`, critical: p0RiskDecisions > 0 };
       case 'M03_WORK':
-        return { text: `${snapshot.counts.totalWorks}` };
+      case 'CMD_WORK':
+        return { text: `${snapshot.works.length || snapshot.counts.totalWorks}` };
       case 'M04_AI_FLEET':
         return { text: `${snapshot.sessions.length} AI` };
       case 'M05_SAFETY_LOCKS':
@@ -270,8 +271,6 @@ export const SidebarNav: React.FC = () => {
         return { text: 'AI' };
       case 'M18_AI_NOTES':
         return { text: 'Note' };
-      case 'CMD_WORK':
-        return { text: `${snapshot.counts.totalWorks}` };
       case 'CMD_SESSIONS':
         return { text: `${snapshot.sessions.length} AI` };
       case 'CMD_HEALTH':
