@@ -13,9 +13,11 @@ import {
 import type { ModuleId } from '../../types/controlCenter';
 
 const MORE_SYSTEM_MODULES: { id: ModuleId; code: string; vi: string; en: string }[] = [
-  { id: 'M09_ASSETS', code: 'SYS-03', vi: 'Asset Control', en: 'Asset Control' },
-  { id: 'M16_SELF_HEALTH', code: 'SYS-04', vi: 'Radar Center', en: 'Radar Center' },
-  { id: 'M08_ARCHITECTURE', code: 'SYS-05', vi: 'Master Architecture', en: 'Master Architecture' },
+  { id: 'CMD_WORK', code: 'SYS-03', vi: 'Điều độ Công việc', en: 'Work Dispatch' },
+  { id: 'M09_ASSETS', code: 'SYS-04', vi: 'Quản trị Tài sản', en: 'Asset Governance' },
+  { id: 'M16_SELF_HEALTH', code: 'SYS-05', vi: 'Giám sát Hệ thống', en: 'System Monitor' },
+  { id: 'M14_AGENT_LIVE_TRACE', code: 'SYS-06', vi: 'Nhật ký Thực thi', en: 'Execution Trace' },
+  { id: 'M08_ARCHITECTURE', code: 'SYS-07', vi: 'Kiến trúc Hệ thống', en: 'System Architecture' },
 ];
 
 const MORE_MODULE_IDS: ModuleId[] = MORE_SYSTEM_MODULES.map((m) => m.id);
@@ -40,6 +42,7 @@ export const MobileBottomNav: React.FC = () => {
   const openDecisionCount = snapshot.decisions.length;
   const isMissionActive =
     activeModule === 'M03_WORK' ||
+    activeModule === 'CMD_WORK' ||
     activeModule === 'M02_DECISIONS' ||
     activeModule === 'M07_VERIFICATION';
 
@@ -63,7 +66,7 @@ export const MobileBottomNav: React.FC = () => {
     },
     {
       id: 'mission',
-      label: bi('Mission', 'Mission'),
+      label: bi('Công việc', 'Work'),
       icon: renderAppleModuleIcon('M03_WORK', 19),
       badge: openDecisionCount > 0 ? openDecisionCount : undefined,
       active: isMissionActive,

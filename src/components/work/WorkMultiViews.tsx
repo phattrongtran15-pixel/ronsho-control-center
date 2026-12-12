@@ -254,66 +254,73 @@ export const WorkMultiViews: React.FC<WorkMultiViewsProps> = ({
       <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
         <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)] px-1">
           <span>
-            <strong className="text-[var(--text-primary)]">Biểu đồ Gantt (Trục Leadtime):</strong> Hiển thị{' '}
-            {sorted.length}/{items.length} việc · Vạch dọc màu nhấn = Hiện tại.
+            <strong className="text-[var(--text-primary)]">Biểu đồ Gantt ({sorted.length}/{items.length} việc)</strong>
+            <span className="hidden sm:inline"> · Kéo ngang để xem trục tiến độ</span>
           </span>
-          <span className="font-mono-tech text-[10px]">
-            Xanh ngọc: REALTIME · Lam: ONTIME · Đỏ: LATE · Xanh lá: SHIPPED
-          </span>
-        </div>
-        <div className="flex-1 min-h-0 overflow-y-auto rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-          <div className="sticky top-0 z-10 grid grid-cols-[260px_1fr] border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[10px] font-bold uppercase text-[var(--text-muted)]">
-            <div className="px-3 py-2 border-r border-[var(--border-hairline)]">Work Order / Chủ ca</div>
-            <div className="grid grid-cols-6">
-              {ticks.map((t, i) => (
-                <div key={i} className="px-2 py-2 border-l border-dashed border-[var(--border-hairline)] font-mono-tech">
-                  {t}
-                </div>
-              ))}
-            </div>
+          <div className="flex flex-wrap items-center gap-2.5 text-[10.5px] font-medium">
+            <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500" />Realtime</span>
+            <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-sky-500" />Đúng hạn</span>
+            <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500" />Quá hạn</span>
+            <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-green-600" />Hoàn thành</span>
           </div>
-          <div className="divide-y divide-[var(--border-hairline)]">
-            {sorted.map((w) => {
-              const leftPct = Math.min(96, Math.max(0, ((w.createdTs - minTs) / totalSpan) * 100));
-              const rightPct = Math.min(100, Math.max(leftPct + 3, ((w.dueTs - minTs) / totalSpan) * 100));
-              const widthPct = Math.max(3, rightPct - leftPct);
-              const barCls =
-                w.timelineState === 'REALTIME'
-                  ? 'bg-emerald-500'
-                  : w.timelineState === 'LATE'
-                    ? 'bg-red-500'
-                    : w.timelineState === 'SHIPPED'
-                      ? 'bg-green-600'
-                      : 'bg-sky-500';
-              return (
-                <div
-                  key={w.work_id}
-                  onClick={() => onInspect(w.work_id)}
-                  className="grid grid-cols-[260px_1fr] items-center hover:bg-[var(--bg-hover)] cursor-pointer min-h-[38px]"
-                >
-                  <div className="px-3 py-1.5 border-r border-[var(--border-hairline)] min-w-0">
-                    <div className="text-[11px] font-semibold text-[var(--text-primary)] truncate">{w.title}</div>
-                    <div className="font-mono-tech text-[9.5px] text-[var(--text-muted)] truncate">
-                      {w.jobId} · {w.agent_id || '-'}
+        </div>
+        <div className="flex-1 min-h-0 overflow-auto rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+          <div className="min-w-[820px]">
+            <div className="sticky top-0 z-20 flex border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[10px] font-bold uppercase text-[var(--text-muted)]">
+              <div className="sticky left-0 z-30 w-[195px] sm:w-[260px] shrink-0 px-3 py-2 border-r border-[var(--border-hairline)] bg-[var(--bg-elevated)]">
+                Đầu việc &amp; Phụ trách
+              </div>
+              <div className="flex-1 min-w-[560px] grid grid-cols-6">
+                {ticks.map((t, i) => (
+                  <div key={i} className="px-2.5 py-2 border-l border-dashed border-[var(--border-hairline)] font-mono-tech whitespace-nowrap">
+                    {t}
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="divide-y divide-[var(--border-hairline)]">
+              {sorted.map((w) => {
+                const leftPct = Math.min(92, Math.max(0, ((w.createdTs - minTs) / totalSpan) * 100));
+                const rightPct = Math.min(100, Math.max(leftPct + 8, ((w.dueTs - minTs) / totalSpan) * 100));
+                const widthPct = Math.max(8, rightPct - leftPct);
+                const barCls =
+                  w.timelineState === 'REALTIME'
+                    ? 'bg-emerald-500'
+                    : w.timelineState === 'LATE'
+                      ? 'bg-red-500'
+                      : w.timelineState === 'SHIPPED'
+                        ? 'bg-green-600'
+                        : 'bg-sky-500';
+                return (
+                  <div
+                    key={w.work_id}
+                    onClick={() => onInspect(w.work_id)}
+                    className="flex items-center hover:bg-[var(--bg-hover)] cursor-pointer min-h-[42px]"
+                  >
+                    <div className="sticky left-0 z-10 w-[195px] sm:w-[260px] shrink-0 px-3 py-1.5 border-r border-[var(--border-hairline)] bg-[var(--bg-surface)] min-w-0">
+                      <div className="text-[11px] font-semibold text-[var(--text-primary)] truncate">{w.title}</div>
+                      <div className="font-mono-tech text-[9.5px] text-[var(--text-muted)] truncate">
+                        {w.jobId} · {w.agent_id || '-'}
+                      </div>
+                    </div>
+                    <div className="relative flex-1 min-w-[560px] h-10 bg-[linear-gradient(90deg,transparent_0,transparent_calc(16.666%-1px),var(--border-hairline)_calc(16.666%-1px),var(--border-hairline)_16.666%)] bg-[length:100%_100%]">
+                      <div
+                        className="absolute top-0 bottom-0 w-0.5 bg-[var(--accent-primary)] z-10 pointer-events-none"
+                        style={{ left: `${nowPct}%` }}
+                      />
+                      <div
+                        className={`absolute top-2 h-6 rounded-md px-2 text-[10px] font-mono-tech font-bold text-white flex items-center justify-between gap-1.5 overflow-hidden whitespace-nowrap shadow-sm min-w-[54px] ${barCls}`}
+                        style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                        title={`${w.title} | Hạn: ${w.dueVn} | ${w.timelineLabel}`}
+                      >
+                        <span>{w.progress_pct || 0}%</span>
+                        <span className="opacity-90 text-[9px]">{w.timelineState}</span>
+                      </div>
                     </div>
                   </div>
-                  <div className="relative h-9">
-                    <div
-                      className="absolute top-0 bottom-0 w-0.5 bg-[var(--accent-primary)] z-10 pointer-events-none"
-                      style={{ left: `${nowPct}%` }}
-                    />
-                    <div
-                      className={`absolute top-2 h-5 rounded px-1.5 text-[9.5px] font-mono-tech font-bold text-white flex items-center justify-between gap-1 overflow-hidden whitespace-nowrap shadow-sm ${barCls}`}
-                      style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                      title={`${w.title} | Hạn: ${w.dueVn} | ${w.timelineLabel}`}
-                    >
-                      <span>{w.progress_pct || 0}%</span>
-                      <span className="opacity-90">{w.timelineState}</span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>

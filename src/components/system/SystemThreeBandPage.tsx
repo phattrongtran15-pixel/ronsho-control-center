@@ -108,8 +108,12 @@ export const SystemThreeBandPage: React.FC<SystemThreeBandPageProps> = ({
       >
         <div className="w-full max-w-[1440px] mx-auto px-0 md:px-6 lg:px-8 py-2.5 md:py-2 h-full">
           <div
-            className={`grid grid-cols-2 gap-2.5 sm:gap-3 h-full ${
-              kpis.length >= 5 ? 'lg:grid-cols-5' : 'lg:grid-cols-4'
+            className={`grid grid-cols-2 gap-2 sm:gap-2.5 h-full ${
+              kpis.length >= 6
+                ? 'sm:grid-cols-3 lg:grid-cols-6'
+                : kpis.length >= 5
+                  ? 'lg:grid-cols-5'
+                  : 'lg:grid-cols-4'
             }`}
           >
             {kpis.map((kpi) => {

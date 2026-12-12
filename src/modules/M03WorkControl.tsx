@@ -689,35 +689,17 @@ export const M03WorkControl: React.FC = () => {
       testId="module-m03-work-control"
       code="SYS-02"
       topModel="Control System"
-      title="Work Control"
-      subtitle="Hợp nhất RON-SHO Work Command Center, biểu đồ BI tổng hợp 2 báo cáo, hàng đợi Action Required và kiểm định GP-07."
+      title="Tổng quan Công việc"
+      subtitle="Biểu đồ phân tích vòng đời công việc, hàng đợi phê duyệt ưu tiên và sổ kiểm định độc lập GP-07."
       headerActions={
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={toggleDarkLight}
-            title="Chuyển 2 chế độ màu (Tối / Sáng)"
-            className="h-8 px-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[12px] inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            {resolvedTheme === 'dark' ? (
-              <>
-                <Sun className="w-3.5 h-3.5 text-amber-400" />
-                <span>Chế độ Sáng</span>
-              </>
-            ) : (
-              <>
-                <Moon className="w-3.5 h-3.5 text-blue-600" />
-                <span>Chế độ Tối</span>
-              </>
-            )}
-          </button>
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={handleExportCombinedReport}
-            className="h-8 px-3 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 text-[var(--accent-primary)] hover:bg-[var(--accent-primary)]/20 text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+            className="h-8 px-2.5 sm:px-3 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 text-[var(--accent-primary)] hover:bg-[var(--accent-primary)]/20 text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Xuất Báo cáo Tổng (2 Report)</span>
+            <span>Xuất báo cáo</span>
           </button>
           <button
             type="button"
@@ -726,7 +708,7 @@ export const M03WorkControl: React.FC = () => {
               setShiftRefreshNonce((n) => n + 1);
             }}
             disabled={isRefreshing}
-            className="h-8 px-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[12px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="h-8 px-2.5 sm:px-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[12px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
             <span>Làm mới</span>
@@ -737,15 +719,15 @@ export const M03WorkControl: React.FC = () => {
         {
           label: 'Đang thực thi',
           value: cmdRunning,
-          hint: `Tổng AIOS.db: ${dbTotal} · ${dbAccepted} nghiệm thu`,
+          hint: `Tổng hệ thống: ${dbTotal} việc`,
           active: shiftKpiFilter === 'IN_PROCESS',
           onClick: () => handleSelectCommandKpi('IN_PROCESS'),
         },
         {
-          label: 'Cần Ron quyết định',
+          label: 'Chờ phê duyệt',
           value: cmdNeedsRon,
           tone: cmdNeedsRon > 0 || pendingApprovalTotal > 0 ? 'critical' : 'nominal',
-          hint: `Approval DB: ${pendingApprovalTotal} · Sự cố / Chờ ACCEPT`,
+          hint: `${pendingApprovalTotal} chờ duyệt · Cần xử lý`,
           active: shiftKpiFilter === 'NEEDS_RON',
           onClick: () => {
             setActionTab('APPROVAL');
@@ -753,18 +735,18 @@ export const M03WorkControl: React.FC = () => {
           },
         },
         {
-          label: 'Chờ kiểm định GP-07',
+          label: 'Chờ kiểm định',
           value: cmdWaitingVerify,
           tone: 'warning',
-          hint: `DONE / VERIFIED · ${dbVerified} đã Verified`,
+          hint: `${dbVerified} đã kiểm định GP-07`,
           active: shiftKpiFilter === 'VERIFY',
           onClick: () => handleSelectCommandKpi('VERIFY'),
         },
         {
-          label: 'Blocked / Hold',
+          label: 'Tạm dừng / Nghẽn',
           value: cmdBlockedHold,
           tone: cmdBlockedHold > 0 ? 'warning' : 'nominal',
-          hint: `Hold DB: ${dbHold} · ${bottleneckTotal} Bottlenecks`,
+          hint: `${dbHold} tạm dừng · ${bottleneckTotal} điểm nghẽn`,
           active: shiftKpiFilter === 'BLOCKED_HOLD',
           onClick: () => {
             setActionTab('BOTTLENECK');
@@ -772,12 +754,19 @@ export const M03WorkControl: React.FC = () => {
           },
         },
         {
-          label: 'Stale / Mất owner',
+          label: 'Quá hạn / Chưa giao',
           value: cmdStaleUnbound,
           tone: cmdStaleUnbound > 0 ? 'critical' : 'nominal',
-          hint: 'Quá 24h / Unbound / Hết Lease',
+          hint: 'Quá 24 giờ · Chưa gán phiên',
           active: shiftKpiFilter === 'STALE',
           onClick: () => handleSelectCommandKpi('STALE'),
+        },
+        {
+          label: 'Đã hoàn thành',
+          value: dbAccepted,
+          tone: 'nominal',
+          hint: 'Đã nghiệm thu & xuất xưởng',
+          onClick: () => navigate('CMD_WORK'),
         },
       ]}
       radarChart={
