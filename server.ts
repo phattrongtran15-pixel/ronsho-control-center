@@ -1081,7 +1081,7 @@ async function startServer() {
         }
       });
 
-      req.on('close', () => {
+      res.on('close', () => {
         if (!res.writableEnded) {
           proxyReq.destroy();
         }

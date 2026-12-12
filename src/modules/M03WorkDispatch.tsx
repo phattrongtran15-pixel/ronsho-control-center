@@ -255,11 +255,17 @@ export const M03WorkDispatch: React.FC = () => {
       }
       let ok = 0;
       let fail = 0;
+      let lastErr = '';
+      const failedIds = new Set<string>();
       for (const wid of ids) {
         if (act === 'PUSH_VERIFIER') {
           const r = await postPushVerifier(wid);
           if (r.ok) ok++;
-          else fail++;
+          else {
+            fail++;
+            failedIds.add(wid);
+            lastErr = r.detail || 'PUSH_VERIFIER_FAILED';
+          }
         } else {
           const r = await postSovereignWorkAction({
             work_id: wid,
@@ -267,11 +273,19 @@ export const M03WorkDispatch: React.FC = () => {
             reason: `REACT_BULK_${col.toUpperCase()}`,
           });
           if (r.ok) ok++;
-          else fail++;
+          else {
+            fail++;
+            failedIds.add(wid);
+            lastErr = r.detail || r.status || 'ACTION_FAILED';
+          }
         }
       }
-      setSelectedByCol((prev) => ({ ...prev, [col]: new Set() }));
-      notify(`Hoàn tất ${act}: ${ok} thành công, ${fail} bỏ qua/lỗi.`);
+      setSelectedByCol((prev) => ({ ...prev, [col]: failedIds }));
+      notify(
+        fail > 0
+          ? `Lỗi ${act}: ${ok} thành công, ${fail} lỗi (${lastErr})`
+          : `Hoàn tất ${act}: ${ok} thành công.`
+      );
       await syncAfterMutation();
     },
     [notify, selectedByCol, syncAfterMutation]
