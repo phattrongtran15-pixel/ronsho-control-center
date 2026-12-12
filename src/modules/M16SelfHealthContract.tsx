@@ -119,12 +119,16 @@ export const M16SelfHealthContract: React.FC = () => {
                 ? 'warning'
                 : 'nominal',
           hint: `${config.mode} · ${connectionBadge}`,
+          active: activeTab === 'PROBES',
+          onClick: () => setActiveTab('PROBES'),
         },
         {
           label: 'Sự cố & Cổng lỗi',
           value: infraIssueCount,
           tone: infraIssueCount > 0 ? 'critical' : 'nominal',
           hint: `${onlineServices}/${snapshot.services.length} cổng online`,
+          active: activeTab === 'BRIDGE_TELEMETRY',
+          onClick: () => setActiveTab('BRIDGE_TELEMETRY'),
         },
         {
           label: 'Đội AI & Khóa FCFS',
@@ -132,18 +136,22 @@ export const M16SelfHealthContract: React.FC = () => {
           tone:
             conflictLocks.length > 0 || degradedSessions.length > 0 ? 'warning' : 'nominal',
           hint: `${activeLocks} khóa active · ${conflictLocks.length} xung đột`,
+          active: activeTab === 'FLEET_LOCKS',
+          onClick: () => setActiveTab('FLEET_LOCKS'),
         },
         {
           label: 'Hàng đợi A2A DLQ',
           value: dlqItems.length,
           tone: dlqItems.length > 0 ? 'critical' : 'nominal',
           hint: `${a2a.agents.length} agents · ${a2a.tasks.length} tasks`,
+          active: activeTab === 'A2A_INCIDENTS',
+          onClick: () => setActiveTab('A2A_INCIDENTS'),
         },
       ]}
       radarChart={
         <div className="h-[195px] w-full">
           <div className="text-[12px] font-semibold text-[var(--text-secondary)] mb-2">
-            Radar Tín hiệu 3 giây — 5-Trụ · Hạ tầng · Đội AI · Khóa File · A2A DLQ
+            Radar Tín hiệu 3 giây — Nhấn cột để mở đúng tab giám sát chi tiết
           </div>
           <ResponsiveContainer width="100%" height={160}>
             <BarChart data={chartData} margin={{ top: 4, right: 12, left: -16, bottom: 0 }}>
@@ -163,7 +171,18 @@ export const M16SelfHealthContract: React.FC = () => {
                 labelStyle={{ color: 'var(--text-secondary)', fontWeight: 600, fontSize: 11, marginBottom: 2 }}
                 itemStyle={{ color: 'var(--text-primary)', padding: 0, fontSize: 11.5 }}
               />
-              <Bar dataKey="count" radius={[6, 6, 0, 0]}>
+              <Bar
+                dataKey="count"
+                radius={[6, 6, 0, 0]}
+                className="cursor-pointer"
+                onClick={(entry) => {
+                  const name = String(entry?.name ?? '');
+                  if (name.includes('5-Trụ')) setActiveTab('PROBES');
+                  else if (name.includes('Sự cố')) setActiveTab('BRIDGE_TELEMETRY');
+                  else if (name.includes('AI Online') || name.includes('Khóa')) setActiveTab('FLEET_LOCKS');
+                  else if (name.includes('DLQ')) setActiveTab('A2A_INCIDENTS');
+                }}
+              >
                 {chartData.map((entry) => (
                   <Cell key={entry.name} fill={entry.color} />
                 ))}

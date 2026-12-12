@@ -175,23 +175,27 @@ export const M01ExecutiveOverview: React.FC = () => {
           value: `${onlineServices}/${snapshot.services.length}`,
           tone: degradedServices > 0 ? 'warning' : 'nominal',
           hint: degradedServices > 0 ? `${degradedServices} cổng bất thường` : 'Toàn bộ thông suốt',
+          onClick: () => navigate('M16_SELF_HEALTH'),
         },
         {
           label: 'Điểm nóng P0',
           value: p0Gaps.length + p0Decisions.length,
           tone: p0Gaps.length + p0Decisions.length > 0 ? 'critical' : 'nominal',
           hint: `${p0Decisions.length} Work · ${p0Gaps.length} Gap`,
+          onClick: () => navigate('M03_WORK'),
         },
         {
           label: 'Sức khỏe 5-Trụ',
           value: diagnosticReport.sick_count > 0 ? `${diagnosticReport.sick_count} lỗi` : 'KHỎE',
           tone: diagnosticReport.sick_count > 0 ? 'critical' : 'nominal',
           hint: `${diagnosticReport.healthy_count} kiểm định xanh`,
+          onClick: () => navigate('M16_SELF_HEALTH'),
         },
         {
           label: 'Đội AI & Work',
           value: `${snapshot.sessions.length} AI`,
           hint: `${snapshot.counts.totalWorks ?? snapshot.works.length} tổng Work`,
+          onClick: () => navigate('CMD_WORK'),
         },
       ]}
       radarChart={

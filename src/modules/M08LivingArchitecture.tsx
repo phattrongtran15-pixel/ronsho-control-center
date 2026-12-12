@@ -263,12 +263,16 @@ export const M08LivingArchitecture: React.FC = () => {
           value: graphData?.architecture_formula || '7+1 Vault',
           tone: 'nominal',
           hint: 'POL-TOPOLOGY-01 · 12 CB',
+          active: activeTab === 'CONTRACTS',
+          onClick: () => setActiveTab('CONTRACTS'),
         },
         {
           label: '10 Core Modules',
           value: `${matchCount}/${blocks.length}`,
           tone: matchCount === blocks.length ? 'nominal' : 'warning',
           hint: '3 CORE · 2 SUP · 4 FUNC · +1 B07',
+          active: activeTab === 'MODULES',
+          onClick: () => setActiveTab('MODULES'),
         },
         {
           label: 'Lệch / Vòng lặp',
@@ -278,6 +282,8 @@ export const M08LivingArchitecture: React.FC = () => {
             issueBlocks.length === 0 && cycleCount === 0
               ? '0 Drift · 0 Mutual Cycles'
               : `${issueBlocks.length} drift · ${cycleCount} cycles`,
+          active: activeTab === 'INVENTORY',
+          onClick: () => setActiveTab('INVENTORY'),
         },
         {
           label: 'Đồ thị AST / SOP',
@@ -288,6 +294,8 @@ export const M08LivingArchitecture: React.FC = () => {
           hint: graphData
             ? `${Object.keys(graphData.nodes).length} nodes phụ thuộc thật`
             : 'Single-Owner A2A tại B06',
+          active: activeTab === 'GRAPH',
+          onClick: () => setActiveTab('GRAPH'),
         },
       ]}
       radarChart={
@@ -334,7 +342,19 @@ export const M08LivingArchitecture: React.FC = () => {
                   labelStyle={{ color: 'var(--text-secondary)', fontWeight: 600, fontSize: 11, marginBottom: 2 }}
                   itemStyle={{ color: 'var(--text-primary)', padding: 0, fontSize: 11.5 }}
                 />
-                <Bar dataKey="files" radius={[6, 6, 0, 0]}>
+                <Bar
+                  dataKey="files"
+                  radius={[6, 6, 0, 0]}
+                  className="cursor-pointer"
+                  onClick={(entry) => {
+                    const name = String(entry?.name ?? '').trim().toUpperCase();
+                    const blk = blocks.find((b) => b.id.toUpperCase() === name || b.name.toUpperCase().includes(name));
+                    setActiveTab('MODULES');
+                    if (blk) {
+                      selectEntity({ type: 'BLOCK', id: blk.id }, true);
+                    }
+                  }}
+                >
                   {chartData.map((entry) => (
                     <Cell key={entry.name} fill={entry.color} />
                   ))}

@@ -165,39 +165,76 @@ export const M14NativeLiveTrace: React.FC = () => {
   }, [loadRecent]);
 
   useEffect(() => {
-    const es = new EventSource('/traces/stream');
-    es.onopen = () => setSseState(pausedRef.current ? 'PAUSED' : 'LIVE');
-    es.onerror = () => setSseState('RECONNECTING');
-    es.onmessage = (ev) => {
-      try {
-        const data = JSON.parse(ev.data) as TraceRecord & { event?: string };
-        if (data.event === 'approval_required') {
-          setPendingApprovals((prev) => [
-            ...prev.filter((p) => p.trace_id !== data.trace_id),
-            data as PendingApproval,
-          ]);
-          return;
-        }
-        if (data.event === 'approval_resolved') {
-          setPendingApprovals((prev) => prev.filter((p) => p.trace_id !== data.trace_id));
-          return;
-        }
-        if (pausedRef.current || !data.trace_id) return;
-        setItems((prev) => {
-          const idx = prev.findIndex((x) => x.trace_id === data.trace_id);
-          if (idx >= 0) {
-            const copy = [...prev];
-            copy[idx] = { ...copy[idx], ...data };
-            return copy;
+    let es: EventSource | null = null;
+    let retryTimer: number | null = null;
+    let retryDelayMs = 2000;
+    let disposed = false;
+
+    const connect = () => {
+      if (disposed) return;
+      es = new EventSource('/traces/stream');
+      es.onopen = () => {
+        retryDelayMs = 2000;
+        setSseState(pausedRef.current ? 'PAUSED' : 'LIVE');
+      };
+      es.onerror = () => {
+        setSseState('RECONNECTING');
+        es?.close();
+        es = null;
+        if (disposed) return;
+        const delay = retryDelayMs;
+        retryDelayMs = Math.min(30000, retryDelayMs * 2);
+        retryTimer = window.setTimeout(async () => {
+          if (disposed) return;
+          try {
+            const ks = await fetch('/health/kill-switch', { cache: 'no-store' });
+            if (ks.status === 423) {
+              setSseState('PAUSED');
+              return;
+            }
+          } catch {
+            // Bridge restarting — continue backoff reconnect
           }
-          setTotalInDb((c) => c + 1);
-          return [data, ...prev].slice(0, 250);
-        });
-      } catch {
-        // ignore malformed sse packet
-      }
+          connect();
+        }, delay);
+      };
+      es.onmessage = (ev) => {
+        try {
+          const data = JSON.parse(ev.data) as TraceRecord & { event?: string };
+          if (data.event === 'approval_required') {
+            setPendingApprovals((prev) => [
+              ...prev.filter((p) => p.trace_id !== data.trace_id),
+              data as PendingApproval,
+            ]);
+            return;
+          }
+          if (data.event === 'approval_resolved') {
+            setPendingApprovals((prev) => prev.filter((p) => p.trace_id !== data.trace_id));
+            return;
+          }
+          if (pausedRef.current || !data.trace_id) return;
+          setItems((prev) => {
+            const idx = prev.findIndex((x) => x.trace_id === data.trace_id);
+            if (idx >= 0) {
+              const copy = [...prev];
+              copy[idx] = { ...copy[idx], ...data };
+              return copy;
+            }
+            setTotalInDb((c) => c + 1);
+            return [data, ...prev].slice(0, 250);
+          });
+        } catch {
+          // ignore malformed sse packet
+        }
+      };
     };
-    return () => es.close();
+
+    connect();
+    return () => {
+      disposed = true;
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
+      es?.close();
+    };
   }, []);
 
   const platCounts = useMemo(() => {

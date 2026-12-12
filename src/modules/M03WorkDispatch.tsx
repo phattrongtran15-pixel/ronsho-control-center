@@ -44,7 +44,7 @@ function loadWipLimits(): Record<StationKey, number | null> {
 }
 
 export const M03WorkDispatch: React.FC = () => {
-  const { selectEntity, refreshSnapshot } = useControlCenter();
+  const { selectEntity, refreshSnapshot, navigate } = useControlCenter();
   const [board, setBoard] = useState<ShiftBoardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -435,6 +435,13 @@ export const M03WorkDispatch: React.FC = () => {
         )}
 
         <div className="flex items-center gap-1.5 ml-auto flex-wrap">
+          <button
+            type="button"
+            onClick={() => navigate('M03_WORK')}
+            className="h-7 px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--accent-primary)] text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer whitespace-nowrap"
+          >
+            ← Tổng quan
+          </button>
           <span className="font-mono-tech text-[10.5px] font-bold text-[var(--text-muted)] px-1.5">
             {filtered.length}/{enrichedAll.length} việc
           </span>

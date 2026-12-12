@@ -227,6 +227,11 @@ export const M09AssetControl: React.FC = () => {
           value: rows.length,
           tone: 'nominal',
           hint: `${countsByGroup.SERVICE} Dịch vụ · ${countsByGroup.DAEMON} Daemon · ${countsByGroup.FLOW} Quy trình`,
+          active: detailTab === 'OPERATIONAL',
+          onClick: () => {
+            setGroupFilter('ALL');
+            setDetailTab('OPERATIONAL');
+          },
         },
         {
           label: 'Kỹ năng hệ thống',
@@ -235,6 +240,8 @@ export const M09AssetControl: React.FC = () => {
           hint: inventory?.skills_ssot_check?.ok
             ? 'Đã đồng bộ đúng nguồn chuẩn'
             : `${countsByGroup.SKILL} kiểm soát trực tiếp`,
+          active: detailTab === 'SKILLS',
+          onClick: () => setDetailTab('SKILLS'),
         },
         {
           label: 'Danh bạ Registry',
@@ -243,6 +250,8 @@ export const M09AssetControl: React.FC = () => {
           hint: inventory
             ? `${inventory.invalid_cards} thẻ thiếu trường chuẩn`
             : 'Chế độ snapshot nội bộ',
+          active: detailTab === 'REGISTRY',
+          onClick: () => setDetailTab('REGISTRY'),
         },
         {
           label: 'Toàn vẹn Tài sản',
@@ -252,6 +261,10 @@ export const M09AssetControl: React.FC = () => {
             delegatedToRadarCount > 0
               ? `Lệch mã/Schema (${delegatedToRadarCount} hạ tầng ở SYS-05)`
               : 'Kiểm soát Hash · Quy trình · Schema',
+          onClick: () =>
+            delegatedToRadarCount > 0 && totalReviewIssues === 0
+              ? navigate('M16_SELF_HEALTH')
+              : setDetailTab('REGISTRY'),
         },
       ]}
       radarChart={
