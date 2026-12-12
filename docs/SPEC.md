@@ -28,8 +28,8 @@
   - 6 KPI cân đối (2×3 trên điện thoại, 6×1 trên máy tính): Đang thực thi, Chờ phê duyệt, Chờ kiểm định, Tạm dừng / Nghẽn, Quá hạn / Chưa giao, Đã hoàn thành.
   - Biểu đồ BI phân tích vòng đời, hàng đợi phê duyệt ưu tiên P0, Sổ Kiểm định Độc lập GP-07, xuất báo cáo và nút nhảy thẳng sang `SYS-03`.
 - **`SYS-03` — Điều độ Công việc (`M03WorkDispatch` + `WorkMultiViews`):**
-  - Bảng điều độ **8 trạm Supply** (Demand → In Process → Block [khóa kéo] → Hold → Done → Verify → Chờ Accept → Ship), WIP Limit chỉnh trực tiếp, kéo thả có khóa an toàn, chọn dải `Shift+Click`, thao tác hàng loạt và đồng bộ `LIVE 15s` Zero-Reload.
-  - **8 góc nhìn đa chiều:** Kanban · Tracker · Gantt (cuộn ngang chuẩn, khóa cột tên việc bên trái) · Issue · To-do Checklist · Timeline Mốc · Ma trận RACI · KPI Hiệu suất.
+  - Bảng điều độ **8 trạm Supply** dùng mã trạng thái chuẩn viết hoa ở tầng dữ liệu (`DEMAND` → `IN_PROCESS` → `BLOCKED` [khóa kéo] → `HOLD` → `DONE` → `VERIFY` → `READY_ACCEPT` → `SHIPPED`), tách biệt hoàn toàn với nhãn hiển thị UI tiếng Việt (`Chờ Accept`, `Đã xuất xưởng`). Hỗ trợ WIP Limit chỉnh trực tiếp, kéo thả có khóa an toàn, chọn dải `Shift+Click`, thao tác hàng loạt, nút quay nhanh **← Tổng quan (`SYS-02`)** và đồng bộ `LIVE 15s` Zero-Reload.
+  - **8 góc nhìn đa chiều:** Kanban · Tracker · Gantt (cuộn ngang chuẩn, khóa cột tên việc bên trái `sticky left-0 z-10`) · Issue · To-do Checklist · Timeline Mốc · Ma trận RACI · KPI Hiệu suất.
   - Thanh bộ lọc tự gập gọn vào nút **Bộ lọc ▾** trên điện thoại; tự lọc bỏ chuỗi rác `NONE`/`NULL` ở trường Blocker.
 - **`SYS-04` — Quản trị Tài sản (`M09AssetControl`):**
   - Kiểm soát 6 nhóm tài sản vận hành (Runtime, Dịch vụ, Daemon, Worker, Kỹ năng, Quy trình), đối soát Master Asset Registry (SHA-256) và danh mục Skills SSOT.
@@ -38,7 +38,7 @@
   - Radar 5 trụ sức khỏe + nút **Kiểm định 5-Trụ** và **Quét cổng**.
   - 4 tab chi tiết: 5-Trụ Probes · **Phiên AI & Khóa File FCFS** (có nút Giải phóng khóa `POST /health/file-lock/release` kèm xác nhận) · A2A & Sự cố (Retry DLQ) · **Hạ tầng 4-Hop · 3 đèn Gatus · OEE 24h · Hộp đen GIF & Wire Log**.
 - **`SYS-06` — Nhật ký Thực thi (`M14NativeLiveTrace`):**
-  - Nối thẳng `GET /traces/recent` và `EventSource /traces/stream` (LIVE SSE).
+  - Nối thẳng `GET /traces/recent` và `EventSource /traces/stream` (LIVE SSE) có bọc cơ chế giãn nhịp kết nối lại (`exponential backoff 2s → 4s → 8s → 30s`) và tự tạm dừng khi nhận `HTTP 423 Locked` (Kill-Switch).
   - Thanh lọc 10 nền tảng AI (cuộn ngang 1 dòng trên điện thoại), 3 phân khu (mặc định mở phân khu 3 Vận hành trên màn hình nhỏ), nút `GATE: OFF/ARMED`, `LESSONS`, `LOCKS`, Tạm dừng/Tiếp tục, xuất CSV, bung 3-Card chi tiết + Mở Inspector + Rollback checkpoint.
 - **`SYS-07` — Kiến trúc Hệ thống (`M08LivingArchitecture` + `ArchBootstrapPanel`):**
   - Bản đồ 10 khối lõi (3-2-4+1), Đồ thị phụ thuộc AST/SOP, 12 Contract Baselines, Kiểm kê động SSOT (liên kết trực tiếp sang `SYS-04`).
@@ -50,9 +50,9 @@
 ### Miền 3 — Project (`PRJ-01` → `PRJ-03`)
 - **`PRJ-01` — Dự án Sống (`M15ProjectHub`):** Khởi tạo, nạp JSON và điều phối dự án sống qua A2A.
 - **`PRJ-02` — Quy trình & SOP (`M10KnowledgeWorkspace`):** Kho 24 quy trình vận hành chuẩn OW/SOP.
-- **`PRJ-03` — Xuất bản Báo cáo (`M11ReportStudio`):** Xuất báo cáo theo phạm vi miền (Toàn hệ thống / SYS / AI / PRJ) với 4 định dạng thực thi thật: `HTML · CSV · JSON · PDF A4` (ẩn các định dạng chưa triển khai khỏi giao diện người dùng).
+- **`PRJ-03` — Xuất bản Báo cáo (`M11ReportStudio`):** Xuất báo cáo theo phạm vi miền (Toàn hệ thống / SYS / AI / PRJ) với 4 định dạng thực thi thật: `HTML · CSV · JSON · PDF A4` (xuất PDF A4 chạy trực tiếp qua `@media print` / `window.print()`, tuân thủ tuyệt đối 0% iframe; ẩn hoàn toàn các định dạng chưa triển khai khỏi giao diện người dùng).
 
 ## 4. Quy chuẩn Dữ liệu, An toàn & Kiểm định
-- **Fallback dữ liệu trống/lỗi:** Mọi truy vấn API đều có trạng thái `loading`, hiển thị thông báo lỗi rõ ràng khi Bridge offline và không bao giờ suy diễn dữ liệu giả.
-- **Khóa File FCFS (B03):** Hỗ trợ giải phóng khóa có xác nhận tường minh từ Thuyền trưởng Ron (`force: true` gửi qua `/health/file-lock/release`) và ghi nhận trạng thái mới ngay sau thao tác.
+- **Fallback dữ liệu trống/lỗi & Minh bạch phạm vi số đếm:** Mọi truy vấn API đều có trạng thái `loading`, hiển thị thông báo lỗi rõ ràng khi Bridge offline và không bao giờ suy diễn dữ liệu giả. Biểu đồ BI tại `SYS-02` hiển thị rõ phạm vi tập hoạt động so với tổng sổ `AIOS.db`.
+- **Không gian đường dẫn Bridge & Khóa File FCFS (B03):** Hỗ trợ giải phóng khóa có xác nhận tường minh từ Thuyền trưởng Ron (`force: true` gửi qua `/health/file-lock/release`) và ghi nhận trạng thái mới ngay sau thao tác. Định hướng pha kế tiếp gom toàn bộ endpoint ghi (`kill-switch`, `file-lock/release`) về nhánh `/control-tower/*` và giữ `/health/*` thuần chỉ đọc (có alias tương thích ngược).
 - **Kiểm định chất lượng (CI & GP-07):** Mọi thay đổi bắt buộc vượt qua `tsc --noEmit` (0 lỗi), `vite build` (exit code 0), kiểm toán `egm_a2a_bridge.py engineer-audit` (PASS), và bàn giao Verifier độc lập (`CODEX_EXEC` / `KILO_EXEC`) trước khi chốt `VERIFIED`.

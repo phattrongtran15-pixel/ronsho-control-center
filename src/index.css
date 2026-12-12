@@ -381,17 +381,24 @@
   --row-height: 36px;
 }
 
-/* WCAG 2.2 Touch Target Floor (>= 44px on mobile / coarse touch devices) */
+/* WCAG 2.2 Touch Target Floor (--min-touch-height separated from --row-height density) */
+:root {
+  --min-touch-height: 32px;
+}
+
+.font-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
 @media (pointer: coarse), (max-width: 767px) {
-  :root,
-  [data-density="compact"] {
-    --row-height: 44px;
+  :root {
+    --min-touch-height: 44px;
   }
   button:not([data-compact-touch="true"]),
   select,
   input[type="search"],
   input[type="text"] {
-    min-height: 36px;
+    min-height: var(--min-touch-height);
   }
 }
 

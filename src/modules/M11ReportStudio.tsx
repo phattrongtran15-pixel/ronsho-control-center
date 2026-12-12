@@ -298,7 +298,7 @@ export const M11ReportStudio: React.FC = () => {
             </div>
 
             {lastExportMsg && (
-              <div role="status" className="p-2 rounded-[var(--ui-radius-xs)] bg-[var(--data-emerald)]/12 border border-[var(--data-emerald)]/40 flex items-start gap-1.5 text-[12px] text-[var(--data-emerald)] font-medium">
+              <div role="status" aria-live="polite" aria-atomic="true" className="p-2 rounded-[var(--ui-radius-xs)] bg-[var(--data-emerald)]/12 border border-[var(--data-emerald)]/40 flex items-start gap-1.5 text-[12px] text-[var(--data-emerald)] font-medium">
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                 <span>{lastExportMsg}</span>
               </div>

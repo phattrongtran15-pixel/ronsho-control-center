@@ -19,11 +19,9 @@ import {
   Copy,
   Download,
   Eye,
-  Moon,
   RefreshCw,
   Search,
   ShieldAlert,
-  Sun,
   X,
 } from 'lucide-react';
 import { useControlCenter } from '../state/ControlCenterContext';
@@ -31,11 +29,9 @@ import { useAiosAdapter } from '../state/AiosAdapterContext';
 import { useSettings } from '../state/SettingsContext';
 import { SystemThreeBandPage } from '../components/system/SystemThreeBandPage';
 import {
-  MissionShiftBoardPanel,
   type ShiftBoardSummaryCounts,
   type WorkCommandKpiFilter,
 } from '../components/system/MissionShiftBoardPanel';
-import { NativeCommandCenter5Tabs } from '../components/system/NativeCommandCenter5Tabs';
 import {
   classifyDemandOrigin,
   DEMAND_ORIGIN_META,
@@ -851,8 +847,11 @@ export const M03WorkControl: React.FC = () => {
           {vizMode === 'LIFECYCLE' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-0.5">
               <div className="lg:col-span-7 min-h-[196px] w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 flex flex-col">
-                <div className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wide mb-1">
-                  So sánh số lượng theo chặng ({totalObservedWorks} Work · Nhấn cột để lọc)
+                <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wide mb-1">
+                  <span>So sánh số lượng theo chặng ({totalObservedWorks} việc hoạt động · Nhấn cột để lọc)</span>
+                  <span className="normal-case font-normal text-[10.5px] opacity-85">
+                    Phạm vi biểu đồ: {totalObservedWorks}/{dbTotal} sổ AIOS.db ({hideCancelled ? 'đang ẩn Cancelled' : 'gồm Cancelled'})
+                  </span>
                 </div>
                 <div className="flex-1 min-h-[160px] overflow-x-auto">
                   <div className="min-w-[420px] sm:min-w-0 h-[160px]">

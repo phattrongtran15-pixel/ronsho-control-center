@@ -239,6 +239,7 @@ const ControlCenterShell: React.FC = () => {
                   <div
                     role="status"
                     aria-live="polite"
+                    aria-atomic="true"
                     data-testid="background-refresh-indicator"
                     className="mb-3 inline-flex items-center gap-2 px-2.5 py-1 border border-[var(--border-hairline)] bg-[var(--bg-surface)] font-mono-tech text-[11px] text-[var(--text-secondary)]"
                   >
