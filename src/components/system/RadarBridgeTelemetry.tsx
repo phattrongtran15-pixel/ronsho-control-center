@@ -22,6 +22,7 @@ import { useControlCenter } from '../../state/ControlCenterContext';
 export const RadarBridgeTelemetry: React.FC = () => {
   const { navigate } = useControlCenter();
   const [pulse, setPulse] = useState<BridgePulseResponse | null>(null);
+  const [gatusEndpoints, setGatusEndpoints] = useState<Array<{ name: string; ok: boolean; latency?: string }>>([]);
   const [wireEntries, setWireEntries] = useState<WireLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -32,9 +33,22 @@ export const RadarBridgeTelemetry: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [p, w] = await Promise.all([fetchBridgePulse(), fetchWireLog(20)]);
+      const [p, w, gRes] = await Promise.all([
+        fetchBridgePulse(),
+        fetchWireLog(20),
+        fetch('/health/gatus-status', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      ]);
       setPulse(p);
       setWireEntries(w.entries ?? []);
+      if (gRes && Array.isArray(gRes.endpoints)) {
+        setGatusEndpoints(
+          gRes.endpoints.map((ep: Record<string, unknown>) => ({
+            name: String(ep.name ?? ep.key ?? 'Endpoint'),
+            ok: Boolean(ep.ok ?? ep.success ?? ep.status === 'UP'),
+            latency: ep.latency_ms != null ? `${ep.latency_ms}ms` : undefined,
+          }))
+        );
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -109,6 +123,28 @@ export const RadarBridgeTelemetry: React.FC = () => {
             </span>
           )}
         </div>
+
+        {gatusEndpoints.length > 0 && (
+          <div className="w-full flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border-hairline)]">
+            <span className="text-[10.5px] font-mono-tech uppercase text-[var(--text-muted)] font-bold">
+              Gatus:
+            </span>
+            {gatusEndpoints.map((ep) => (
+              <span
+                key={ep.name}
+                className={`px-2 py-0.5 rounded-full border font-mono-tech text-[10.5px] font-bold inline-flex items-center gap-1.5 ${
+                  ep.ok
+                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400'
+                    : 'border-red-500/40 bg-red-500/10 text-red-400'
+                }`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                {ep.name}
+                {ep.latency ? ` (${ep.latency})` : ''}
+              </span>
+            ))}
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center gap-2">
           <button

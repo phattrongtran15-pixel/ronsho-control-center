@@ -29,7 +29,6 @@ import { AiosAdapterProvider } from './state/AiosAdapterContext';
 import { StewardProvider } from './state/StewardContext';
 import { StewardCompanion } from './components/steward/StewardCompanion';
 import { ContextualSelectionBar } from './components/steward/ContextualSelectionBar';
-import { NativeCommandCenter5Tabs } from './components/system/NativeCommandCenter5Tabs';
 
 const M03WorkControl = lazy(() =>
   import('./modules/M03WorkControl').then((m) => ({ default: m.M03WorkControl }))

@@ -6,7 +6,7 @@ import { useControlCenter } from '../state/ControlCenterContext';
 import { useA2AProtocol } from '../state/A2AProtocolContext';
 import { SystemThreeBandPage } from '../components/system/SystemThreeBandPage';
 import { RadarBridgeTelemetry } from '../components/system/RadarBridgeTelemetry';
-import { NativeCommandCenter5Tabs } from '../components/system/NativeCommandCenter5Tabs';
+import { RadarSessionsLocksPanel } from '../components/system/RadarSessionsLocksPanel';
 
 type RadarTab = 'PROBES' | 'FLEET_LOCKS' | 'A2A_INCIDENTS' | 'BRIDGE_TELEMETRY';
 
@@ -413,9 +413,9 @@ export const M16SelfHealthContract: React.FC = () => {
       }
       detailContent={
         activeTab === 'BRIDGE_TELEMETRY' ? (
-          <NativeCommandCenter5Tabs initialTab="health" standalonePage />
+          <RadarBridgeTelemetry />
         ) : activeTab === 'FLEET_LOCKS' ? (
-          <NativeCommandCenter5Tabs initialTab="sessions" standalonePage />
+          <RadarSessionsLocksPanel />
         ) : activeTab === 'PROBES' ? (
           <div className="h-[420px] overflow-auto pr-1">
             <table className="w-full text-left border-collapse text-[12.5px]">
