@@ -434,7 +434,7 @@ export const InspectorPanel: React.FC = () => {
         if (e.target === e.currentTarget) setInspectorOpen(false);
       }}
     >
-      <div className="relative w-full sm:w-[94vw] max-w-5xl h-[92vh] sm:h-auto sm:max-h-[86vh] flex flex-col rounded-t-2xl sm:rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl overflow-hidden">
+      <div className="relative w-full sm:w-[95vw] max-w-6xl h-[92vh] sm:h-auto sm:max-h-[88vh] flex flex-col rounded-t-2xl sm:rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl overflow-hidden">
         {/* Top Executive Header Bar */}
         <header className="shrink-0 flex items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/90">
           <div className="flex items-center gap-2 min-w-0 flex-wrap">
@@ -538,24 +538,24 @@ export const InspectorPanel: React.FC = () => {
 
               {/* 3-Line Executive Summary: Goal · Actual · Risk/Next */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 space-y-1">
+                <div className="min-w-0 overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 space-y-1">
                   <div className="text-[10.5px] font-mono-tech uppercase tracking-wider text-[var(--text-muted)]">
                     Mục tiêu (Expected)
                   </div>
-                  <div className="text-[12.5px] text-[var(--text-primary)] leading-snug break-words">
+                  <div className="text-[12.5px] text-[var(--text-primary)] leading-snug break-words [overflow-wrap:anywhere]">
                     {detail.expected || 'Chưa ghi nhận mục tiêu.'}
                   </div>
                 </div>
-                <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 space-y-1">
+                <div className="min-w-0 overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 space-y-1">
                   <div className="text-[10.5px] font-mono-tech uppercase tracking-wider text-[var(--text-muted)]">
                     Thực tế (Actual)
                   </div>
-                  <div className="text-[12.5px] text-[var(--text-primary)] leading-snug break-words">
+                  <div className="text-[12.5px] text-[var(--text-primary)] leading-snug break-words [overflow-wrap:anywhere]">
                     {detail.actual || 'Chưa có kết quả thực tế.'}
                   </div>
                 </div>
                 <div
-                  className={`rounded-xl border p-3 space-y-1.5 ${
+                  className={`min-w-0 overflow-hidden rounded-xl border p-3 space-y-1.5 ${
                     hasRealBlocker
                       ? 'border-[var(--data-coral)]/45 bg-[var(--data-coral)]/8'
                       : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]'
@@ -566,8 +566,8 @@ export const InspectorPanel: React.FC = () => {
                       hasRealBlocker ? 'text-[var(--data-coral)] font-semibold' : 'text-[var(--text-muted)]'
                     }`}
                   >
-                    {hasRealBlocker && <AlertTriangle className="w-3 h-3" />}
-                    <span>{hasRealBlocker ? 'Điểm nghẽn / Rủi ro' : 'Bước kế tiếp'}</span>
+                    {hasRealBlocker && <AlertTriangle className="w-3 h-3 shrink-0" />}
+                    <span className="truncate">{hasRealBlocker ? 'Điểm nghẽn / Rủi ro' : 'Bước kế tiếp'}</span>
                   </div>
                   {hasRealBlocker ? (() => {
                     const whoParts = [
@@ -595,31 +595,35 @@ export const InspectorPanel: React.FC = () => {
                       }
                     }
                     return (
-                      <div className="space-y-1 text-[12px] leading-snug break-words">
-                        <div className="flex items-start gap-1.5">
-                          <span className="font-mono-tech text-[10.5px] uppercase tracking-wider text-[var(--data-coral)]/90 shrink-0 w-[68px] whitespace-nowrap">
+                      <div className="space-y-1.5 text-[12px] leading-snug min-w-0">
+                        <div className="flex items-start gap-1.5 min-w-0">
+                          <span className="font-mono-tech text-[10px] uppercase tracking-wider text-[var(--data-coral)]/90 shrink-0 w-[54px] whitespace-nowrap pt-0.5">
                             Ai:
                           </span>
-                          <span className="text-[var(--text-primary)] font-medium">{blockerWho}</span>
+                          <span className="min-w-0 flex-1 text-[var(--text-primary)] font-medium break-words [overflow-wrap:anywhere]">
+                            {blockerWho}
+                          </span>
                         </div>
-                        <div className="flex items-start gap-1.5">
-                          <span className="font-mono-tech text-[10.5px] uppercase tracking-wider text-[var(--data-coral)]/90 shrink-0 w-[68px] whitespace-nowrap">
+                        <div className="flex items-start gap-1.5 min-w-0">
+                          <span className="font-mono-tech text-[10px] uppercase tracking-wider text-[var(--data-coral)]/90 shrink-0 w-[54px] whitespace-nowrap pt-0.5">
                             Cái gì:
                           </span>
-                          <span className="text-[var(--text-primary)]">{detail.blocker}</span>
+                          <span className="min-w-0 flex-1 text-[var(--text-primary)] break-words [overflow-wrap:anywhere]">
+                            {detail.blocker}
+                          </span>
                         </div>
-                        <div className="flex items-start gap-1.5">
-                          <span className="font-mono-tech text-[10.5px] uppercase tracking-wider text-[var(--data-coral)]/90 shrink-0 w-[68px] whitespace-nowrap">
+                        <div className="flex items-start gap-1.5 min-w-0">
+                          <span className="font-mono-tech text-[10px] uppercase tracking-wider text-[var(--data-coral)]/90 shrink-0 w-[54px] whitespace-nowrap pt-0.5">
                             Khi nào:
                           </span>
-                          <span className="font-mono-tech text-[11.5px] text-[var(--text-secondary)]">
+                          <span className="min-w-0 flex-1 font-mono-tech text-[11px] text-[var(--text-secondary)] break-words [overflow-wrap:anywhere]">
                             {blockerWhen}
                           </span>
                         </div>
                       </div>
                     );
                   })() : (
-                    <div className="text-[12.5px] text-[var(--text-primary)] leading-snug break-words">
+                    <div className="text-[12.5px] text-[var(--text-primary)] leading-snug break-words [overflow-wrap:anywhere]">
                       {detail.nextAction || 'Không có điểm nghẽn.'}
                     </div>
                   )}

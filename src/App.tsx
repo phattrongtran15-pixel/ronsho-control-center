@@ -197,16 +197,16 @@ const ControlCenterShell: React.FC = () => {
           <div className="flex-1 flex min-w-0">
             {/* Main Workspace (expands to full-screen width in Deep Focus mode) */}
             <main className="flex-1 min-w-0 flex flex-col">
-              {/* Workspace Scrollable Body (System Grid modules flush 0px on md+ to align 1:2:2:6:6:6 with Sidebar) */}
+              {/* Workspace Scrollable Body (System Grid & Deep Focus expand full-width edge-to-edge) */}
               <div
                 className={`flex-1 w-full min-w-0 ${
-                  isSystemGridModule
-                    ? 'max-w-none px-3.5 pt-3 pb-24 md:px-0 md:pt-0 md:pb-0'
-                    : `${
-                        activeModule === 'M14_AGENT_LIVE_TRACE' ? 'max-w-[1800px]' : 'max-w-[1440px]'
-                      } mx-auto px-3.5 sm:px-6 lg:px-8 pt-3 sm:pt-5 ${
-                        deepFocusMode ? 'pb-10' : 'pb-24 md:pb-10'
-                      }`
+                  deepFocusMode
+                    ? 'max-w-none px-2 sm:px-3 pt-2 pb-2'
+                    : isSystemGridModule
+                      ? 'max-w-none px-3.5 pt-3 pb-24 md:px-0 md:pt-0 md:pb-0'
+                      : activeModule === 'M14_AGENT_LIVE_TRACE'
+                        ? 'max-w-none px-3 pt-3 pb-24 md:pb-4'
+                        : 'max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-3 sm:pt-5 pb-24 md:pb-10'
                 }`}
               >
                 {snapshot.meta.lastError && (

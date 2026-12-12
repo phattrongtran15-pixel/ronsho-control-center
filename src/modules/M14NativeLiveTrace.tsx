@@ -12,7 +12,7 @@ export const M14NativeLiveTrace: React.FC = () => {
   return (
     <section
       data-testid="module-m14-native-live-trace"
-      className="flex flex-col gap-3 w-full"
+      className={`flex flex-col w-full ${deepFocusMode ? 'gap-2' : 'gap-3'}`}
     >
       {/* Compact Unified Native Report Header Bar */}
       <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
@@ -70,7 +70,7 @@ export const M14NativeLiveTrace: React.FC = () => {
           title="RON-SHO Agent Live Trace v2.9.2"
           className="w-full border-0 block"
           style={{
-            height: deepFocusMode ? 'calc(100vh - 115px)' : 'calc(100vh - 185px)',
+            height: deepFocusMode ? 'calc(100vh - 102px)' : 'calc(100vh - 172px)',
             minHeight: '680px',
           }}
         />
