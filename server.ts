@@ -1039,6 +1039,19 @@ async function startServer() {
       if (serializedBody !== null) {
         forwardHeaders['content-type'] = 'application/json';
         forwardHeaders['content-length'] = String(Buffer.byteLength(serializedBody));
+        if (typeof req.body === 'object' && req.body !== null) {
+          const b = req.body as Record<string, unknown>;
+          if (!forwardHeaders['x-ron-work-id'] && typeof b.work_id === 'string' && b.work_id.trim()) {
+            forwardHeaders['x-ron-work-id'] = b.work_id.trim();
+          }
+          if (!forwardHeaders['x-ron-actor-id']) {
+            const act =
+              (typeof b.actor_role === 'string' && b.actor_role.trim()) ||
+              (typeof b.actor === 'string' && b.actor.trim()) ||
+              'RON_HUMAN_SOVEREIGN';
+            forwardHeaders['x-ron-actor-id'] = act;
+          }
+        }
       }
 
       const proxyReq = http.request(

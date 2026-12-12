@@ -138,7 +138,11 @@ export async function postSovereignWorkAction(params: {
 }): Promise<{ ok: boolean; status?: string; detail?: string; message?: string }> {
   const res = await fetch('/control-tower/work/sovereign-action', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'X-RON-WORK-ID': params.work_id,
+      'X-RON-ACTOR-ID': 'RON_HUMAN_SOVEREIGN',
+    },
     body: JSON.stringify({
       work_id: params.work_id,
       action: params.action,
@@ -151,7 +155,7 @@ export async function postSovereignWorkAction(params: {
   return {
     ok: res.ok && data.ok !== false && data.allowed !== false,
     status: String(data.status ?? res.status),
-    detail: String(data.detail ?? data.message ?? data.error ?? ''),
+    detail: String(data.detail ?? data.message ?? data.error ?? data.reason ?? ''),
     message: String(data.message ?? data.status ?? ''),
   };
 }
@@ -159,13 +163,17 @@ export async function postSovereignWorkAction(params: {
 export async function postPushVerifier(workId: string): Promise<{ ok: boolean; detail: string }> {
   const res = await fetch('/control-tower/verifier-queue/push', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'X-RON-WORK-ID': workId,
+      'X-RON-ACTOR-ID': 'RON_HUMAN_SOVEREIGN',
+    },
     body: JSON.stringify({ work_id: workId }),
   });
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   return {
     ok: res.ok && data.allowed !== false,
-    detail: String(data.status ?? data.message ?? data.error ?? `HTTP ${res.status}`),
+    detail: String(data.status ?? data.message ?? data.error ?? data.reason ?? `HTTP ${res.status}`),
   };
 }
 
