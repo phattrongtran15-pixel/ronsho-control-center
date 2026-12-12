@@ -7,7 +7,7 @@
 - **T1 — Physical Truth:** `B07 Backplane`, `AIOS.db` (SQLite WAL — nguồn chân lý duy nhất), Master Asset Registry (`SHA-256`) và hệ thống lưu vết thực thi SSE.
 
 ## 2. Application Shell 5 Vùng Thống nhất
-1. **Zone A — Global Command Bar (`48px`):** Điều hướng `Back/Forward`, Breadcrumb theo miền, trạng thái kết nối `LIVE (AIOS.db)`, nút **AN TOÀN: MỞ / ĐÓNG BĂNG (423)** duy nhất toàn ứng dụng (gọi `GET/POST /health/kill-switch`), nút mở trợ lý và nút đóng/mở Inspector.
+1. **Zone A — Global Command Bar (`48px`):** Điều hướng `Back/Forward`, Breadcrumb theo miền, trạng thái kết nối `LIVE (AIOS.db)`, nút **AN TOÀN: MỞ / ĐÓNG BĂNG (423)** duy nhất toàn ứng dụng (`GET /health/kill-switch` thuần chỉ đọc trạng thái; `POST /health/kill-switch` đổi trạng thái có xác nhận), nút mở trợ lý và nút đóng/mở Inspector.
 2. **Zone B — Sidebar Navigation & Mobile Bottom Nav:**
    - Desktop: Phân tách 3 miền (`SYS`, `AI`, `PRJ`), hiển thị đủ **7 trang Control System** (`SYS-01` → `SYS-07`), đồng bộ bộ đếm việc trực tiếp từ nguồn dữ liệu chung.
    - Mobile (`< 768px`): Thanh đáy 5 mục (**Tổng quan · Công việc · AI Chat · Dự án · Thêm**) với ngăn kéo **Thêm** liệt kê đủ 5 trang System còn lại (`SYS-03` → `SYS-07`).
@@ -28,7 +28,7 @@
   - 6 KPI cân đối (2×3 trên điện thoại, 6×1 trên máy tính): Đang thực thi, Chờ phê duyệt, Chờ kiểm định, Tạm dừng / Nghẽn, Quá hạn / Chưa giao, Đã hoàn thành.
   - Biểu đồ BI phân tích vòng đời, hàng đợi phê duyệt ưu tiên P0, Sổ Kiểm định Độc lập GP-07, xuất báo cáo và nút nhảy thẳng sang `SYS-03`.
 - **`SYS-03` — Điều độ Công việc (`M03WorkDispatch` + `WorkMultiViews`):**
-  - Bảng điều độ **8 trạm Supply** dùng mã trạng thái chuẩn viết hoa ở tầng dữ liệu (`DEMAND` → `IN_PROCESS` → `BLOCKED` [khóa kéo] → `HOLD` → `DONE` → `VERIFY` → `READY_ACCEPT` → `SHIPPED`), tách biệt hoàn toàn với nhãn hiển thị UI tiếng Việt (`Chờ Accept`, `Đã xuất xưởng`). Hỗ trợ WIP Limit chỉnh trực tiếp, kéo thả có khóa an toàn, chọn dải `Shift+Click`, thao tác hàng loạt, nút quay nhanh **← Tổng quan (`SYS-02`)** và đồng bộ `LIVE 15s` Zero-Reload.
+  - Bảng điều độ **8 trạm Supply** dùng mã trạng thái chuẩn viết hoa ở tầng dữ liệu (`DEMAND` → `IN_PROCESS` → `BLOCKED` [khóa kéo] → `HOLD` → `DONE` → `VERIFY` [đang kiểm định] → `READY_ACCEPT` [đã đạt `VERIFIED`, chờ Ron duyệt xuất xưởng] → `SHIPPED`), tách biệt hoàn toàn với nhãn hiển thị UI tiếng Việt (`Chờ Accept`, `Đã xuất xưởng`). Hỗ trợ WIP Limit chỉnh trực tiếp, kéo thả có khóa an toàn, chọn dải `Shift+Click`, thao tác hàng loạt, nút quay nhanh **← Tổng quan (`SYS-02`)** và đồng bộ `LIVE 15s` Zero-Reload.
   - **8 góc nhìn đa chiều:** Kanban · Tracker · Gantt (cuộn ngang chuẩn, khóa cột tên việc bên trái `sticky left-0 z-10`) · Issue · To-do Checklist · Timeline Mốc · Ma trận RACI · KPI Hiệu suất.
   - Thanh bộ lọc tự gập gọn vào nút **Bộ lọc ▾** trên điện thoại; tự lọc bỏ chuỗi rác `NONE`/`NULL` ở trường Blocker.
 - **`SYS-04` — Quản trị Tài sản (`M09AssetControl`):**
@@ -54,5 +54,5 @@
 
 ## 4. Quy chuẩn Dữ liệu, An toàn & Kiểm định
 - **Fallback dữ liệu trống/lỗi & Minh bạch phạm vi số đếm:** Mọi truy vấn API đều có trạng thái `loading`, hiển thị thông báo lỗi rõ ràng khi Bridge offline và không bao giờ suy diễn dữ liệu giả. Biểu đồ BI tại `SYS-02` hiển thị rõ phạm vi tập hoạt động so với tổng sổ `AIOS.db`.
-- **Không gian đường dẫn Bridge & Khóa File FCFS (B03):** Hỗ trợ giải phóng khóa có xác nhận tường minh từ Thuyền trưởng Ron (`force: true` gửi qua `/health/file-lock/release`) và ghi nhận trạng thái mới ngay sau thao tác. Định hướng pha kế tiếp gom toàn bộ endpoint ghi (`kill-switch`, `file-lock/release`) về nhánh `/control-tower/*` và giữ `/health/*` thuần chỉ đọc (có alias tương thích ngược).
+- **Không gian đường dẫn Bridge & Khóa File FCFS (B03):** Hỗ trợ giải phóng khóa có xác nhận tường minh từ Thuyền trưởng Ron (`force: true` kèm `actor: "RON_HUMAN_SOVEREIGN"`, `reason`, `released_at_utc` gửi qua `POST /health/file-lock/release`) và ghi nhận trạng thái mới ngay sau thao tác. Định hướng pha kế tiếp gom toàn bộ endpoint ghi (`kill-switch`, `file-lock/release`) về nhánh `/control-tower/*` và giữ `/health/*` thuần chỉ đọc (có alias tương thích ngược).
 - **Kiểm định chất lượng (CI & GP-07):** Mọi thay đổi bắt buộc vượt qua `tsc --noEmit` (0 lỗi), `vite build` (exit code 0), kiểm toán `egm_a2a_bridge.py engineer-audit` (PASS), và bàn giao Verifier độc lập (`CODEX_EXEC` / `KILO_EXEC`) trước khi chốt `VERIFIED`.

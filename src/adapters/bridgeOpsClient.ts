@@ -187,11 +187,22 @@ export async function postKillSwitch(enabled: boolean, reason: string): Promise<
   };
 }
 
-export async function postReleaseFileLock(filePath: string, ownerChatId = ''): Promise<{ ok: boolean; detail: string }> {
+export async function postReleaseFileLock(
+  filePath: string,
+  ownerChatId = '',
+  reason = 'SOVEREIGN_EMERGENCY_RELEASE_SYS05'
+): Promise<{ ok: boolean; detail: string }> {
   const res = await fetch('/health/file-lock/release', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ file_path: filePath, owner_chat_id: ownerChatId, force: true }),
+    body: JSON.stringify({
+      file_path: filePath,
+      owner_chat_id: ownerChatId,
+      force: true,
+      actor: 'RON_HUMAN_SOVEREIGN',
+      reason,
+      released_at_utc: new Date().toISOString(),
+    }),
   });
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   return {

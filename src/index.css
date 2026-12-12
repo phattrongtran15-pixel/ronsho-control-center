@@ -975,4 +975,57 @@ body {
   top: 36px;
 }
 
+/* ============================================================================
+   PRINT A4 STYLESHEET (PRJ-03 PDF Export · Zero-Iframe Native)
+   Hides global shell chrome & resets sticky/overflow clipping for multi-page A4
+   ============================================================================ */
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #FFFFFF !important;
+    color: #111114 !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+
+  .no-print,
+  header[data-testid="command-bar"],
+  nav[aria-label],
+  aside,
+  footer {
+    display: none !important;
+  }
+
+  main,
+  .print-only-root,
+  section[data-grid-band] {
+    display: block !important;
+    position: static !important;
+    overflow: visible !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #FFFFFF !important;
+  }
+
+  table {
+    page-break-inside: auto;
+  }
+  tr {
+    page-break-inside: avoid;
+    page-break-after: auto;
+  }
+}
+
 
