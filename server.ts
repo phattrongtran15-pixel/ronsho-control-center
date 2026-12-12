@@ -673,6 +673,129 @@ async function startServer() {
   });
 
   // =========================================================================
+  // 7B-0. READ-ONLY SYSTEM ARCHITECTURE GRAPH & ASSET INVENTORY (GĐ 3)
+  // Strictly reads local SSOT JSON files (docs/core_blocks_dependency_graph.json,
+  // governance/MASTER_ASSET_REGISTRY.json, governance/AI_INVENTORY.json, and
+  // capabilities/skills directory). Zero SQLite access, zero writes (CB-03/GP-04).
+  // =========================================================================
+  const SYSTEM_AIOS_ROOT = path.resolve(__dirname, '..', '..');
+
+  const safeReadJsonFile = (relPath: string): Record<string, any> | null => {
+    try {
+      const fullPath = path.join(SYSTEM_AIOS_ROOT, relPath);
+      if (!fs.existsSync(fullPath)) return null;
+      return JSON.parse(fs.readFileSync(fullPath, 'utf-8')) as Record<string, any>;
+    } catch {
+      return null;
+    }
+  };
+
+  const listPhysicalSkills = (): Array<{ name: string; hasSkillMd: boolean; path: string }> => {
+    try {
+      const skillsDir = path.join(SYSTEM_AIOS_ROOT, 'capabilities', 'skills');
+      if (!fs.existsSync(skillsDir)) return [];
+      return fs
+        .readdirSync(skillsDir, { withFileTypes: true })
+        .filter((d) => d.isDirectory() && !d.name.startsWith('.') && d.name !== '__pycache__')
+        .map((d) => ({
+          name: d.name,
+          hasSkillMd: fs.existsSync(path.join(skillsDir, d.name, 'SKILL.md')),
+          path: `capabilities/skills/${d.name}`,
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    } catch {
+      return [];
+    }
+  };
+
+  const countProductDirs = (): number => {
+    try {
+      const productsDir = path.join(SYSTEM_AIOS_ROOT, 'products');
+      if (!fs.existsSync(productsDir)) return 0;
+      return fs
+        .readdirSync(productsDir, { withFileTypes: true })
+        .filter((d) => d.isDirectory() && !d.name.startsWith('.')).length;
+    } catch {
+      return 0;
+    }
+  };
+
+  app.get('/api/system/architecture-graph', (_req, res) => {
+    const dep = safeReadJsonFile(path.join('docs', 'core_blocks_dependency_graph.json'));
+    const mar = safeReadJsonFile(path.join('governance', 'MASTER_ASSET_REGISTRY.json'));
+    const aiInv = safeReadJsonFile(path.join('governance', 'AI_INVENTORY.json'));
+    const skills = listPhysicalSkills();
+    const nodes = (dep?.nodes && typeof dep.nodes === 'object' ? dep.nodes : {}) as Record<
+      string,
+      { group?: string; label?: string; canonical_dir?: string; py_files?: number }
+    >;
+    const coreEntries = Object.entries(nodes).filter(([k]) => /^B\d{2}$/.test(k));
+    const corePyFiles = coreEntries.reduce((acc, [, v]) => acc + Number(v?.py_files ?? 0), 0);
+    const aiSurfaces = Array.isArray(aiInv?.ai_client_surfaces) ? aiInv.ai_client_surfaces.length : 0;
+
+    res.json({
+      ok: Boolean(dep),
+      generated_utc: String(dep?.generated_utc ?? new Date().toISOString()),
+      architecture_formula: String(dep?.architecture_formula ?? '3-2-4+1'),
+      source_of_truth: String(dep?.source_of_truth ?? 'docs/core_blocks_dependency_graph.json'),
+      nodes,
+      ast_edges: Array.isArray(dep?.ast_edges) ? dep.ast_edges : [],
+      sop_edges: Array.isArray(dep?.sop_edges) ? dep.sop_edges : [],
+      core_block_mutual_cycles: Array.isArray(dep?.core_block_mutual_cycles)
+        ? dep.core_block_mutual_cycles
+        : [],
+      live_inventory: {
+        core_modules: coreEntries.length || 10,
+        core_py_files: corePyFiles,
+        skills_ssot: Number(mar?.skills_ssot_check?.ssot_count ?? skills.length),
+        master_cards_total: Number(mar?.total_cards ?? 0),
+        master_cards_valid: Number(mar?.valid_cards ?? 0),
+        ai_surfaces: aiSurfaces,
+        products_count: countProductDirs(),
+      },
+    });
+  });
+
+  app.get('/api/system/asset-inventory', (_req, res) => {
+    const mar = safeReadJsonFile(path.join('governance', 'MASTER_ASSET_REGISTRY.json'));
+    const aiInv = safeReadJsonFile(path.join('governance', 'AI_INVENTORY.json'));
+    const skills = listPhysicalSkills();
+    const rawCards = Array.isArray(mar?.cards) ? mar.cards : [];
+    const cards = rawCards.map((c: Record<string, any>) => {
+      const cardMeta = (c?.card && typeof c.card === 'object' ? c.card : {}) as Record<string, any>;
+      return {
+        asset_id: String(c?.asset_id ?? cardMeta?.asset_id ?? 'UNKNOWN'),
+        slug: String(c?.slug ?? cardMeta?.slug ?? ''),
+        valid: Boolean(c?.valid),
+        errors: Array.isArray(c?.errors) ? c.errors.map(String) : [],
+        card_path: String(c?.card_path ?? ''),
+        domain: String(cardMeta?.domain ?? cardMeta?.category ?? 'SYSTEM'),
+        name: String(cardMeta?.name ?? cardMeta?.title ?? c?.slug ?? c?.asset_id ?? 'Asset'),
+        status: String(cardMeta?.status ?? (c?.valid ? 'VALID' : 'SCHEMA_ERR')),
+      };
+    });
+    const validCards = cards.filter((c: { valid: boolean }) => c.valid).length;
+    const rawSurfaces = Array.isArray(aiInv?.ai_client_surfaces) ? aiInv.ai_client_surfaces : [];
+    const aiSurfaces = rawSurfaces.map((s: Record<string, any>, idx: number) => ({
+      id: String(s?.id ?? s?.surface_id ?? `ai-${idx + 1}`),
+      name: String(s?.name ?? s?.display_name ?? s?.surface_id ?? `AI Surface ${idx + 1}`),
+      status: String(s?.status ?? 'ACTIVE'),
+    }));
+
+    res.json({
+      ok: Boolean(mar || skills.length > 0),
+      generated_at_utc: String(mar?.generated_at_utc ?? new Date().toISOString()),
+      total_cards: cards.length,
+      valid_cards: validCards,
+      invalid_cards: cards.length - validCards,
+      skills_ssot_check: mar?.skills_ssot_check ?? null,
+      cards,
+      skills,
+      ai_surfaces: aiSurfaces,
+    });
+  });
+
+  // =========================================================================
   // 7B-1. READ-ONLY FREE PROVIDERS 4-LIGHTS PROXY (B05_FREE_PROVIDERS_4LIGHTS_V1)
   // Strictly reads GET /health/free-providers-status from RON-SHO Bridge :8001.
   // Never calls external AI provider APIs directly; zero secrets handled here.

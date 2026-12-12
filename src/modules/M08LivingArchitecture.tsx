@@ -1,11 +1,17 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { AlertTriangle, Eye, Layers, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Eye, GitBranch, Layers, ShieldCheck } from 'lucide-react';
 import { useControlCenter } from '../state/ControlCenterContext';
+import { useAiosAdapter } from '../state/AiosAdapterContext';
 import { SystemThreeBandPage } from '../components/system/SystemThreeBandPage';
 import { ArchBootstrapPanel } from '../components/system/ArchBootstrapPanel';
+import {
+  filterBlockDependencies,
+  type ArchitectureGraphPayload,
+} from '../data/systemArchitectureInventory';
 
-type ArchTab = 'MODULES' | 'CONTRACTS' | 'INVENTORY' | 'BOOTSTRAP';
+type ArchTab = 'MODULES' | 'GRAPH' | 'CONTRACTS' | 'INVENTORY' | 'BOOTSTRAP';
+type GraphEdgeMode = 'AST' | 'SOP';
 type CoreGroup = 'CORE' | 'SUPERVISOR' | 'FUNCTIONAL' | 'INDEPENDENT';
 
 interface Gen2ModuleSpec {
@@ -107,16 +113,6 @@ const GEN2_CONTRACT_BASELINES = [
   { code: 'POL-TOPOLOGY-01', scope: '7+1 & Single Vault', rule: 'Chủ quyền RON_HUMAN_SOVEREIGN · Single-Owner A2A tại B06' },
 ];
 
-const GEN2_INVENTORY = [
-  { area: 'Core Modules (3-2-4+1)', metric: '10 modules (105 .py)', status: 'LIVE_VERIFIED' },
-  { area: 'Runtime & Bridge :8001', metric: '560 .py', status: 'LIVE_VERIFIED' },
-  { area: 'Capabilities & Skills', metric: '79 skills (960 .py)', status: 'LIVE_VERIFIED' },
-  { area: 'Registered Services', metric: '11 services', status: 'LIVE_VERIFIED' },
-  { area: 'Products', metric: '6 projects', status: 'LIVE_VERIFIED' },
-  { area: 'Tests (GP-04)', metric: '96 test_*.py', status: 'LIVE_VERIFIED' },
-  { area: 'Agent Rules & Docs', metric: '9 .md rules · 14 docs', status: 'LIVE_VERIFIED' },
-];
-
 const GEN2_SSOT_FILES = [
   'governance/SYSTEM_LAW.yaml',
   'governance/CONTRACT_BASELINE.yaml',
@@ -125,9 +121,34 @@ const GEN2_SSOT_FILES = [
 ];
 
 export const M08LivingArchitecture: React.FC = () => {
-  const { snapshot, selectEntity } = useControlCenter();
+  const { snapshot, selectEntity, navigate } = useControlCenter();
+  const { config } = useAiosAdapter();
   const [activeTab, setActiveTab] = useState<ArchTab>('MODULES');
-  const blocks = snapshot.blocks;
+  const [graphData, setGraphData] = useState<ArchitectureGraphPayload | null>(null);
+  const [selectedGraphBlock, setSelectedGraphBlock] = useState<string>('ALL');
+  const [edgeMode, setEdgeMode] = useState<GraphEdgeMode>('AST');
+  const blocks = snapshot.blocks ?? [];
+
+  useEffect(() => {
+    let active = true;
+    if (config.mode === 'MOCK') {
+      setGraphData(null);
+      return;
+    }
+    fetch('/api/system/architecture-graph')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: ArchitectureGraphPayload | null) => {
+        if (active && data?.ok) {
+          setGraphData(data);
+        }
+      })
+      .catch(() => {
+        // Fallback cleanly when local Express endpoint is unavailable
+      });
+    return () => {
+      active = false;
+    };
+  }, [config.mode]);
 
   const matchCount = blocks.filter((b) => b.comparison === 'MATCH_PREFIX').length;
   const issueBlocks = useMemo(
@@ -151,17 +172,95 @@ export const M08LivingArchitecture: React.FC = () => {
     [blocks]
   );
 
+  const graphNodeIds = useMemo(() => {
+    if (!graphData?.nodes) return Object.keys(GEN2_MODULES);
+    return Object.keys(graphData.nodes);
+  }, [graphData]);
+
+  const blockDeps = useMemo(
+    () => filterBlockDependencies(graphData, selectedGraphBlock),
+    [graphData, selectedGraphBlock]
+  );
+
+  const liveInventoryRows = useMemo(() => {
+    const totalCorePy =
+      graphData?.live_inventory?.core_py_files ??
+      blocks.reduce((acc, b) => acc + (b.pythonFiles || 0), 0);
+    const liveCoreModules = graphData?.live_inventory?.core_modules ?? blocks.length;
+    const liveSkills =
+      graphData?.live_inventory?.skills_ssot ?? snapshot.counts?.skillCardsPhysical ?? 0;
+    const fallbackAssetsLen = snapshot.assets?.length ?? 0;
+    const liveMasterTotal = graphData?.live_inventory?.master_cards_total ?? fallbackAssetsLen;
+    const liveMasterValid = graphData?.live_inventory?.master_cards_valid ?? fallbackAssetsLen;
+    const liveAiSurfaces = graphData?.live_inventory?.ai_surfaces ?? snapshot.sessions?.length ?? 0;
+    const fallbackProjectsLen = (snapshot as { projects?: unknown[] }).projects?.length ?? 0;
+    const liveProducts = graphData?.live_inventory?.products_count ?? fallbackProjectsLen;
+    const servicesCount = snapshot.services?.length ?? 0;
+    const graphNodesCount = graphData?.nodes ? Object.keys(graphData.nodes).length : 0;
+    const astEdgesCount = graphData?.ast_edges?.length ?? 0;
+    const sopEdgesCount = graphData?.sop_edges?.length ?? 0;
+    const mutualCyclesCount = graphData?.core_block_mutual_cycles?.length ?? 0;
+
+    return [
+      {
+        area: 'Core Modules (3-2-4+1)',
+        metric: `${liveCoreModules} modules (${totalCorePy} .py)`,
+        source: graphData ? 'core_blocks_dependency_graph.json' : 'snapshot.blocks',
+        status: issueBlocks.length === 0 ? 'LIVE_SYNCED' : `${issueBlocks.length}_DRIFT`,
+      },
+      {
+        area: 'Đồ thị Phụ thuộc (AST / SOP)',
+        metric: graphData
+          ? `${graphNodesCount} nodes · ${astEdgesCount} AST · ${sopEdgesCount} SOP`
+          : 'Chế độ snapshot (chưa tải đồ thị)',
+        source: 'docs/core_blocks_dependency_graph.json',
+        status:
+          graphData && mutualCyclesCount === 0
+            ? 'ZERO_CYCLES'
+            : graphData
+              ? `${mutualCyclesCount}_CYCLES`
+              : 'MOCK',
+      },
+      {
+        area: 'Registered Services (Live)',
+        metric: `${servicesCount} services`,
+        source: 'snapshot.services',
+        status: 'LIVE_SYNCED',
+      },
+      {
+        area: 'Capabilities & Skills SSOT',
+        metric: `${liveSkills} skills`,
+        source: 'capabilities/skills',
+        status: 'LIVE_SYNCED',
+      },
+      {
+        area: 'Master Asset Registry',
+        metric: `${liveMasterValid}/${liveMasterTotal} cards hợp lệ`,
+        source: 'governance/MASTER_ASSET_REGISTRY.json',
+        status: liveMasterValid === liveMasterTotal ? 'ALL_VALID' : `${liveMasterTotal - liveMasterValid}_SCHEMA_ERR`,
+      },
+      {
+        area: 'AI Surfaces & Products',
+        metric: `${liveAiSurfaces} AI surfaces · ${liveProducts} products`,
+        source: 'governance/AI_INVENTORY.json + products/',
+        status: 'LIVE_SYNCED',
+      },
+    ];
+  }, [graphData, blocks, snapshot, issueBlocks.length]);
+
+  const cycleCount = graphData?.core_block_mutual_cycles?.length ?? 0;
+
   return (
     <SystemThreeBandPage
       testId="module-m08-architecture"
       code="SYS-06"
       topModel="System"
       title="Master Architecture"
-      subtitle="Kiến trúc Gen-2 (7+1 & Single Vault · POL-TOPOLOGY-01), 10 Core Modules (3-2-4+1), 12 Contract Baselines và Single-Owner A2A tại B06."
+      subtitle="Kiến trúc Gen-2 (7+1 & Single Vault · POL-TOPOLOGY-01), 10 Core Modules (3-2-4+1), Đồ thị phụ thuộc AST/SOP và 12 Contract Baselines."
       kpis={[
         {
           label: 'Topology Gen-2',
-          value: '7+1 Vault',
+          value: graphData?.architecture_formula || '7+1 Vault',
           tone: 'nominal',
           hint: 'POL-TOPOLOGY-01 · 12 CB',
         },
@@ -172,16 +271,23 @@ export const M08LivingArchitecture: React.FC = () => {
           hint: '3 CORE · 2 SUP · 4 FUNC · +1 B07',
         },
         {
-          label: 'Lệch / Thiếu Hợp đồng',
-          value: issueBlocks.length,
-          tone: issueBlocks.length > 0 ? 'critical' : 'nominal',
-          hint: issueBlocks.length === 0 ? 'Khớp 100% hợp đồng' : 'Cần kiểm tra drift',
+          label: 'Lệch / Vòng lặp',
+          value: issueBlocks.length + cycleCount,
+          tone: issueBlocks.length + cycleCount > 0 ? 'critical' : 'nominal',
+          hint:
+            issueBlocks.length === 0 && cycleCount === 0
+              ? '0 Drift · 0 Mutual Cycles'
+              : `${issueBlocks.length} drift · ${cycleCount} cycles`,
         },
         {
-          label: 'Single-Owner A2A',
-          value: 'B06',
+          label: 'Đồ thị AST / SOP',
+          value: graphData
+            ? `${graphData.ast_edges.length}/${graphData.sop_edges.length}`
+            : 'B06 A2A',
           tone: 'nominal',
-          hint: 'Adapter: runtime/bridge/:8001',
+          hint: graphData
+            ? `${Object.keys(graphData.nodes).length} nodes phụ thuộc thật`
+            : 'Single-Owner A2A tại B06',
         },
       ]}
       radarChart={
@@ -262,7 +368,7 @@ export const M08LivingArchitecture: React.FC = () => {
               </div>
             </div>
             <div className="rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-hairline)] px-3 py-2 flex items-center gap-2">
-              <Layers className="w-4 h-4 text-[#d97706] shrink-0" />
+              <GitBranch className="w-4 h-4 text-[#d97706] shrink-0" />
               <div className="min-w-0">
                 <div className="font-semibold text-[var(--text-primary)] truncate">
                   Git Head · Snapshot
@@ -314,9 +420,15 @@ export const M08LivingArchitecture: React.FC = () => {
       }
       detailTitle="Sổ Kiến trúc Gen-2 Chi tiết"
       detailActions={
-        <div className="inline-flex rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5 text-[11.5px]">
+        <div
+          role="tablist"
+          aria-label="Phân khu Kiến trúc Gen-2"
+          className="inline-flex flex-wrap rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5 text-[11.5px]"
+        >
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === 'MODULES'}
             onClick={() => setActiveTab('MODULES')}
             className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
               activeTab === 'MODULES'
@@ -328,6 +440,21 @@ export const M08LivingArchitecture: React.FC = () => {
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === 'GRAPH'}
+            onClick={() => setActiveTab('GRAPH')}
+            className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+              activeTab === 'GRAPH'
+                ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            Đồ thị Phụ thuộc
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'CONTRACTS'}
             onClick={() => setActiveTab('CONTRACTS')}
             className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
               activeTab === 'CONTRACTS'
@@ -339,6 +466,8 @@ export const M08LivingArchitecture: React.FC = () => {
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === 'INVENTORY'}
             onClick={() => setActiveTab('INVENTORY')}
             className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
               activeTab === 'INVENTORY'
@@ -346,10 +475,12 @@ export const M08LivingArchitecture: React.FC = () => {
                 : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
-            Kiểm kê & SSOT
+            Kiểm kê Động & SSOT
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === 'BOOTSTRAP'}
             onClick={() => setActiveTab('BOOTSTRAP')}
             className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
               activeTab === 'BOOTSTRAP'
@@ -364,6 +495,148 @@ export const M08LivingArchitecture: React.FC = () => {
       detailContent={
         activeTab === 'BOOTSTRAP' ? (
           <ArchBootstrapPanel />
+        ) : activeTab === 'GRAPH' ? (
+          <div className="h-[380px] overflow-auto pr-1 space-y-3">
+            {!graphData ? (
+              <div className="py-12 text-center text-[12.5px] text-[var(--text-muted)]">
+                {config.mode === 'MOCK'
+                  ? 'Đồ thị phụ thuộc AST/SOP tải trực tiếp từ docs/core_blocks_dependency_graph.json ở chế độ LIVE.'
+                  : 'Đang tải đồ thị phụ thuộc AST/SOP...'}
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-hairline)]">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      aria-pressed={selectedGraphBlock === 'ALL'}
+                      onClick={() => setSelectedGraphBlock('ALL')}
+                      className={`px-2 py-0.5 rounded font-mono-tech text-[11px] cursor-pointer border ${
+                        selectedGraphBlock === 'ALL'
+                          ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--accent-kicker)] font-semibold'
+                          : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-muted)]'
+                      }`}
+                    >
+                      TẤT CẢ ({graphNodeIds.length})
+                    </button>
+                    {graphNodeIds.map((nid) => (
+                      <button
+                        key={nid}
+                        type="button"
+                        aria-pressed={selectedGraphBlock === nid}
+                        onClick={() => setSelectedGraphBlock(nid)}
+                        className={`px-2 py-0.5 rounded font-mono-tech text-[11px] cursor-pointer border ${
+                          selectedGraphBlock === nid
+                            ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--accent-kicker)] font-semibold'
+                            : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {nid}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="inline-flex rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5 text-[11px]">
+                    <button
+                      type="button"
+                      aria-pressed={edgeMode === 'AST'}
+                      onClick={() => setEdgeMode('AST')}
+                      className={`px-2 py-0.5 rounded cursor-pointer ${
+                        edgeMode === 'AST'
+                          ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold'
+                          : 'text-[var(--text-muted)]'
+                      }`}
+                    >
+                      AST Imports ({graphData.ast_edges.length})
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={edgeMode === 'SOP'}
+                      onClick={() => setEdgeMode('SOP')}
+                      className={`px-2 py-0.5 rounded cursor-pointer ${
+                        edgeMode === 'SOP'
+                          ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold'
+                          : 'text-[var(--text-muted)]'
+                      }`}
+                    >
+                      SOP Flows ({graphData.sop_edges.length})
+                    </button>
+                  </div>
+                </div>
+
+                {edgeMode === 'AST' ? (
+                  <div className="space-y-3">
+                    {selectedGraphBlock !== 'ALL' && blockDeps.incomingAst.length > 0 && (
+                      <div>
+                        <div className="text-[11px] font-semibold uppercase text-[var(--text-muted)] mb-1.5">
+                          Gọi vào {selectedGraphBlock} ({blockDeps.incomingAst.length} cạnh AST)
+                        </div>
+                        <div className="space-y-1.5">
+                          {blockDeps.incomingAst.map((e) => (
+                            <div
+                              key={`in-${e.source}-${e.target}`}
+                              className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-[12px] flex items-center justify-between gap-3"
+                            >
+                              <span className="font-mono-tech text-[11.5px] font-semibold text-[var(--text-primary)]">
+                                {e.source} → {e.target}
+                              </span>
+                              <span className="font-mono-tech text-[11px] text-[var(--accent-kicker)]">
+                                {e.count} imports
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    <div>
+                      <div className="text-[11px] font-semibold uppercase text-[var(--text-muted)] mb-1.5">
+                        {selectedGraphBlock === 'ALL'
+                          ? `Toàn bộ Cạnh Phụ thuộc AST (${blockDeps.outgoingAst.length})`
+                          : `${selectedGraphBlock} phụ thuộc ra ngoài (${blockDeps.outgoingAst.length} cạnh AST)`}
+                      </div>
+                      <table className="w-full text-left border-collapse text-[12px]">
+                        <thead className="sticky top-0 z-10 bg-[var(--bg-surface)]">
+                          <tr className="border-b border-[var(--border-hairline)] text-[10.5px] text-[var(--text-muted)] uppercase">
+                            <th className="py-1.5 pr-3">Nguồn → Đích</th>
+                            <th className="py-1.5 pr-3">Số Import</th>
+                            <th className="py-1.5">Tệp mẫu</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[var(--border-hairline)]">
+                          {blockDeps.outgoingAst.map((e) => (
+                            <tr key={`out-${e.source}-${e.target}`} className="hover:bg-[var(--bg-hover)]">
+                              <td className="py-1.5 pr-3 font-mono-tech text-[11.5px] font-semibold text-[var(--accent-kicker)] whitespace-nowrap">
+                                {e.source} → {e.target}
+                              </td>
+                              <td className="py-1.5 pr-3 font-mono-tech text-[11.5px]">{e.count}</td>
+                              <td className="py-1.5 font-mono-tech text-[10.5px] text-[var(--text-muted)] truncate max-w-[360px]">
+                                {(e.sample_files ?? []).slice(0, 2).join(', ') || '—'}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {[...blockDeps.incomingSop, ...blockDeps.outgoingSop].map((e) => (
+                      <div
+                        key={`sop-${e.source}-${e.target}`}
+                        className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 flex items-center justify-between gap-3 text-[12px]"
+                      >
+                        <span className="font-mono-tech text-[11.5px] font-semibold text-[var(--accent-kicker)]">
+                          {e.source} → {e.target}
+                        </span>
+                        <span className="font-mono-tech text-[11px] text-[var(--text-secondary)]">
+                          {e.sops.join(', ')}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
         ) : activeTab === 'MODULES' ? (
           <div className="h-[380px] overflow-auto pr-1">
             <table className="w-full text-left border-collapse text-[12.5px]">
@@ -450,23 +723,40 @@ export const M08LivingArchitecture: React.FC = () => {
           </div>
         ) : (
           <div className="h-[380px] overflow-auto pr-1 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[11.5px] text-[var(--text-muted)]">
+                Số liệu kiểm kê động (F33). Danh bạ chi tiết Skills/Services nằm tại SYS-03 Asset Control.
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('M09_ASSET')}
+                className="text-[11.5px] font-semibold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 shrink-0 cursor-pointer"
+              >
+                <span>Mở Kho Tài sản SYS-03</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-[12.5px]">
                 <thead className="sticky top-0 z-10 bg-[var(--bg-surface)] shadow-[0_1px_0_0_var(--border-hairline)]">
                   <tr className="border-b border-[var(--border-hairline)] text-[11px] text-[var(--text-muted)] uppercase">
                     <th className="py-2 pr-3">Phân vùng Hệ thống</th>
-                    <th className="py-2 pr-3">Quy mô kiểm kê Gen-2</th>
+                    <th className="py-2 pr-3">Số liệu Kiểm kê Động</th>
+                    <th className="py-2 pr-3">Nguồn SSOT</th>
                     <th className="py-2">Trạng thái</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-hairline)]">
-                  {GEN2_INVENTORY.map((row) => (
+                  {liveInventoryRows.map((row) => (
                     <tr key={row.area} className="hover:bg-[var(--bg-hover)] transition-colors">
                       <td className="py-2 pr-3 font-medium text-[var(--text-primary)]">
                         {row.area}
                       </td>
                       <td className="py-2 pr-3 font-mono-tech text-[11.5px] text-[var(--text-secondary)]">
                         {row.metric}
+                      </td>
+                      <td className="py-2 pr-3 font-mono-tech text-[10.5px] text-[var(--text-muted)]">
+                        {row.source}
                       </td>
                       <td className="py-2 font-mono-tech text-[11px] text-[var(--accent-kicker)] font-semibold">
                         {row.status}
