@@ -28,12 +28,12 @@
   --hud-bracket: rgba(17, 17, 20, 0.55);
   --watermark-color: rgba(17, 17, 20, 0.045);
 
-  /* Accent & Bento Palette Defaults (Obsidian Signal) */
-  --accent-primary: #F97316;
-  --accent-primary-ink: #08080A;
-  --accent-kicker: #EA580C;
-  --accent-orange: #F97316;
-  --accent-orange-bright: #FB923C;
+  /* Accent & Bento Palette Defaults (Obsidian Signal — Light WCAG AA >= 4.5:1) */
+  --accent-primary: #C2410C;
+  --accent-primary-ink: #FFFFFF;
+  --accent-kicker: #9A3412;
+  --accent-orange: #C2410C;
+  --accent-orange-bright: #EA580C;
   --bento-ivory-bg: #111114;
   --bento-ivory-ink: #FAFAF8;
   --bento-charcoal-bg: #FFFFFF;
@@ -150,7 +150,10 @@
   --accent-orange: #F97316;
 }
 :root:not(.dark)[data-palette="obsidian-signal"] {
-  --accent-kicker: #EA580C;
+  --accent-primary: #C2410C;
+  --accent-primary-ink: #FFFFFF;
+  --accent-kicker: #9A3412;
+  --accent-orange: #C2410C;
 }
 
 /* 2. Swiss Monochrome (Pure Black/White + Graphite + Minimal Crimson) */
@@ -376,6 +379,20 @@
   --space-card: 12px;
   --space-gap: 10px;
   --row-height: 36px;
+}
+
+/* WCAG 2.2 Touch Target Floor (>= 44px on mobile / coarse touch devices) */
+@media (pointer: coarse), (max-width: 767px) {
+  :root,
+  [data-density="compact"] {
+    --row-height: 44px;
+  }
+  button:not([data-compact-touch="true"]),
+  select,
+  input[type="search"],
+  input[type="text"] {
+    min-height: 36px;
+  }
 }
 
 [data-density="comfortable"] {

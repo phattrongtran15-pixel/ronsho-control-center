@@ -1,36 +1,44 @@
-# DESIGN_SYSTEM.md — Precision in Motion (v0.1-candidate)
+# DESIGN_SYSTEM.md — Precision in Motion (v3.0 — Unified Native System)
 
-## 1. Creative Direction
-- **Concept**: `PRECISION IN MOTION`
-- **Aesthetic**: `Swiss High-Contrast × Industrial Editorial × Sovereign Command`
-- **Brand Personality**: Điềm tĩnh khi quan sát · Chính xác khi xác minh · Quyết đoán khi đủ điều kiện.
+## 1. Creative Direction & Ngôn ngữ Thiết kế
+- **Concept:** `PRECISION IN MOTION`
+- **Aesthetic:** `Swiss High-Contrast × Industrial Editorial × Sovereign Command`
+- **Tính cách giao diện:** Điềm tĩnh khi quan sát · Chính xác khi xác minh · Quyết đoán khi đủ điều kiện.
+- **Nguyên tắc thống nhất 100%:** Toàn bộ 11 trang (0% iframe) dùng chung 1 bộ biến CSS (`--bg-canvas`, `--bg-surface`, `--bg-elevated`, `--border-hairline`, `--text-primary`, `--accent-primary`, `--accent-kicker`), hỗ trợ đồng bộ 2 chế độ **Dark / Light** và **9 bảng màu**.
 
-## 2. Logo Geometry (RON AIOS Vector Mark)
-- Vòng tròn 2 cung đối xứng có 2 khoảng ngắt sạch tại vị trí 12 giờ và 6 giờ (`strokeWidth: 2.4` trên `viewBox="0 0 36 36"`).
-- Điểm tròn trung tâm (`cx=18, cy=18, r=3.2`).
-- Tam giác định hướng màu Signal Orange (`#FF790F`) đặt tại vị trí 12 giờ (`points="18,1.5 21.4,7.4 14.6,7.4"`).
-- Wordmark phân biệt rõ **RON-SHO CONTROL** (ứng dụng điều hành) và **RON AIOS** (nền tảng lõi).
+## 2. Hệ màu Chuẩn & Tương phản WCAG AA (>= 4.5:1)
+- **Dark Theme (Obsidian High-Contrast — Mặc định):**
+  - Canvas `#08080A`, Surface `#111115`, Elevated `#19191F`, Hairline Border `#26262E`, Strong Border `#3E3E4A`.
+  - Primary Text `#FAFAF8`, Secondary `#D0D0C8`, Muted `#9A9A92`.
+  - Brand Orange Token (`--accent-primary`): `#F97316` · Kicker (`--accent-kicker`): `#FB923C` · Ink (`--accent-primary-ink`): `#08080A`.
+- **Light Theme (Swiss Editorial Paper):**
+  - Canvas `#F6F6F2`, Surface `#FFFFFF`, Elevated `#ECECE6`, Hairline Border `#D4D4CE`, Strong Border `#A6A69E`.
+  - Primary Text `#111114`, Secondary `#3F3F46`, Muted `#63636D`.
+  - Brand Orange Token (`--accent-primary`): `#C2410C` · Kicker (`--accent-kicker`): `#9A3412` · Ink (`--accent-primary-ink`): `#FFFFFF` (độ tương phản trên `#F6F6F2` đạt `~5.1:1` và trên `#FFFFFF` đạt `~5.5:1`, vượt chuẩn WCAG AA `4.5:1`).
+- **Biểu đồ & Tooltip:** Toàn bộ Tooltip và Label trên biểu đồ Recharts bắt buộc dùng biến CSS (`var(--bg-surface)`, `var(--border-strong)`, `var(--text-primary)`, `var(--text-secondary)`) — cấm gắn mã màu nền/chữ cứng.
+- **Icon SVG:** Mọi icon vector sử dụng `currentColor` để tự thích ứng theo Dark/Light và bảng màu.
 
-## 3. Hệ màu kế thừa Forest – Paper – Rust
-- **Dark Theme (Obsidian High-Contrast — Mặc định)**:
-  - Canvas `#080A09`, Surface `#101211`, Elevated `#1A1C1A`, Hairline Border `#30332E`
-  - Primary Text `#F3EEDF` (Ivory Paper), Secondary Text `#A8ACA3`, Muted `#82877D`
-  - Signal Orange `#FF790F` (dùng có chủ đích cho điểm nhấn thương hiệu & ưu tiên chú ý)
-  - Forest Green `#164E3F`, Soft Mint `#87C9AB`
-- **Light Theme (Ivory Paper Swiss Print)**:
-  - Canvas `#F3EEDF`, Surface `#FAF7EE`, Elevated `#FFFFFF`, Border `#D4CEBE`
-  - Primary Text `#080A09`, Secondary Text `#494E45`, Accent Orange `#D95F02`, Forest `#164E3F`
-- **Nguyên tắc trạng thái**: Không bao giờ truyền đạt trạng thái chỉ bằng màu sắc; luôn ghép icon ngữ nghĩa + nhãn văn bản rõ ràng (`StatusIndicator`).
+## 3. Typography & Numerical System
+- **UI & Display Sans:** `Plus Jakarta Sans` (400, 500, 600, 700) — hỗ trợ trọn vẹn dấu tiếng Việt.
+- **Technical Monospace:** `JetBrains Mono` (400, 500, 600) — áp dụng `tabular-nums` cho toàn bộ số KPI, mã Work ID, SHA-256, thời gian và độ trễ.
 
-## 4. Typography & Numerical System (Hỗ trợ đầy đủ tiếng Việt)
-- **Display / Condensed**: `Barlow Condensed` (600, 700) — Hero Editorial (`36–68px`), Page Title (`28–40px`), KPI (`32–46px`).
-- **UI & Body Sans**: `Plus Jakarta Sans` (400, 500, 600, 700) — Body (`14–16px`, line-height `1.5`), Grid/Nav/Inspector (`13–15px`).
-- **Technical Monospace**: `JetBrains Mono` (400, 500, 600) — IDs, SHA-256, routes, timestamps (`12–13px`), bắt buộc `font-variant-numeric: tabular-nums`.
-- **Sàn cỡ chữ bắt buộc**: Không sử dụng cỡ chữ dưới `12px` cho nội dung kỹ thuật và không dùng `transform: scale()` để thu nhỏ toàn ứng dụng.
+## 4. Thang Breakpoint Responsive & Quy chuẩn Mobile
+- **Breakpoints chuẩn Tailwind:**
+  - `sm`: `640px` (Mobile ngang / Phablet)
+  - `md`: `768px` (Tablet / Cửa sổ chia cột)
+  - `lg`: `1024px` (Desktop chuẩn — kích hoạt khóa chiều cao lưới 1 hàng `96px` KPI và `288px` Radar)
+  - `xl`: `1280px` (Desktop rộng)
+  - `2xl`: `1536px` (Màn hình siêu rộng — gắn cố định Right Inspector Panel)
+- **Quy chuẩn không cắt/đè nội dung:**
+  - Dưới `1024px` (`< lg`): dải KPI (Band 3) và dải Biểu đồ (Band 4) tự động giãn chiều cao (`height: auto`), tuyệt đối không ép chiều cao cố định 1 hàng.
+  - Bảng rộng & Biểu đồ Gantt bắt buộc bọc trong khung cuộn ngang (`overflow-auto`) với cột tên đầu việc khóa cứng bên trái (`sticky left-0`).
+  - Bộ lọc phức tạp trên điện thoại (`< 768px`) gập gọn vào nút **Bộ lọc ▾**; dải lọc ngang (10 AI) cuộn ngang mượt 1 dòng (`snap-rail`).
 
-## 5. Adaptive Density & Spacing Scale
-- Thang khoảng cách cơ sở: `4, 8, 12, 16, 20, 24, 32, 48px`.
-- 3 chế độ mật độ:
-  - `Compact`: `--space-panel: 12px`, `--space-card: 12px`, `--row-height: 36px` (giảm padding, giữ nguyên sàn chữ đọc được).
-  - `Comfortable`: `--space-panel: 20px`, `--space-card: 16px`, `--row-height: 44px`.
-  - `Presentation`: `--space-panel: 28px`, `--space-card: 24px`, `--row-height: 52px`.
+## 5. Mật độ, Vùng chạm Cảm ứng & Khả năng Tiếp cận (Accessibility)
+- **3 chế độ mật độ trên Desktop:**
+  - `Compact`: `--space-panel: 14px`, `--space-card: 12px`, `--row-height: 36px`.
+  - `Comfortable` (Mặc định): `--space-panel: 24px`, `--space-card: 18px`, `--row-height: 44px`.
+  - `Presentation`: `--space-panel: 30px`, `--space-card: 24px`, `--row-height: 52px`.
+- **Sàn vùng chạm cảm ứng bắt buộc (`>= 44px`):** Trên thiết bị cảm ứng (`pointer: coarse`) hoặc màn hình điện thoại (`max-width: 767px`), hệ thống tự động nâng `--row-height` tối thiểu lên `44px` ngay cả khi đang chọn `Compact` để đạt chuẩn WCAG 2.2.
+- **Focus bàn phím (`:focus-visible`):** Mọi nút, liên kết, ô nhập liệu và dòng tương tác đều có vòng nét `2px solid var(--accent-primary)` với `outline-offset: 2px`.
+- **Trạng thái & ARIA:** Không truyền đạt trạng thái chỉ bằng màu sắc (luôn đi kèm icon + nhãn chữ); các vùng thông báo động và chỉ báo trạng thái sử dụng `role="status"` và `aria-live="polite"`.

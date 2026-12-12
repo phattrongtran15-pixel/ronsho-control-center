@@ -10,7 +10,6 @@ import {
   Presentation,
   Printer,
   Smartphone,
-  XCircle,
 } from 'lucide-react';
 import {
   buildReportCsv,
@@ -156,13 +155,6 @@ export const M11ReportStudio: React.FC = () => {
               value: snapshot.meta.dataMode,
               sublabel: `${shortHash(snapshot.meta.gitHead, 10)} · ${capturedVn}`,
               tone: 'neutral',
-            },
-            {
-              id: 'not-impl',
-              label: 'NOT_IMPL',
-              value: 4,
-              sublabel: 'XLSX · PPTX · DOCX · Voice',
-              tone: 'warn',
             },
           ]}
         />
@@ -311,15 +303,6 @@ export const M11ReportStudio: React.FC = () => {
                 <span>{lastExportMsg}</span>
               </div>
             )}
-
-            <div className="pt-2 border-t border-[var(--border-hairline)] flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[var(--text-muted)]">
-              {['XLSX', 'PPTX', 'DOCX', 'Voice'].map((fmt) => (
-                <span key={fmt} className="inline-flex items-center gap-1">
-                  <XCircle className="w-3 h-3" />
-                  <span>{fmt}: NOT_IMPL</span>
-                </span>
-              ))}
-            </div>
           </div>
         </aside>
 
