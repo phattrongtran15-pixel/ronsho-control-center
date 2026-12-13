@@ -91,3 +91,14 @@ export function entityTypeBadge(code: string): { cls: string; code: string } {
     default: return { cls: 'bg-slate-700/60 text-slate-300 border-slate-600/60', code: c };
   }
 }
+
+export function stateBadge(state: string): { cls: string; label: string } {
+  switch ((state || '').toUpperCase()) {
+    case 'LIVE_VERIFIED': case 'ACCEPTED': return { cls: 'border-teal-400/50 bg-teal-500/15 text-teal-200', label: 'Đã kiểm chứng' };
+    case 'ACTIVE': return { cls: 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300', label: 'Đang chạy' };
+    case 'ACTIVE_UNVERIFIED': return { cls: 'border-amber-500/45 bg-amber-500/15 text-amber-200', label: 'Chưa kiểm chứng' };
+    case 'HOLD': case 'BLOCKED': case 'NEEDS_TRIAGE': return { cls: 'border-rose-500/45 bg-rose-500/15 text-rose-300', label: 'Tạm khóa (HOLD)' };
+    case 'ROLLED_BACK': case 'RETIRED': return { cls: 'border-slate-600 bg-slate-800 text-slate-400', label: 'Đã thu hồi' };
+    default: return { cls: 'border-slate-600 bg-slate-800 text-slate-300', label: state || '—' };
+  }
+}

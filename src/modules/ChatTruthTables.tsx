@@ -3,6 +3,7 @@ import {
   type SubTab,
   dominoBadge,
   entityTypeBadge,
+  stateBadge,
   fmtNum,
   formatDateAndAge,
   parseModelMeta,
@@ -105,9 +106,8 @@ export const ChatTruthTables: React.FC<Props> = ({ tab, streamView, items, onOpe
             <th className="py-2 px-2">Trạng thái hiện tại</th>
             <th className="py-2 px-2 text-center">Hội tụ lưới</th>
             <th className="py-2 px-2">Work ID (SYS-02) &amp; AI</th>
-            <th className="py-2 px-2">Cập nhật gần nhất</th>
             <th className="py-2 px-2">Tương tác Domino</th>
-            <th className="py-2 pl-2 text-right">Lịch sử</th>
+            <th className="py-2 pl-2 text-right">Hoạt động</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-800/70">
@@ -143,7 +143,7 @@ export const ChatTruthTables: React.FC<Props> = ({ tab, streamView, items, onOpe
                   })()}
                 </td>
                 <td className="py-2.5 px-2 whitespace-nowrap">
-                  <span className="rounded border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-300">{String(r.current_state)}</span>
+                  {(() => { const sb = stateBadge(String(r.current_state || '')); return <span className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${sb.cls}`} title={String(r.current_state)}>{sb.label}</span>; })()}
                 </td>
                 <td className="py-2.5 px-2 text-center whitespace-nowrap">
                   <span className="rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-200">×{fmtNum(r.convergence_score)}</span>
@@ -156,19 +156,16 @@ export const ChatTruthTables: React.FC<Props> = ({ tab, streamView, items, onOpe
                     </div>
                   ) : <span className="text-[11px] text-slate-500">{String(r.actor_id)}</span>}
                 </td>
-                <td className="py-2.5 px-2 whitespace-nowrap">
-                  <div className="font-mono text-[11px] text-slate-300">{dateStr}</div>
-                  <div className="text-[10px] text-sky-300">{ageStr}</div>
-                </td>
                 <td className="py-2.5 px-2">
                   <div className="flex flex-wrap gap-1">
-                    {peers.length ? peers.slice(0, 4).map((p) => (
+                    {peers.length ? peers.slice(0, 3).map((p) => (
                       <span key={p} className="rounded border border-violet-500/30 bg-violet-500/10 px-1.5 py-0.5 font-mono text-[10px] text-violet-200">{p}</span>
                     )) : <span className="text-slate-600">—</span>}
                   </div>
                 </td>
-                <td className="py-2.5 pl-2 text-right font-mono text-slate-300 whitespace-nowrap">
-                  {fmtNum(r.total_cards)} thẻ <span className="text-slate-500">({fmtNum(r.superseded_count)} cũ)</span>
+                <td className="py-2.5 pl-2 text-right whitespace-nowrap">
+                  <div className="font-mono text-[11px] text-slate-200">{fmtNum(r.total_cards)} thẻ <span className="text-sky-300">· {ageStr}</span></div>
+                  <div className="text-[10px] text-slate-500">{dateStr} ({fmtNum(r.superseded_count)} cũ)</div>
                 </td>
               </tr>
             );

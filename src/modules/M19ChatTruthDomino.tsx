@@ -28,7 +28,7 @@ interface QueryPayload {
   total_matched: number;
   total_pages: number;
   summary: SummaryStats;
-  facets: { entities: string[]; types?: EntityTypeFacet[]; platforms: string[]; relations: Record<string, number> };
+  facets: { entities: string[]; types?: EntityTypeFacet[]; core_count?: number; aux_count?: number; platforms: string[]; relations: Record<string, number> };
   items: Record<string, unknown>[];
   graph?: { nodes: MeshNode[]; links: MeshLink[] } | null;
   error?: string;
@@ -42,6 +42,7 @@ export const M19ChatTruthDomino: React.FC = () => {
   const [platform, setPlatform] = useState('all');
   const [entity, setEntity] = useState('all');
   const [entityType, setEntityType] = useState('all');
+  const [coreOnly, setCoreOnly] = useState(true);
   const [relation, setRelation] = useState('all');
   const [truth, setTruth] = useState('all');
   const [sort, setSort] = useState('recent');
@@ -60,7 +61,7 @@ export const M19ChatTruthDomino: React.FC = () => {
     setError(null);
     try {
       const qs = new URLSearchParams({
-        tab, q: queryText, platform, entity, type: entityType, relation, truth, sort,
+        tab, q: queryText, platform, entity, type: entityType, scope: coreOnly ? 'core' : 'all', relation, truth, sort,
         page: String(page), page_size: '50',
       });
       const res = await fetch(`/api/chat-truth/query?${qs.toString()}`);
@@ -72,7 +73,7 @@ export const M19ChatTruthDomino: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [tab, queryText, platform, entity, entityType, relation, truth, sort, page]);
+  }, [tab, queryText, platform, entity, entityType, coreOnly, relation, truth, sort, page]);
 
   useEffect(() => { void fetchList(); }, [fetchList]);
   useEffect(() => {
@@ -220,9 +221,9 @@ export const M19ChatTruthDomino: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-start gap-2 rounded-lg border border-sky-500/25 bg-sky-500/5 px-3 py-2 text-[11px] text-sky-200">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" />
-          <span>{TAB_GUIDE[tab]}</span>
+        <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/50 px-3 py-1.5 text-[11px] text-slate-400">
+          <Info className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+          <span className="truncate">{TAB_GUIDE[tab]}</span>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-2.5 text-xs">
@@ -243,6 +244,7 @@ export const M19ChatTruthDomino: React.FC = () => {
             )}
             {(tab === 'truth' || tab === 'stream') && (
               <>
+                {tab === 'truth' && (<button onClick={() => { setCoreOnly((v) => !v); setPage(1); }} className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${coreOnly ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200' : 'border-slate-700 bg-slate-900 text-slate-300'}`}>{coreOnly ? `Thực thể cốt lõi (${data?.facets.core_count ?? 0})` : `Tất cả (+${data?.facets.aux_count ?? 0} mã phụ)`}</button>)}
                 <select value={entityType} onChange={(e) => { setEntityType(e.target.value); setPage(1); }} className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200">
                   <option value="all">Mọi phân loại ({data?.facets.types?.length ?? 0})</option>
                   {(data?.facets.types ?? []).map((t) => <option key={`${t.code}-${t.type}`} value={t.type}>[{t.code}] {t.type} ({t.count})</option>)}

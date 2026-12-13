@@ -48,6 +48,9 @@ function runWorker(serverDir: string, args: string[], timeoutMs = 120_000): Prom
   });
 }
 
+const QUERY_CACHE = new Map<string, { ts: number; data: unknown }>();
+const CACHE_TTL_MS = 60_000;
+
 export function registerChatTruthRoutes(app: Express, serverDir: string): void {
   app.get('/api/chat-truth/query', async (req: Request, res: Response) => {
     try {
@@ -56,11 +59,15 @@ export function registerChatTruthRoutes(app: Express, serverDir: string): void {
       const platform = String(req.query.platform || 'all');
       const entity = String(req.query.entity || 'all');
       const entityType = String(req.query.type || 'all');
+      const scope = String(req.query.scope || 'all');
       const relation = String(req.query.relation || 'all');
       const truth = String(req.query.truth || 'all');
       const sort = String(req.query.sort || 'recent');
       const page = String(req.query.page || '1');
       const pageSize = String(req.query.page_size || '50');
+      const cacheKey = `${tab}|${q}|${platform}|${entity}|${entityType}|${scope}|${relation}|${truth}|${sort}|${page}|${pageSize}`;
+      const hit = req.query.nocache === '1' ? undefined : QUERY_CACHE.get(cacheKey);
+      if (hit && Date.now() - hit.ts < CACHE_TTL_MS) { res.json(hit.data); return; }
       const data = await runWorker(serverDir, [
         'query',
         '--tab', tab,
@@ -68,12 +75,15 @@ export function registerChatTruthRoutes(app: Express, serverDir: string): void {
         '--platform', platform,
         '--entity', entity,
         '--type', entityType,
+        '--scope', scope,
         '--relation', relation,
         '--truth', truth,
         '--sort', sort,
         '--page', page,
         '--page-size', pageSize,
       ]);
+      if (QUERY_CACHE.size > 120) QUERY_CACHE.clear();
+      QUERY_CACHE.set(cacheKey, { ts: Date.now(), data });
       res.json(data);
     } catch (err) {
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
@@ -84,6 +94,7 @@ export function registerChatTruthRoutes(app: Express, serverDir: string): void {
     try {
       const limit = String((req.body as { limit?: string | number } | undefined)?.limit || '200');
       const data = await runWorker(serverDir, ['scan', '--limit', limit], 180_000);
+      QUERY_CACHE.clear();
       res.json(data);
     } catch (err) {
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
