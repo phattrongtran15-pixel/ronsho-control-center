@@ -27,6 +27,7 @@ import {
   type TraceRecord,
 } from '../components/system/LiveTraceDetailDrawer';
 import { LiveTraceWorkforceLayer } from '../components/system/LiveTraceWorkforceLayer';
+import { LiveTraceChatProjectLayer } from '../components/system/LiveTraceChatProjectLayer';
 
 interface PendingApproval {
   trace_id: string;
@@ -90,6 +91,7 @@ export const M14NativeLiveTrace: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [onlyAnomalies, setOnlyAnomalies] = useState<boolean>(false);
   const [workFilter, setWorkFilter] = useState<string>('ALL');
+  const [chatFilter, setChatFilter] = useState<string>('ALL');
   const [envFilter, setEnvFilter] = useState<string>('ALL');
   const [actFilter, setActFilter] = useState<string>('ALL');
   const [sinceDays, setSinceDays] = useState<number>(0);
@@ -306,7 +308,7 @@ export const M14NativeLiveTrace: React.FC = () => {
     [items]
   );
 
-  const filtered = useMemo(() => {
+  const filteredForOverall = useMemo(() => {
     const q = query.trim().toLowerCase();
     return items.filter((it) => {
       const st = String(it.status || '').toUpperCase();
@@ -328,6 +330,13 @@ export const M14NativeLiveTrace: React.FC = () => {
       return true;
     });
   }, [items, statusFilter, onlyAnomalies, platFilter, envFilter, actFilter, workFilter, query]);
+
+  const filtered = useMemo(() => {
+    if (chatFilter === 'ALL') return filteredForOverall;
+    return filteredForOverall.filter(
+      (it) => String(it.id_ai || it.session_id || it.platform_chat_id || 'UNBOUND') === chatFilter
+    );
+  }, [filteredForOverall, chatFilter]);
 
   const handleToggleGate = async () => {
     const next = gateMode === 'ARMED' ? 'OFF' : 'ARMED';
@@ -674,6 +683,17 @@ export const M14NativeLiveTrace: React.FC = () => {
             </button>
           )}
 
+          {chatFilter !== 'ALL' && (
+            <button
+              type="button"
+              onClick={() => setChatFilter('ALL')}
+              className="h-6 px-2 rounded bg-sky-500/20 border border-sky-500/50 text-sky-400 font-mono-tech text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+            >
+              <span>CHAT: {shortId(chatFilter, 14)}</span>
+              <X className="w-3 h-3" />
+            </button>
+          )}
+
           <div className="inline-flex items-center gap-1 ml-auto">
             {(
               [
@@ -802,17 +822,33 @@ export const M14NativeLiveTrace: React.FC = () => {
         </div>
       )}
 
-      {/* LAYER 1: AI WORKFORCE OVERALL vs 14-COLUMN 3-ZONE TRACE TABLE */}
+      {/* LAYER 1 (AI WORKFORCE) + LAYER 2 (CHAT PROJECT) vs 14-COLUMN 3-ZONE TRACE TABLE */}
       {viewMode === 'OVERALL' ? (
-        <LiveTraceWorkforceLayer
-          items={filtered}
-          selectedPlatform={platFilter}
-          onSelectPlatform={(p) => setPlatFilter(p)}
-          onOpenFeedForPlatform={(p) => {
-            setPlatFilter(p);
-            setViewMode('FEED');
-          }}
-        />
+        <div className="flex-1 min-h-0 overflow-y-auto space-y-4 pr-0.5">
+          <LiveTraceWorkforceLayer
+            items={filteredForOverall}
+            selectedPlatform={platFilter}
+            onSelectPlatform={(p) => setPlatFilter(p)}
+            onOpenFeedForPlatform={(p) => {
+              setPlatFilter(p);
+              setChatFilter('ALL');
+              setViewMode('FEED');
+            }}
+          />
+          <LiveTraceChatProjectLayer
+            items={filteredForOverall}
+            selectedPlatform={platFilter}
+            selectedChatId={chatFilter}
+            onSelectChat={(cid) => setChatFilter(cid)}
+            onOpenFeedForChat={(plat, cid) => {
+              setPlatFilter(plat);
+              setChatFilter(cid);
+              setViewMode('FEED');
+            }}
+            onInspectWork={(wid) => selectEntity({ type: 'WORK', id: wid }, true)}
+            onCopy={handleCopy}
+          />
+        </div>
       ) : (
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
         <div className="flex-1 min-h-0 overflow-auto">

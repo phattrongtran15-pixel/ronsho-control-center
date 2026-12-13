@@ -211,7 +211,7 @@ export const LiveTraceWorkforceLayer: React.FC<LiveTraceWorkforceLayerProps> = (
   }, [items]);
 
   return (
-    <div data-testid="sys06-workforce-layer-1" className="flex-1 min-h-0 overflow-y-auto space-y-3 pr-0.5">
+    <div data-testid="sys06-workforce-layer-1" className="space-y-2.5">
       {/* HEADER BAR: TỔNG HỢP ĐỘI HÌNH LỚP 1 */}
       <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
