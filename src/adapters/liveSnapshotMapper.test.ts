@@ -7,6 +7,7 @@ import {
   normalizeLiveProject,
   normalizeLiveService,
   normalizeLiveTraceRecord,
+  normalizeLiveVerification,
   normalizeLiveWork,
 } from './liveSnapshotMapper';
 
@@ -244,4 +245,38 @@ test('normalizeLiveProject and normalizeLiveA2aDataset map real Bridge payloads 
   assert.equal(a2a.locks.length, 1);
   assert.equal(a2a.summary.wire_events, 34);
   assert.equal(a2a.tasks.length, 0);
+});
+
+test('normalizeLiveVerification and buildLiveControlCenterSnapshot hydrate real GP-07 receipts', () => {
+  const vrf = normalizeLiveVerification(
+    {
+      id: 'VRF-335BE9E71818',
+      workId: 'WRK-01a2658d-4340-75d4-b602-ffc8ea3f2af0',
+      title: 'Workspace & Dual-Lane A2A',
+      builderActor: 'ANTIGRAVITY_EXEC',
+      builderFamily: 'GOOGLE',
+      verifierActor: 'KILO_EXEC',
+      verifierFamily: 'OPENWEIGHT',
+      independentFamilyCheck: 'PASS',
+      workState: 'VERIFIED',
+      verdict: 'PASS',
+      artifactSha256: 'e723ad7fc91e85ccebcbae2b51c83c1b2c9afe5c9e2015b680adee024e62b818',
+      updatedAt: SAMPLE_ISO,
+    },
+    SAMPLE_ISO
+  );
+  assert.equal(vrf.id, 'VRF-335BE9E71818');
+  assert.equal(vrf.verifierActor, 'KILO_EXEC');
+  assert.equal(vrf.independentFamilyCheck, 'PASS');
+  assert.equal(vrf.verdict, 'VERIFIED');
+  assert.equal(vrf.humanAcceptance, 'PENDING');
+
+  const snap = buildLiveControlCenterSnapshot({
+    baseUrl: SAMPLE_URL,
+    capturedAtUtc: SAMPLE_ISO,
+    overviewRaw: { counts: { totalWorks: 1, verified: 1 } },
+    verificationsRaw: [vrf],
+  });
+  assert.equal(snap.verifications.length, 1);
+  assert.equal(snap.verifications[0].id, 'VRF-335BE9E71818');
 });

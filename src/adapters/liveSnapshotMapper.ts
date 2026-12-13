@@ -19,6 +19,7 @@ import type {
   FileLockRecord,
   RuntimeIncident,
   RuntimeService,
+  VerificationItem,
   WorkItem,
   WorkflowContract,
 } from '../types/controlCenter';
@@ -359,6 +360,70 @@ export function normalizeLiveWork(
       capturedAt: fallbackIso,
       mode: 'CONNECTED',
     },
+  };
+}
+
+function normalizeVerificationVerdict(raw: unknown): VerificationItem['verdict'] {
+  const s = asStr(raw).toUpperCase().replace(/[\s-]+/g, '_');
+  if (s === 'VERIFIED' || s === 'PASS' || s === 'INDEPENDENT_VERIFICATION_PASSED') return 'VERIFIED';
+  if (s === 'HOLD_REWORK' || s === 'FAIL' || s === 'REJECTED' || s === 'HOLD' || s === 'REWORK') {
+    return 'HOLD_REWORK';
+  }
+  if (s === 'BLOCKED') return 'BLOCKED';
+  return 'QUEUE_PENDING';
+}
+
+function normalizeFamilyCheck(raw: unknown): VerificationItem['independentFamilyCheck'] {
+  const s = asStr(raw).toUpperCase();
+  if (s === 'PASS') return 'PASS';
+  if (s === 'FAIL_SAME_FAMILY') return 'FAIL_SAME_FAMILY';
+  return 'UNASSIGNED';
+}
+
+function normalizeHumanAcceptance(
+  raw: unknown,
+  workState: CanonicalWorkState,
+  verdict: VerificationItem['verdict']
+): VerificationItem['humanAcceptance'] {
+  const s = asStr(raw).toUpperCase();
+  if (s === 'ACCEPTED' || workState === 'ACCEPTED') return 'ACCEPTED';
+  if (s === 'PENDING') return 'PENDING';
+  if (s === 'REQUIRED') return 'REQUIRED';
+  return verdict === 'VERIFIED' ? 'PENDING' : 'REQUIRED';
+}
+
+export function normalizeLiveVerification(raw: unknown, fallbackIso: string): VerificationItem {
+  const r = asRec(raw);
+  const id = asStr(r.id ?? r.verification_id, 'VRF-UNKNOWN');
+  const workId = asStr(r.workId ?? r.work_id, 'UNKNOWN');
+  const builderActor = asStr(r.builderActor ?? r.assigned_agent, 'UNKNOWN');
+  const verifierActor = asStr(r.verifierActor ?? r.verifier_id, 'UNKNOWN');
+  const workState = mapCanonicalWorkState(r.workState ?? r.work_status);
+  const verdict = normalizeVerificationVerdict(r.verdict);
+  const sha = asStr(r.artifactSha256 ?? r.artifact_sha256) || null;
+  const evidenceRefs = Array.isArray(r.evidenceRefs)
+    ? r.evidenceRefs.map((e) => asStr(e)).filter(Boolean)
+    : [`AIOS.db::work_verifications/${id}`];
+
+  return {
+    id,
+    workId,
+    title: asStr(r.title ?? r.work_title, workId),
+    builderActor,
+    builderFamily: asStr(r.builderFamily, 'UNKNOWN'),
+    verifierActor,
+    verifierFamily: asStr(r.verifierFamily, 'UNKNOWN'),
+    independentFamilyCheck: normalizeFamilyCheck(r.independentFamilyCheck),
+    workState,
+    verdict,
+    expected: asStr(r.expected, 'Cross-family GP-07 verification PASS with SHA-256 evidence'),
+    actual: asStr(r.actual ?? r.evidence, `${verifierActor}: ${verdict}`),
+    testResult: asStr(r.testResult, `${verdict} (${id})`),
+    artifactSha256: sha,
+    reworkCount: asNum(r.reworkCount, 0),
+    humanAcceptance: normalizeHumanAcceptance(r.humanAcceptance, workState, verdict),
+    evidenceRefs,
+    updatedAt: asStr(r.updatedAt ?? r.created_at_utc, fallbackIso),
   };
 }
 
@@ -758,6 +823,7 @@ export interface LiveBridgeHydrationBundle {
   overviewRaw?: unknown;
   decisionsRaw?: unknown[] | null;
   worksRaw?: unknown[] | null;
+  verificationsRaw?: unknown[] | null;
   sessionsRaw?: unknown[] | null;
   a2aStateRaw?: unknown;
   blocksRaw?: unknown[] | null;
@@ -780,6 +846,10 @@ export function buildLiveControlCenterSnapshot(
 
   const works = Array.isArray(bundle.worksRaw)
     ? bundle.worksRaw.map((w) => normalizeLiveWork(w, baseUrl, capturedAt))
+    : [];
+
+  const verifications = Array.isArray(bundle.verificationsRaw)
+    ? bundle.verificationsRaw.map((v) => normalizeLiveVerification(v, capturedAt))
     : [];
 
   const sessions = Array.isArray(bundle.sessionsRaw)
@@ -903,7 +973,7 @@ export function buildLiveControlCenterSnapshot(
     conflictLogs: [],
     services,
     incidents,
-    verifications: [],
+    verifications,
     assets: [],
     workflows,
     staticRoutes: [],

@@ -358,6 +358,22 @@ test('LiveBridgeAiosAdapter fetchLiveSnapshotBundle hydrates real AIOS.db endpoi
         updatedAt: '2026-12-07T10:29:00Z',
       },
     ],
+    '/verifications': [
+      {
+        id: 'VRF-335BE9E71818',
+        workId: 'WRK-01a2658d-4340-75d4-b602-ffc8ea3f2af0',
+        title: 'Workspace & Dual-Lane A2A',
+        builderActor: 'ANTIGRAVITY_EXEC',
+        builderFamily: 'GOOGLE',
+        verifierActor: 'KILO_EXEC',
+        verifierFamily: 'OPENWEIGHT',
+        independentFamilyCheck: 'PASS',
+        workState: 'VERIFIED',
+        verdict: 'VERIFIED',
+        artifactSha256: 'e723ad7fc91e85ccebcbae2b51c83c1b2c9afe5c9e2015b680adee024e62b818',
+        updatedAt: '2026-12-13T20:17:36Z',
+      },
+    ],
     '/ai/sessions': [
       { id: 'AI-CHAT-099', actorId: 'GEMINI_EXEC', platform: 'WEB', workId: 'NONE', contextPercent: null, status: 'ONLINE' },
     ],
@@ -408,6 +424,10 @@ test('LiveBridgeAiosAdapter fetchLiveSnapshotBundle hydrates real AIOS.db endpoi
   assert.equal(bundle.data?.counts.totalWorks, 421);
   assert.equal(bundle.data?.counts.needsRon, 3);
   assert.equal(bundle.data?.meta.dataMode, 'CONNECTED');
+  assert.equal(bundle.data?.verifications.length, 1);
+  assert.equal(bundle.data?.verifications[0]?.id, 'VRF-335BE9E71818');
+  assert.equal(bundle.data?.verifications[0]?.verifierActor, 'KILO_EXEC');
+  assert.equal(bundle.data?.verifications[0]?.verdict, 'VERIFIED');
   assert.equal(bundle.data?.gaps.length, 0);
   assert.equal(bundle.data?.decisions[0]?.id, 'SDEC-51C0C1C2FD');
   assert.equal(bundle.data?.works[0]?.id, 'WRK-01a25016');

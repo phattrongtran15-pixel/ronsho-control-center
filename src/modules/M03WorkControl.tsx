@@ -1803,9 +1803,14 @@ export const M03WorkControl: React.FC = () => {
                   className="interactive-surface relative overflow-hidden w-full text-left rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 space-y-1.5 cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono-tech text-[11px] text-[var(--accent-kicker)] truncate">
-                      {shortWorkId(v.workId)}
-                    </span>
+                    <div className="min-w-0">
+                      <div className="font-mono-tech text-[11px] text-[var(--accent-kicker)] truncate">
+                        {shortWorkId(v.workId)}
+                      </div>
+                      <div className="font-mono-tech text-[10px] text-[var(--text-muted)] truncate">
+                        {v.id}
+                      </div>
+                    </div>
                     <span className="font-mono-tech text-[11px] font-semibold text-emerald-400 shrink-0">
                       {v.verdict}
                     </span>
@@ -1865,7 +1870,8 @@ export const M03WorkControl: React.FC = () => {
                           className="hover:bg-[var(--bg-hover)]/80 cursor-pointer transition-colors"
                         >
                           <td className="py-2 pl-3 pr-3 font-mono-tech text-[11px] text-[var(--accent-kicker)] whitespace-nowrap">
-                            {shortWorkId(v.workId)}
+                            <div>{shortWorkId(v.workId)}</div>
+                            <div className="text-[10px] text-[var(--text-muted)]">{v.id}</div>
                           </td>
                           <td className="py-2 pr-3 font-mono-tech text-[11px]">{v.builderActor}</td>
                           <td className="py-2 pr-3 font-mono-tech text-[11px]">{v.verifierActor}</td>
