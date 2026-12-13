@@ -6,6 +6,7 @@ import { ChatTruthMeshGraph, type MeshLink, type MeshNode } from './ChatTruthMes
 import { ChatTruthTables } from './ChatTruthTables';
 import { ChatTruthDictionaryTab } from './ChatTruthDictionaryTab';
 import { ChatTruthExportBar } from './ChatTruthExportBar';
+import { ChatTruthIssueRadar, type RadarPayload } from './ChatTruthIssueRadar';
 
 interface SummaryStats {
   initialized: boolean;
@@ -33,6 +34,7 @@ interface QueryPayload {
   facets: { entities: string[]; types?: EntityTypeFacet[]; core_count?: number; aux_count?: number; platforms: string[]; relations: Record<string, number> };
   items: Record<string, unknown>[];
   graph?: { nodes: MeshNode[]; links: MeshLink[] } | null;
+  radar?: RadarPayload | null;
   error?: string;
 }
 
@@ -183,6 +185,7 @@ export const M19ChatTruthDomino: React.FC = () => {
           </div>
         ))}
       </div>
+      <ChatTruthIssueRadar radar={data?.radar} onSelectEntity={(id) => void openDetail("entity", id)} onQuickFilter={(pr) => { setPage(1); setEntity("all"); setTab(pr==="holds" ? "stream" : "truth"); setEntityType(pr==="issues" ? "ISS" : "all"); setSearchInput(pr==="holds" ? "HOLD" : pr==="verified" ? "LIVE_VERIFIED" : ""); }} />
       {/* Main Content */}
       <div className="rounded-xl border border-slate-800 bg-[#12141a] p-4 space-y-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">

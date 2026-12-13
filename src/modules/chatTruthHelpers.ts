@@ -87,8 +87,10 @@ export function entityTypeBadge(code: string): { cls: string; code: string } {
     case 'LAW': return { cls: 'bg-amber-500/15 text-amber-300 border-amber-500/40', code: 'LAW' };
     case 'OPS': return { cls: 'bg-sky-500/15 text-sky-300 border-sky-500/40', code: 'OPS' };
     case 'PRJ': return { cls: 'bg-orange-500/15 text-orange-300 border-orange-500/40', code: 'PRJ' };
+    case 'SOP': return { cls: 'bg-violet-500/15 text-violet-300 border-violet-500/40', code: 'SOP' };
+    case 'MOD': return { cls: 'bg-teal-500/15 text-teal-300 border-teal-500/40', code: 'MOD' };
     case 'FLOW': return { cls: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/40', code: 'FLOW' };
-    case 'DEF': return { cls: 'bg-rose-500/15 text-rose-300 border-rose-500/40', code: 'DEF' };
+    case 'ISS': case 'DEF': return { cls: 'bg-rose-500/15 text-rose-300 border-rose-500/40', code: c };
     default: return { cls: 'bg-slate-700/60 text-slate-300 border-slate-600/60', code: c };
   }
 }
@@ -97,8 +99,9 @@ export function stateBadge(state: string): { cls: string; label: string } {
   switch ((state || '').toUpperCase()) {
     case 'LIVE_VERIFIED': case 'ACCEPTED': return { cls: 'border-teal-400/50 bg-teal-500/15 text-teal-200', label: 'Đã kiểm chứng' };
     case 'ACTIVE': return { cls: 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300', label: 'Đang chạy' };
-    case 'ACTIVE_UNVERIFIED': return { cls: 'border-amber-500/45 bg-amber-500/15 text-amber-200', label: 'Chưa kiểm chứng' };
-    case 'HOLD': case 'BLOCKED': case 'NEEDS_TRIAGE': return { cls: 'border-rose-500/45 bg-rose-500/15 text-rose-300', label: 'Tạm khóa (HOLD)' };
+    case 'ACTIVE_UNVERIFIED': return { cls: 'border-sky-500/40 bg-sky-500/15 text-sky-200', label: 'Chưa kiểm chứng' };
+    case 'HOLD': case 'BLOCKED': return { cls: 'border-amber-500/45 bg-amber-500/15 text-amber-300', label: 'Tạm khóa (HOLD)' };
+    case 'NEEDS_TRIAGE': return { cls: 'border-rose-500/50 bg-rose-500/15 text-rose-300', label: 'Cần xử lý' };
     case 'ROLLED_BACK': case 'RETIRED': return { cls: 'border-slate-600 bg-slate-800 text-slate-400', label: 'Đã thu hồi' };
     default: return { cls: 'border-slate-600 bg-slate-800 text-slate-300', label: state || '—' };
   }
