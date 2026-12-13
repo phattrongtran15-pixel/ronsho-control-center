@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   BookOpen,
   Download,
   ExternalLink,
@@ -8,37 +9,21 @@ import {
   Pause,
   Play,
   RefreshCw,
-  RotateCcw,
   Search,
   ShieldAlert,
+  X,
 } from 'lucide-react';
 import { useControlCenter } from '../state/ControlCenterContext';
-
-interface TraceRecord {
-  trace_id: string;
-  started_at?: string;
-  ai_platform?: string;
-  env?: string;
-  actor_id?: string;
-  chat_name?: string;
-  platform_chat_title?: string;
-  id_ai?: string;
-  session_id?: string;
-  authority?: string;
-  status?: string;
-  action_type?: string;
-  tool_name?: string;
-  target_path?: string;
-  work_id?: string;
-  duration_ms?: number;
-  args_preview?: string;
-  result_preview?: string;
-  error_message?: string;
-  rationale?: string;
-  checkpoint_id?: string;
-  tools_used_count?: number;
-  ops_narrative?: { summary_vi?: string };
-}
+import {
+  LiveTraceDetailDrawer,
+  computeCollisions,
+  extractTarget,
+  fmtTime,
+  resolvePlatform,
+  shortAuth,
+  shortId,
+  type TraceRecord,
+} from '../components/system/LiveTraceDetailDrawer';
 
 interface PendingApproval {
   trace_id: string;
@@ -54,13 +39,14 @@ interface LessonItem {
   tool_name?: string;
   hit_count?: number;
   summary?: string;
+  suggested_rule?: string;
   status?: string;
 }
 
 const PLATFORMS = [
   { key: 'ALL', label: 'ALL' },
   { key: 'ANTIGRAVITY', label: 'AGY' },
-  { key: 'CHATGPT', label: 'GPT' },
+  { key: 'GPT', label: 'GPT' },
   { key: 'GEMINI', label: 'GEM' },
   { key: 'CODEX', label: 'CDX' },
   { key: 'CLAUDE', label: 'CLD' },
@@ -71,38 +57,16 @@ const PLATFORMS = [
   { key: 'HERMES', label: 'HRM' },
 ] as const;
 
-function resolvePlatform(it: TraceRecord): string {
-  const raw = String(it.ai_platform || it.actor_id || '').toUpperCase();
-  if (raw.includes('GEMINI')) return 'GEMINI';
-  if (raw.includes('ANTIGRAVITY') || raw.includes('AGY')) return 'ANTIGRAVITY';
-  if (raw.includes('GPT') || raw.includes('OPENAI')) return 'CHATGPT';
-  if (raw.includes('CODEX')) return 'CODEX';
-  if (raw.includes('CLAUDE')) return 'CLAUDE';
-  if (raw.includes('KILO')) return 'KILO';
-  if (raw.includes('OPENCLAW')) return 'OPENCLAW';
-  if (raw.includes('OPENCODE')) return 'OPENCODE';
-  if (raw.includes('GOOSE')) return 'GOOSE';
-  if (raw.includes('HERMES')) return 'HERMES';
-  return raw || 'OTHER';
-}
-
-function fmtTime(iso?: string): string {
-  if (!iso) return '-';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return String(iso).slice(11, 19) || '-';
-  return d.toLocaleTimeString('vi-VN', { hour12: false });
-}
-
-function shortId(s?: string, max = 14): string {
-  const v = String(s || '');
-  if (!v) return '—';
-  return v.length > max ? `${v.slice(0, max - 4)}…${v.slice(-3)}` : v;
-}
+type StatusFilter = 'ALL' | 'RUNNING' | 'ERROR' | 'BLOCKED';
 
 export const M14NativeLiveTrace: React.FC = () => {
   const { selectEntity } = useControlCenter();
   const [items, setItems] = useState<TraceRecord[]>([]);
   const [totalInDb, setTotalInDb] = useState(0);
+  const [loadedOffset, setLoadedOffset] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+
   const [sseState, setSseState] = useState<'LIVE' | 'PAUSED' | 'RECONNECTING'>('LIVE');
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
@@ -119,6 +83,9 @@ export const M14NativeLiveTrace: React.FC = () => {
 
   // Filters
   const [platFilter, setPlatFilter] = useState<string>('ALL');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
+  const [onlyAnomalies, setOnlyAnomalies] = useState<boolean>(false);
+  const [workFilter, setWorkFilter] = useState<string>('ALL');
   const [envFilter, setEnvFilter] = useState<string>('ALL');
   const [actFilter, setActFilter] = useState<string>('ALL');
   const [sinceDays, setSinceDays] = useState<number>(0);
@@ -133,6 +100,18 @@ export const M14NativeLiveTrace: React.FC = () => {
     window.setTimeout(() => setNotice((c) => (c === msg ? null : c)), 3000);
   }, []);
 
+  const handleCopy = useCallback(
+    (txt: string, label: string) => {
+      try {
+        void navigator.clipboard.writeText(String(txt || ''));
+      } catch {
+        // ignore clipboard denial
+      }
+      flash(`Đã sao chép ${label}`);
+    },
+    [flash]
+  );
+
   const loadRecent = useCallback(async () => {
     setLoading(true);
     try {
@@ -143,13 +122,21 @@ export const M14NativeLiveTrace: React.FC = () => {
         fetch('/traces/locks', { cache: 'no-store' }).catch(() => null),
       ]);
       if (rTraces.ok) {
-        const j = (await rTraces.json()) as { entries?: TraceRecord[]; total_in_db?: number };
-        setItems(j.entries ?? []);
-        setTotalInDb(Number(j.total_in_db ?? j.entries?.length ?? 0));
+        const j = (await rTraces.json()) as {
+          entries?: TraceRecord[];
+          total_in_db?: number;
+          has_more?: boolean;
+        };
+        const list = j.entries ?? [];
+        setItems(list);
+        setLoadedOffset(list.length);
+        setTotalInDb(Number(j.total_in_db ?? list.length));
+        setHasMore(Boolean(j.has_more));
       }
       if (rGate && rGate.ok) {
-        const g = (await rGate.json()) as { mode?: string };
+        const g = (await rGate.json()) as { mode?: string; pending?: PendingApproval[] };
         setGateMode(g.mode || 'OFF');
+        if (Array.isArray(g.pending)) setPendingApprovals(g.pending);
       }
       if (rLocks && rLocks.ok) {
         const l = (await rLocks.json()) as { count?: number };
@@ -159,6 +146,40 @@ export const M14NativeLiveTrace: React.FC = () => {
       setLoading(false);
     }
   }, [sinceDays]);
+
+  const handleLoadMore = async (step: number) => {
+    if (loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const lim = Math.max(1, Math.min(step, 500));
+      const qs = `?limit=${lim}&offset=${loadedOffset}${sinceDays > 0 ? `&since_days=${sinceDays}` : ''}`;
+      const r = await fetch(`/traces/recent${qs}`, { cache: 'no-store' });
+      if (r.ok) {
+        const j = (await r.json()) as {
+          entries?: TraceRecord[];
+          total_in_db?: number;
+          has_more?: boolean;
+        };
+        const incoming = j.entries ?? [];
+        setItems((prev) => {
+          const seen = new Set(prev.map((x) => x.trace_id));
+          const merged = [...prev];
+          for (const it of incoming) {
+            if (!seen.has(it.trace_id)) {
+              seen.add(it.trace_id);
+              merged.push(it);
+            }
+          }
+          return merged;
+        });
+        setLoadedOffset((o) => o + incoming.length);
+        if (j.total_in_db != null) setTotalInDb(Number(j.total_in_db));
+        setHasMore(Boolean(j.has_more) && incoming.length > 0);
+      }
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   useEffect(() => {
     void loadRecent();
@@ -220,8 +241,9 @@ export const M14NativeLiveTrace: React.FC = () => {
               copy[idx] = { ...copy[idx], ...data };
               return copy;
             }
-            setTotalInDb((c) => c + 1);
-            return [data, ...prev].slice(0, 250);
+            setTotalInDb((c) => Math.max(c + 1, prev.length + 1));
+            setLoadedOffset((o) => o + 1);
+            return [data, ...prev];
           });
         } catch {
           // ignore malformed sse packet
@@ -237,37 +259,71 @@ export const M14NativeLiveTrace: React.FC = () => {
     };
   }, []);
 
-  const platCounts = useMemo(() => {
-    const c: Record<string, number> = { ALL: items.length };
-    items.forEach((it) => {
+  const stats = useMemo(() => {
+    let run = 0;
+    let ok = 0;
+    let errOnly = 0;
+    let blkOnly = 0;
+    let anomTotal = 0;
+    const platCounts: Record<string, number> = { ALL: items.length };
+
+    for (const it of items) {
+      const st = String(it.status || '').toUpperCase();
+      if (st === 'RUNNING') run++;
+      else if (st === 'SUCCESS' || st === 'OK') ok++;
+      else if (st === 'BLOCKED') blkOnly++;
+      else errOnly++;
+
+      if (Array.isArray(it.anomalies) && it.anomalies.length > 0) anomTotal++;
       const p = resolvePlatform(it);
-      c[p] = (c[p] || 0) + 1;
-    });
-    return c;
+      platCounts[p] = (platCounts[p] || 0) + 1;
+    }
+
+    return {
+      total: items.length,
+      ok,
+      run,
+      errOnly,
+      blkOnly,
+      errTotal: errOnly + blkOnly,
+      anomTotal,
+      platCounts,
+    };
   }, [items]);
 
+  const collisions = useMemo(() => computeCollisions(items), [items]);
+
   const envOptions = useMemo(
-    () => Array.from(new Set(items.map((x) => x.env || 'CLI'))).sort(),
+    () => Array.from(new Set(items.map((x) => String(x.env || 'CLI').toUpperCase()))).sort(),
     [items]
   );
   const actOptions = useMemo(
-    () => Array.from(new Set(items.map((x) => x.action_type || 'OPS'))).sort(),
+    () => Array.from(new Set(items.map((x) => String(x.action_type || 'OPS').toUpperCase()))).sort(),
     [items]
   );
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return items.filter((it) => {
+      const st = String(it.status || '').toUpperCase();
+      if (statusFilter !== 'ALL') {
+        if (statusFilter === 'ERROR' && st !== 'ERROR' && !st.includes('ERR') && !st.includes('FAIL')) return false;
+        if (statusFilter === 'BLOCKED' && st !== 'BLOCKED' && !st.includes('DENY')) return false;
+        if (statusFilter === 'RUNNING' && st !== 'RUNNING') return false;
+      }
+      if (onlyAnomalies && !(Array.isArray(it.anomalies) && it.anomalies.length > 0)) return false;
       if (platFilter !== 'ALL' && resolvePlatform(it) !== platFilter) return false;
-      if (envFilter !== 'ALL' && (it.env || 'CLI') !== envFilter) return false;
-      if (actFilter !== 'ALL' && (it.action_type || 'OPS') !== actFilter) return false;
+      if (envFilter !== 'ALL' && String(it.env || 'CLI').toUpperCase() !== envFilter) return false;
+      if (actFilter !== 'ALL' && String(it.action_type || 'OPS').toUpperCase() !== actFilter) return false;
+      if (workFilter !== 'ALL' && String(it.work_id || '') !== workFilter) return false;
       if (q) {
-        const hay = `${resolvePlatform(it)} ${it.env || ''} ${it.actor_id || ''} ${it.chat_name || ''} ${it.tool_name || ''} ${it.target_path || ''} ${it.work_id || ''} ${it.status || ''}`.toLowerCase();
+        const aCodes = (it.anomalies ?? []).map((x) => x.code).join(' ');
+        const hay = `${resolvePlatform(it)} ${it.env || ''} ${it.actor_id || ''} ${it.platform_chat_id || ''} ${it.chat_name || ''} ${it.platform_chat_title || ''} ${it.id_ai || ''} ${it.authority || ''} ${it.action_type || ''} ${it.tool_name || ''} ${extractTarget(it)} ${it.work_id || ''} ${it.status || ''} ${aCodes} ${it.rationale || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [items, platFilter, envFilter, actFilter, query]);
+  }, [items, statusFilter, onlyAnomalies, platFilter, envFilter, actFilter, workFilter, query]);
 
   const handleToggleGate = async () => {
     const next = gateMode === 'ARMED' ? 'OFF' : 'ARMED';
@@ -282,15 +338,29 @@ export const M14NativeLiveTrace: React.FC = () => {
     }
   };
 
+  const loadLessons = useCallback(async () => {
+    const r = await fetch('/traces/lessons?limit=25', { cache: 'no-store' });
+    if (r.ok) {
+      const j = (await r.json()) as { lessons?: LessonItem[] };
+      setLessons(j.lessons ?? []);
+    }
+  }, []);
+
   const handleToggleLessons = async () => {
     const next = !lessonsOpen;
     setLessonsOpen(next);
-    if (next) {
-      const r = await fetch('/traces/lessons?limit=25', { cache: 'no-store' });
-      if (r.ok) {
-        const j = (await r.json()) as { lessons?: LessonItem[] };
-        setLessons(j.lessons ?? []);
-      }
+    if (next) await loadLessons();
+  };
+
+  const handleLessonAction = async (lessonId: string, action: 'PROMOTE' | 'DISMISS') => {
+    const r = await fetch(`/traces/lessons/${encodeURIComponent(lessonId)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action }),
+    });
+    if (r.ok) {
+      flash(`Đã ${action === 'PROMOTE' ? 'đẩy lên GDPL' : 'bỏ qua'} bài học ${lessonId}`);
+      await loadLessons();
     }
   };
 
@@ -307,8 +377,8 @@ export const M14NativeLiveTrace: React.FC = () => {
   const handleRollback = async (traceId: string) => {
     if (!window.confirm('Khôi phục file về trạng thái trước thao tác này?')) return;
     const r = await fetch(`/traces/rollback/${encodeURIComponent(traceId)}`, { method: 'POST' });
-    const j = (await r.json().catch(() => ({}))) as { status?: string; error?: string };
-    flash(j.status === 'SUCCESS' ? 'Đã khôi phục checkpoint thành công.' : `Lỗi rollback: ${j.error || r.status}`);
+    const j = (await r.json().catch(() => ({}))) as { status?: string; error?: string; detail?: string };
+    flash(j.status === 'SUCCESS' ? 'Đã khôi phục checkpoint thành công.' : `Lỗi rollback: ${j.error || j.detail || r.status}`);
   };
 
   const handleExportCsv = () => {
@@ -321,14 +391,14 @@ export const M14NativeLiveTrace: React.FC = () => {
           it.started_at,
           resolvePlatform(it),
           it.env || 'CLI',
-          it.actor_id || '',
+          it.actor_id || it.platform_chat_id || '',
           it.chat_name || it.platform_chat_title || '',
           it.id_ai || it.session_id || '',
           it.authority || '',
           it.status || '',
           it.action_type || '',
           it.tool_name || '',
-          it.target_path || '',
+          extractTarget(it),
           it.work_id || '',
           it.duration_ms != null ? Math.round(it.duration_ms) : '',
         ]
@@ -346,22 +416,40 @@ export const M14NativeLiveTrace: React.FC = () => {
     flash(`Đã xuất ${filtered.length} dòng CSV.`);
   };
 
+  const remainingInDb = Math.max(0, Math.max(totalInDb, items.length) - items.length);
+  const colSpanTotal = (zones.z1 ? 4 : 0) + (zones.z2 ? 3 : 0) + (zones.z3 ? 7 : 0);
+
   return (
     <section
       data-testid="module-m14-native-live-trace"
       className="flex flex-col w-full h-[calc(100dvh-5.2rem)] min-h-[600px] gap-2 overflow-hidden"
     >
-      {/* ROW 1: LIVE SSE STATUS + 10-AI PLATFORM PILLS + GATE/LESSONS/CSV */}
+      {/* TOP CONTROL DECK: LIVE SSE + KPI SUMMARY + STATUS/ANOMALY + 10-AI + FILTERS */}
       <div className="shrink-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 space-y-2">
+        {/* ROW 1: SSE, KPIs, GATE, LESSONS, LOCKS, ACTIONS */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 text-[var(--accent-kicker)] font-mono-tech text-[10.5px] font-bold">
               <Activity className={`w-3 h-3 ${sseState === 'LIVE' ? 'animate-pulse' : ''}`} />
               <span>{sseState === 'LIVE' ? 'LIVE SSE' : sseState === 'PAUSED' ? 'PAUSED' : 'RECONNECTING'}</span>
             </span>
-            <span className="font-mono-tech text-[11px] text-[var(--text-muted)]">
-              AIOS.db: <strong className="text-[var(--text-primary)]">{filtered.length}</strong> / {totalInDb}
-            </span>
+
+            {/* 4 Compact KPIs */}
+            <div className="hidden sm:inline-flex items-center gap-1 font-mono-tech text-[10px]">
+              <span className="px-1.5 py-0.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]">
+                TỔNG <strong className="text-[var(--text-primary)]">{stats.total}</strong>/{totalInDb}
+              </span>
+              <span className="px-1.5 py-0.5 rounded border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
+                OK <strong>{stats.ok}</strong>
+              </span>
+              <span className="px-1.5 py-0.5 rounded border border-amber-500/30 bg-amber-500/10 text-amber-400">
+                RUN <strong>{stats.run}</strong>
+              </span>
+              <span className="px-1.5 py-0.5 rounded border border-red-500/30 bg-red-500/10 text-red-400">
+                ERR/BLK <strong>{stats.errTotal}</strong>
+              </span>
+            </div>
+
             <button
               type="button"
               onClick={() => void handleToggleGate()}
@@ -417,6 +505,7 @@ export const M14NativeLiveTrace: React.FC = () => {
               onClick={() => void loadRecent()}
               disabled={loading}
               className="h-7 px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-hover)] text-[11px] inline-flex items-center cursor-pointer"
+              title="Tải lại"
             >
               <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
             </button>
@@ -432,11 +521,11 @@ export const M14NativeLiveTrace: React.FC = () => {
           </div>
         </div>
 
-        {/* ROW 2: 10-AI HORIZONTAL PILLS + FILTERS + 3 ZONE TOGGLES */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        {/* ROW 2: 10-AI PLATFORM PILLS + STATUS/ANOMALY PILLS */}
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
           <div className="flex flex-nowrap md:flex-wrap items-center gap-1 overflow-x-auto snap-rail w-full md:w-auto pb-0.5 md:pb-0">
             {PLATFORMS.map((p) => {
-              const cnt = platCounts[p.key] || 0;
+              const cnt = stats.platCounts[p.key] || 0;
               const active = platFilter === p.key;
               return (
                 <button
@@ -455,77 +544,139 @@ export const M14NativeLiveTrace: React.FC = () => {
             })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 ml-auto">
-            <div className="relative min-w-[170px]">
-              <Search className="w-3 h-3 text-[var(--text-muted)] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Lọc tool, file, Chat, WRK..."
-                className="w-full h-6 pl-6 pr-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-              />
-            </div>
-            <select
-              value={envFilter}
-              onChange={(e) => setEnvFilter(e.target.value)}
-              className="h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[10.5px] text-[var(--text-primary)]"
-            >
-              <option value="ALL">ENV: Tất cả</option>
-              {envOptions.map((e) => (
-                <option key={e} value={e}>{e}</option>
-              ))}
-            </select>
-            <select
-              value={actFilter}
-              onChange={(e) => setActFilter(e.target.value)}
-              className="h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[10.5px] text-[var(--text-primary)]"
-            >
-              <option value="ALL">ACT: Tất cả</option>
-              {actOptions.map((a) => (
-                <option key={a} value={a}>{a}</option>
-              ))}
-            </select>
-            <select
-              value={sinceDays}
-              onChange={(e) => setSinceDays(Number(e.target.value))}
-              className="h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[10.5px] text-[var(--text-primary)]"
-            >
-              <option value={0}>Thời gian: Tất cả</option>
-              <option value={1}>24 giờ</option>
-              <option value={3}>3 ngày</option>
-              <option value={7}>7 ngày</option>
-            </select>
-
-            <div className="inline-flex items-center gap-1">
-              {(
-                [
-                  ['z1', '1. Nhà AI'],
-                  ['z2', '2. RON-SHO'],
-                  ['z3', '3. Vận hành'],
-                ] as const
-              ).map(([zk, lbl]) => (
+          <div className="flex flex-wrap items-center gap-1">
+            {(
+              [
+                ['ALL', 'ALL', stats.total],
+                ['RUNNING', 'RUN', stats.run],
+                ['ERROR', 'ERR', stats.errOnly],
+                ['BLOCKED', 'BLK', stats.blkOnly],
+              ] as const
+            ).map(([stKey, lbl, cnt]) => {
+              const active = statusFilter === stKey;
+              return (
                 <button
-                  key={zk}
+                  key={stKey}
                   type="button"
-                  onClick={() => setZones((prev) => ({ ...prev, [zk]: !prev[zk] }))}
-                  className={`h-6 px-2 rounded border text-[10px] font-bold cursor-pointer ${
-                    zones[zk]
-                      ? 'border-sky-500/45 bg-sky-500/15 text-sky-400'
-                      : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-muted)]'
+                  onClick={() => setStatusFilter(stKey)}
+                  className={`h-6 px-2 rounded font-mono-tech text-[10px] font-bold cursor-pointer ${
+                    active
+                      ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
+                      : stKey !== 'ALL' && cnt > 0
+                        ? 'border border-red-500/40 bg-red-500/10 text-red-400'
+                        : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
                   }`}
                 >
-                  {lbl}
+                  {lbl} {cnt}
                 </button>
-              ))}
-            </div>
+              );
+            })}
+
+            <button
+              type="button"
+              onClick={() => setOnlyAnomalies((v) => !v)}
+              className={`h-6 px-2 rounded font-mono-tech text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+                onlyAnomalies
+                  ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
+                  : stats.anomTotal > 0
+                    ? 'border border-red-500/50 bg-red-500/15 text-red-400'
+                    : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+              }`}
+              title="Chỉ hiện các dòng có cảnh báo bất thường"
+            >
+              <AlertTriangle className="w-3 h-3" />
+              <span>ANOMALIES {stats.anomTotal}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* ROW 3: SEARCH + SELECTS + WORK FILTER CHIP + 3 ZONE TOGGLES */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="relative flex-1 min-w-[170px] max-w-[280px]">
+            <Search className="w-3 h-3 text-[var(--text-muted)] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Lọc tool, file, Chat, WRK, anomaly..."
+              className="w-full h-6 pl-6 pr-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            />
+          </div>
+          <select
+            value={envFilter}
+            onChange={(e) => setEnvFilter(e.target.value)}
+            className="h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[10.5px] text-[var(--text-primary)]"
+          >
+            <option value="ALL">ENV: Tất cả</option>
+            {envOptions.map((e) => (
+              <option key={e} value={e}>{e}</option>
+            ))}
+          </select>
+          <select
+            value={actFilter}
+            onChange={(e) => setActFilter(e.target.value)}
+            className="h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[10.5px] text-[var(--text-primary)]"
+          >
+            <option value="ALL">ACT: Tất cả</option>
+            {actOptions.map((a) => (
+              <option key={a} value={a}>{a}</option>
+            ))}
+          </select>
+          <select
+            value={sinceDays}
+            onChange={(e) => setSinceDays(Number(e.target.value))}
+            className="h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[10.5px] text-[var(--text-primary)]"
+          >
+            <option value={0}>Thời gian: Tất cả</option>
+            <option value={1}>24 giờ qua</option>
+            <option value={3}>3 ngày</option>
+            <option value={7}>7 ngày</option>
+          </select>
+
+          {workFilter !== 'ALL' && (
+            <button
+              type="button"
+              onClick={() => setWorkFilter('ALL')}
+              className="h-6 px-2 rounded bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] font-mono-tech text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+            >
+              <span>JOB: {shortId(workFilter, 12)}</span>
+              <X className="w-3 h-3" />
+            </button>
+          )}
+
+          <div className="inline-flex items-center gap-1 ml-auto">
+            {(
+              [
+                ['z1', '1. Nhà AI'],
+                ['z2', '2. RON-SHO'],
+                ['z3', '3. Vận hành'],
+              ] as const
+            ).map(([zk, lbl]) => (
+              <button
+                key={zk}
+                type="button"
+                onClick={() => setZones((prev) => ({ ...prev, [zk]: !prev[zk] }))}
+                className={`h-6 px-2 rounded border text-[10px] font-bold cursor-pointer ${
+                  zones[zk]
+                    ? 'border-sky-500/45 bg-sky-500/15 text-sky-400'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-muted)]'
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
           </div>
         </div>
       </div>
 
-      {/* APPROVALS / LESSONS / NOTICE */}
+      {/* NOTICE / APPROVALS / LESSONS */}
       {notice && (
-        <div className="shrink-0 px-3 py-1.5 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 text-[11.5px] text-[var(--text-primary)]">
+        <div
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          className="shrink-0 px-3 py-1.5 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 text-[11.5px] text-[var(--text-primary)]"
+        >
           {notice}
         </div>
       )}
@@ -565,186 +716,311 @@ export const M14NativeLiveTrace: React.FC = () => {
       )}
 
       {lessonsOpen && (
-        <div className="shrink-0 max-h-[160px] overflow-y-auto rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5 space-y-1.5 text-[11px]">
-          <div className="font-bold text-[var(--text-primary)]">Bài học GDPL / Lessons ({lessons.length})</div>
+        <div className="shrink-0 max-h-[180px] overflow-y-auto rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5 space-y-1.5 text-[11px]">
+          <div className="font-bold text-[var(--text-primary)]">
+            Bài học GDPL / Distilled Lessons ({lessons.length})
+          </div>
           {lessons.length === 0 ? (
             <div className="text-[var(--text-muted)]">Chưa có ứng viên bài học mới.</div>
           ) : (
-            lessons.map((l) => (
-              <div key={l.lesson_id} className="flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-1">
-                <span className="truncate">
-                  <strong className="font-mono-tech text-[var(--accent-kicker)]">{l.tool_name}</strong> ({l.hit_count}x) — {l.summary || l.lesson_id}
-                </span>
-                <span className="font-mono-tech text-[10px] text-[var(--text-muted)]">{l.status || 'PENDING'}</span>
-              </div>
-            ))
+            lessons.map((l) => {
+              const st = String(l.status || 'CANDIDATE').toUpperCase();
+              return (
+                <div
+                  key={l.lesson_id}
+                  className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-1.5"
+                >
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <span
+                      className={`px-1.5 py-0.5 rounded font-mono-tech text-[9.5px] font-bold ${
+                        st === 'PROMOTED'
+                          ? 'bg-emerald-500/15 text-emerald-400'
+                          : 'bg-amber-500/15 text-amber-400'
+                      }`}
+                    >
+                      {st}
+                    </span>
+                    <strong className="font-mono-tech text-[var(--accent-kicker)] shrink-0">
+                      {l.tool_name} ({l.hit_count ?? 1}x)
+                    </strong>
+                    <span className="text-[var(--text-secondary)] truncate">
+                      {l.suggested_rule || l.summary || l.lesson_id}
+                    </span>
+                  </div>
+                  {st === 'CANDIDATE' && (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => void handleLessonAction(l.lesson_id, 'PROMOTE')}
+                        className="px-2 py-0.5 rounded bg-emerald-600/20 border border-emerald-500/40 text-emerald-400 font-mono-tech text-[10px] font-bold cursor-pointer"
+                      >
+                        PROMOTE
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleLessonAction(l.lesson_id, 'DISMISS')}
+                        className="px-2 py-0.5 rounded bg-red-600/15 border border-red-500/40 text-red-400 font-mono-tech text-[10px] font-bold cursor-pointer"
+                      >
+                        DISMISS
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })
           )}
         </div>
       )}
 
-      {/* MAIN 3-ZONE TRACE TABLE */}
-      <div className="flex-1 min-h-0 overflow-auto rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-        <table className="w-full text-left border-collapse text-[11px]">
-          <thead className="sticky top-0 z-10 bg-[var(--bg-elevated)] border-b border-[var(--border-hairline)] text-[10px] font-mono-tech uppercase text-[var(--text-muted)]">
-            <tr>
-              {zones.z1 && (
-                <>
-                  <th className="py-2 px-2.5 text-sky-400">AI</th>
-                  <th className="py-2 px-2">ENV</th>
-                  <th className="py-2 px-2">Actor</th>
-                  <th className="py-2 px-2">Chat Name</th>
-                </>
-              )}
-              {zones.z2 && (
-                <>
-                  <th className="py-2 px-2 text-amber-400">ID_AI</th>
-                  <th className="py-2 px-2">Quyền</th>
-                  <th className="py-2 px-2">Status</th>
-                </>
-              )}
-              {zones.z3 && (
-                <>
-                  <th className="py-2 px-2 text-emerald-400">ACT</th>
-                  <th className="py-2 px-2">Tool</th>
-                  <th className="py-2 px-2">Target</th>
-                  <th className="py-2 px-2">Work ID</th>
-                  <th className="py-2 px-2 text-right">MS</th>
-                  <th className="py-2 px-2.5 text-right">Giờ</th>
-                </>
-              )}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[var(--border-hairline)]">
-            {filtered.map((it) => {
-              const plat = resolvePlatform(it);
-              const isOpen = expandedId === it.trace_id;
-              const ok = String(it.status || '').toUpperCase().includes('SUCC') || String(it.status || '').toUpperCase() === 'OK';
-              const isErr = String(it.status || '').toUpperCase().includes('ERR') || String(it.status || '').toUpperCase().includes('BLOCK') || String(it.status || '').toUpperCase().includes('DENY');
-              const stCls = isErr
-                ? 'bg-red-500/15 text-red-400 border-red-500/35'
-                : ok
-                  ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/35'
-                  : 'bg-amber-500/15 text-amber-400 border-amber-500/35';
-              const colSpan = (zones.z1 ? 4 : 0) + (zones.z2 ? 3 : 0) + (zones.z3 ? 6 : 0);
+      {/* MAIN 14-COLUMN 3-ZONE TRACE TABLE + PAGER BAR */}
+      <div className="flex-1 min-h-0 flex flex-col overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+        <div className="flex-1 min-h-0 overflow-auto">
+          <table className="w-full text-left border-collapse text-[11px]">
+            <thead className="sticky top-0 z-10">
+              {/* 3-ZONE GROUP HEADER ROW */}
+              <tr className="font-mono-tech text-[9.5px] font-bold uppercase tracking-wider border-b border-[var(--border-hairline)]">
+                {zones.z1 && (
+                  <th colSpan={4} className="py-1 px-2.5 bg-sky-500/15 text-sky-400 border-r border-[var(--border-hairline)]">
+                    1. Thông tin Nhà AI
+                  </th>
+                )}
+                {zones.z2 && (
+                  <th colSpan={3} className="py-1 px-2 bg-amber-500/15 text-amber-400 border-r border-[var(--border-hairline)]">
+                    2. Nhà RON-SHO
+                  </th>
+                )}
+                {zones.z3 && (
+                  <th colSpan={7} className="py-1 px-2 bg-emerald-500/15 text-emerald-400">
+                    3. Thông tin Vận hành
+                  </th>
+                )}
+              </tr>
+              {/* 14 COLUMN HEADERS */}
+              <tr className="bg-[var(--bg-elevated)] border-b border-[var(--border-strong)] text-[10px] font-mono-tech uppercase text-[var(--text-muted)]">
+                {zones.z1 && (
+                  <>
+                    <th className="py-1.5 px-2.5">AI</th>
+                    <th className="py-1.5 px-2">ENV</th>
+                    <th className="py-1.5 px-2">Actor ID</th>
+                    <th className="py-1.5 px-2 border-r border-[var(--border-hairline)]">Chat Name</th>
+                  </>
+                )}
+                {zones.z2 && (
+                  <>
+                    <th className="py-1.5 px-2">ID_AI</th>
+                    <th className="py-1.5 px-2">Quyền</th>
+                    <th className="py-1.5 px-2 border-r border-[var(--border-hairline)]">Tools</th>
+                  </>
+                )}
+                {zones.z3 && (
+                  <>
+                    <th className="py-1.5 px-2">Status</th>
+                    <th className="py-1.5 px-2">ACT</th>
+                    <th className="py-1.5 px-2">Tool</th>
+                    <th className="py-1.5 px-2">Target</th>
+                    <th className="py-1.5 px-2">Work ID</th>
+                    <th className="py-1.5 px-2 text-right">MS</th>
+                    <th className="py-1.5 px-2.5 text-right">Giờ</th>
+                  </>
+                )}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-hairline)]">
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={Math.max(1, colSpanTotal)} className="py-8 text-center text-[var(--text-muted)]">
+                    Không có bản ghi phù hợp với bộ lọc hiện tại.
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((it) => {
+                  const plat = resolvePlatform(it);
+                  const isOpen = expandedId === it.trace_id;
+                  const stUp = String(it.status || 'OK').toUpperCase();
+                  const ok = stUp.includes('SUCC') || stUp === 'OK';
+                  const isErr = stUp.includes('ERR') || stUp.includes('BLOCK') || stUp.includes('DENY');
+                  const stCls = isErr
+                    ? 'bg-red-500/15 text-red-400 border-red-500/35'
+                    : ok
+                      ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/35'
+                      : 'bg-amber-500/15 text-amber-400 border-amber-500/35';
 
-              return (
-                <React.Fragment key={it.trace_id}>
-                  <tr
-                    onClick={() => setExpandedId(isOpen ? null : it.trace_id)}
-                    className={`cursor-pointer transition-colors ${isOpen ? 'bg-[var(--bg-elevated)]/70' : 'hover:bg-[var(--bg-hover)]'}`}
-                  >
-                    {zones.z1 && (
-                      <>
-                        <td className="py-1.5 px-2.5 font-mono-tech font-bold text-sky-400 whitespace-nowrap">{plat}</td>
-                        <td className="py-1.5 px-2 font-mono-tech text-[10px] text-[var(--text-secondary)] whitespace-nowrap">{it.env || 'CLI'}</td>
-                        <td className="py-1.5 px-2 font-mono-tech text-[10px] text-[var(--text-muted)] max-w-[110px] truncate">{shortId(it.actor_id, 13)}</td>
-                        <td className="py-1.5 px-2 text-[var(--text-primary)] max-w-[150px] truncate">{it.chat_name || it.platform_chat_title || '—'}</td>
-                      </>
-                    )}
-                    {zones.z2 && (
-                      <>
-                        <td className="py-1.5 px-2 font-mono-tech text-[10px] text-amber-400 whitespace-nowrap">{shortId(it.id_ai || it.session_id, 12)}</td>
-                        <td className="py-1.5 px-2 font-mono-tech text-[10px] text-[var(--text-secondary)] whitespace-nowrap">{it.authority || 'R+W'}</td>
-                        <td className="py-1.5 px-2 whitespace-nowrap">
-                          <span className={`px-1.5 py-0.5 rounded border font-mono-tech text-[9.5px] font-bold ${stCls}`}>
-                            {it.status || 'OK'}
-                          </span>
-                        </td>
-                      </>
-                    )}
-                    {zones.z3 && (
-                      <>
-                        <td className="py-1.5 px-2 font-mono-tech text-[10px] text-[var(--accent-kicker)] font-bold whitespace-nowrap">{it.action_type || 'OPS'}</td>
-                        <td className="py-1.5 px-2 font-mono-tech font-semibold text-[var(--text-primary)] max-w-[150px] truncate">{it.tool_name || '-'}</td>
-                        <td className="py-1.5 px-2 font-mono-tech text-[10px] text-[var(--text-secondary)] max-w-[170px] truncate">{it.target_path || '—'}</td>
-                        <td className="py-1.5 px-2 font-mono-tech text-[10px] whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                          {it.work_id ? (
-                            <button
-                              type="button"
-                              onClick={() => selectEntity({ type: 'WORK', id: it.work_id! }, true)}
-                              className="text-sky-400 hover:underline cursor-pointer"
+                  const actorId = it.actor_id || it.platform_chat_id || '';
+                  const toolsArr = Array.isArray(it.allowed_tools) ? it.allowed_tools : [];
+                  const toolsShort = toolsArr.length > 0 ? `${toolsArr.length} tools` : it.tools_used_count ? `${it.tools_used_count}` : '—';
+                  const anoms = Array.isArray(it.anomalies) ? it.anomalies : [];
+                  const hasErrAnom = anoms.some((a) => a.severity === 'ERR');
+                  const isCol = collisions.has(it.trace_id);
+                  const actUp = String(it.action_type || 'OPS').toUpperCase();
+                  const tgt = extractTarget(it);
+
+                  return (
+                    <React.Fragment key={it.trace_id}>
+                      <tr
+                        onClick={() => setExpandedId(isOpen ? null : it.trace_id)}
+                        className={`cursor-pointer transition-colors ${isOpen ? 'bg-[var(--bg-elevated)]/80' : 'hover:bg-[var(--bg-hover)]'}`}
+                      >
+                        {zones.z1 && (
+                          <>
+                            <td className="py-1.5 px-2.5 font-mono-tech font-bold text-sky-400 whitespace-nowrap">
+                              {plat}
+                            </td>
+                            <td className="py-1.5 px-2 font-mono-tech text-[10px] text-[var(--text-secondary)] whitespace-nowrap">
+                              {String(it.env || 'CLI').toUpperCase()}
+                            </td>
+                            <td className="py-1.5 px-2 font-mono-tech text-[10px] max-w-[110px] truncate" title={actorId || 'UNKNOWN'}>
+                              {actorId ? (
+                                <span className="text-[var(--text-secondary)]">{shortId(actorId, 12)}</span>
+                              ) : (
+                                <span className="px-1 py-0.5 rounded bg-amber-500/15 text-amber-400 text-[9px] font-bold">
+                                  UNKNOWN
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-1.5 px-2 text-[var(--text-primary)] max-w-[150px] truncate border-r border-[var(--border-hairline)]">
+                              {it.chat_name || it.platform_chat_title || '—'}
+                            </td>
+                          </>
+                        )}
+                        {zones.z2 && (
+                          <>
+                            <td className="py-1.5 px-2 font-mono-tech text-[10px] text-amber-400 whitespace-nowrap">
+                              {shortId(it.id_ai || it.session_id || 'UNBOUND', 12)}
+                            </td>
+                            <td className="py-1.5 px-2 font-mono-tech text-[10px] text-[var(--text-secondary)] whitespace-nowrap" title={it.authority || ''}>
+                              {shortAuth(it.authority)}
+                            </td>
+                            <td
+                              className="py-1.5 px-2 font-mono-tech text-[10px] text-[var(--text-muted)] whitespace-nowrap border-r border-[var(--border-hairline)]"
+                              title={toolsArr.join(', ') || it.allowed_tools_summary || ''}
                             >
-                              {shortId(it.work_id, 12)}
-                            </button>
-                          ) : (
-                            <span className="text-[var(--text-muted)]">—</span>
-                          )}
-                        </td>
-                        <td className="py-1.5 px-2 font-mono-tech text-[10px] text-[var(--text-muted)] text-right whitespace-nowrap">
-                          {it.duration_ms != null ? `${Math.round(it.duration_ms)}ms` : '—'}
-                        </td>
-                        <td className="py-1.5 px-2.5 font-mono-tech text-[10px] text-[var(--text-muted)] text-right whitespace-nowrap">
-                          {fmtTime(it.started_at)}
-                        </td>
-                      </>
-                    )}
-                  </tr>
+                              {toolsShort}
+                            </td>
+                          </>
+                        )}
+                        {zones.z3 && (
+                          <>
+                            <td className="py-1.5 px-2 whitespace-nowrap">
+                              <span className={`px-1.5 py-0.5 rounded border font-mono-tech text-[9.5px] font-bold ${stCls}`}>
+                                {it.status || 'OK'}
+                              </span>
+                              {anoms.length > 0 && (
+                                <span
+                                  title={anoms.map((a) => `${a.code}: ${a.detail || ''}`).join(' | ')}
+                                  className={`ml-1 px-1 py-0.5 rounded border font-mono-tech text-[9px] font-bold ${
+                                    hasErrAnom
+                                      ? 'bg-red-500/20 text-red-400 border-red-500/45'
+                                      : 'bg-amber-500/20 text-amber-400 border-amber-500/45'
+                                  }`}
+                                >
+                                  !{anoms.length}
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-1.5 px-2 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                              <button
+                                type="button"
+                                onClick={() => setActFilter((cur) => (cur === actUp ? 'ALL' : actUp))}
+                                title="Bấm để lọc nhanh theo loại hành động"
+                                className="px-1.5 py-0.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--accent-primary)] font-mono-tech text-[9.5px] font-bold text-[var(--accent-kicker)] cursor-pointer"
+                              >
+                                {actUp}
+                              </button>
+                            </td>
+                            <td className="py-1.5 px-2 font-mono-tech font-semibold text-[var(--text-primary)] max-w-[155px] truncate">
+                              <span>{it.tool_name || '-'}</span>
+                              {isCol && (
+                                <span
+                                  title="Đụng file với AI khác trong vòng 10 phút"
+                                  className="ml-1 px-1 py-0.5 rounded bg-amber-500 text-black font-mono-tech text-[8.5px] font-extrabold"
+                                >
+                                  COL
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-1.5 px-2 font-mono-tech text-[10px] text-[var(--text-secondary)] max-w-[170px] truncate" title={tgt}>
+                              {tgt || '—'}
+                            </td>
+                            <td className="py-1.5 px-2 font-mono-tech text-[10px] whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                              {it.work_id ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setWorkFilter((cur) => (cur === it.work_id ? 'ALL' : it.work_id!))}
+                                  title={`Bấm để lọc Job ${it.work_id}`}
+                                  className="text-sky-400 hover:underline cursor-pointer"
+                                >
+                                  {shortId(it.work_id, 12)}
+                                </button>
+                              ) : (
+                                <span className="text-[var(--text-muted)]">—</span>
+                              )}
+                            </td>
+                            <td className="py-1.5 px-2 font-mono-tech text-[10px] text-[var(--text-muted)] text-right whitespace-nowrap">
+                              {it.duration_ms != null ? `${Math.round(it.duration_ms)}ms` : '—'}
+                            </td>
+                            <td className="py-1.5 px-2.5 font-mono-tech text-[10px] text-[var(--text-muted)] text-right whitespace-nowrap">
+                              {fmtTime(it.started_at)}
+                            </td>
+                          </>
+                        )}
+                      </tr>
 
-                  {isOpen && (
-                    <tr className="bg-[var(--bg-canvas)]">
-                      <td colSpan={Math.max(1, colSpan)} className="p-3">
-                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5">
-                          <div className="rounded-lg border border-[var(--border-hairline)] border-t-2 border-t-sky-500 bg-[var(--bg-surface)] p-2.5 space-y-1 text-[11px]">
-                            <div className="text-[10px] font-mono-tech font-bold uppercase text-sky-400">1. Thông tin Nhà AI</div>
-                            <div><strong>Platform:</strong> {plat} ({it.env || 'CLI'})</div>
-                            <div><strong>Actor:</strong> <span className="font-mono-tech">{it.actor_id || '-'}</span></div>
-                            <div><strong>Chat:</strong> {it.chat_name || it.platform_chat_title || '—'}</div>
-                          </div>
-                          <div className="rounded-lg border border-[var(--border-hairline)] border-t-2 border-t-amber-500 bg-[var(--bg-surface)] p-2.5 space-y-1 text-[11px]">
-                            <div className="text-[10px] font-mono-tech font-bold uppercase text-amber-400">2. Nhà RON-SHO</div>
-                            <div><strong>Session / ID_AI:</strong> <span className="font-mono-tech">{it.id_ai || it.session_id || '-'}</span></div>
-                            <div><strong>Work ID:</strong> <span className="font-mono-tech">{it.work_id || 'NONE'}</span></div>
-                            <div><strong>Quyền &amp; Trạng thái:</strong> {it.authority || '-'} · {it.status}</div>
-                          </div>
-                          <div className="rounded-lg border border-[var(--border-hairline)] border-t-2 border-t-emerald-500 bg-[var(--bg-surface)] p-2.5 space-y-1.5 text-[11px]">
-                            <div className="flex items-center justify-between">
-                              <span className="text-[10px] font-mono-tech font-bold uppercase text-emerald-400">3. Vận hành &amp; Bằng chứng</span>
-                              <div className="flex items-center gap-1.5">
-                                {it.work_id && (
-                                  <button
-                                    type="button"
-                                    onClick={() => selectEntity({ type: 'WORK', id: it.work_id! }, true)}
-                                    className="px-2 py-0.5 rounded border border-sky-500/40 bg-sky-500/10 text-sky-400 text-[10px] font-bold cursor-pointer"
-                                  >
-                                    Mở Inspector
-                                  </button>
-                                )}
-                                {it.checkpoint_id && (
-                                  <button
-                                    type="button"
-                                    onClick={() => void handleRollback(it.trace_id)}
-                                    className="px-2 py-0.5 rounded border border-red-500/40 bg-red-500/10 text-red-400 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                                  >
-                                    <RotateCcw className="w-2.5 h-2.5" />
-                                    <span>Rollback</span>
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                            <div className="text-[var(--text-secondary)]">
-                              {it.ops_narrative?.summary_vi ||
-                                `AI ${plat} chạy ${it.tool_name || '-'}${it.target_path ? ` trên ${it.target_path}` : ''} — ${it.status || 'OK'}.`}
-                            </div>
-                            {it.args_preview && (
-                              <pre className="max-h-24 overflow-auto rounded bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-2 font-mono-tech text-[10px] text-[var(--text-secondary)] whitespace-pre-wrap break-all">
-                                {it.args_preview}
-                              </pre>
-                            )}
-                            {it.error_message && (
-                              <div className="px-2 py-1 rounded bg-red-500/10 border border-red-500/35 text-red-400 font-mono-tech text-[10px]">
-                                {it.error_message}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </React.Fragment>
-              );
-            })}
-          </tbody>
-        </table>
+                      {isOpen && (
+                        <tr className="bg-[var(--bg-canvas)]">
+                          <td colSpan={Math.max(1, colSpanTotal)} className="p-3">
+                            <LiveTraceDetailDrawer
+                              item={it}
+                              zones={zones}
+                              onCopy={handleCopy}
+                              onFilterWork={(wid) => setWorkFilter((cur) => (cur === wid ? 'ALL' : wid))}
+                              onInspectWork={(wid) => selectEntity({ type: 'WORK', id: wid }, true)}
+                              onRollback={(tid) => void handleRollback(tid)}
+                            />
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* PAGER BAR: LOAD MORE (+150 / +500) */}
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-t border-[var(--border-hairline)] bg-[var(--bg-elevated)]/60 font-mono-tech text-[10.5px]">
+          <span className="text-[var(--text-muted)]">
+            Đang hiện <strong className="text-[var(--text-primary)]">{filtered.length}</strong> dòng (đã nạp{' '}
+            <strong className="text-[var(--text-primary)]">{items.length}</strong> /{' '}
+            <strong className="text-[var(--text-primary)]">{Math.max(totalInDb, items.length)}</strong> bản ghi trong AIOS.db)
+          </span>
+          <div className="flex items-center gap-1.5">
+            {loadingMore ? (
+              <span className="text-[var(--accent-kicker)]">Đang tải thêm từ AIOS.db...</span>
+            ) : hasMore || remainingInDb > 0 ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => void handleLoadMore(150)}
+                  className="h-6 px-2.5 rounded bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] font-bold cursor-pointer"
+                >
+                  TẢI THÊM (+150)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleLoadMore(500)}
+                  className="h-6 px-2.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] font-semibold cursor-pointer"
+                >
+                  TẢI +500 (CÒN {remainingInDb})
+                </button>
+              </>
+            ) : (
+              <span className="px-2 py-0.5 rounded border border-emerald-500/35 bg-emerald-500/10 text-emerald-400">
+                ✓ ĐÃ NẠP HẾT LỊCH SỬ
+              </span>
+            )}
+          </div>
+        </div>
       </div>
     </section>
   );
