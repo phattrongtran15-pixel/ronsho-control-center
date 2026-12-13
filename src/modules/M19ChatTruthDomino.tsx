@@ -5,6 +5,7 @@ import { ChatTruthDetailDrawer, type DetailPayload } from './ChatTruthDetailDraw
 import { ChatTruthMeshGraph, type MeshLink, type MeshNode } from './ChatTruthMeshGraph';
 import { ChatTruthTables } from './ChatTruthTables';
 import { ChatTruthDictionaryTab } from './ChatTruthDictionaryTab';
+import { ChatTruthExportBar } from './ChatTruthExportBar';
 
 interface SummaryStats {
   initialized: boolean;
@@ -160,6 +161,7 @@ export const M19ChatTruthDomino: React.FC = () => {
             <RefreshCw className={`h-3.5 w-3.5 ${scanning ? 'animate-spin' : ''}`} />
             {scanning ? 'Đang quét...' : 'Quét kho chat'}
           </button>
+          <ChatTruthExportBar />
         </div>
       </div>
 

@@ -132,4 +132,35 @@ export function registerChatTruthRoutes(app: Express, serverDir: string): void {
     try { const b = (req.body || {}) as { entry_id?: string; decision?: string; new_scope?: string }; const data = await runWorker(serverDir, ['dict', '--action', 'decide', '--entry-id', String(b.entry_id || ''), '--decision', String(b.decision || ''), '--new-scope', String(b.new_scope || '')], 30_000); QUERY_CACHE.clear(); res.json(data); }
     catch (err) { res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) }); }
   });
+  app.get('/api/chat-truth/export', async (req: Request, res: Response) => {
+    try {
+      const raw = String(req.query.format || 'c4').toLowerCase();
+      const fmt = raw === 'json' || raw === 'obsidian' ? raw : 'c4';
+      res.json(await runWorker(serverDir, ['export', '--format', fmt], 30_000));
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+  app.post('/api/chat-truth/export/sync-archify', async (_req: Request, res: Response) => {
+    try {
+      const outDir = path.join(process.env.LOCALAPPDATA || 'C:\\Users\\phatt\\AppData\\Local', 'RON_AIOS_VAULT', 'chat_truth', 'exports');
+      fs.mkdirSync(outDir, { recursive: true });
+      const specs: Array<[string, string]> = [
+        ['c4', 'chat_truth_domino.c4'],
+        ['json', 'chat_truth_domino.json'],
+        ['obsidian', 'chat_truth_obsidian.md'],
+      ];
+      const files: Array<{ format: string; filename: string; path: string; bytes: number }> = [];
+      for (const [fmt, fn] of specs) {
+        const d = (await runWorker(serverDir, ['export', '--format', fmt], 30_000)) as { content?: string };
+        const txt = typeof d.content === 'string' ? d.content : JSON.stringify(d, null, 2);
+        const fp = path.join(outDir, fn);
+        fs.writeFileSync(fp, txt, 'utf-8');
+        files.push({ format: fmt, filename: fn, path: fp, bytes: Buffer.byteLength(txt, 'utf-8') });
+      }
+      res.json({ ok: true, export_dir: outDir, files });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  });
 }
