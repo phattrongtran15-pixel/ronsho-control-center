@@ -12,7 +12,6 @@ import {
   FileJson,
   GitCommitHorizontal,
   ShieldAlert,
-  Sparkles,
   Terminal,
   Wrench,
 } from 'lucide-react';
@@ -32,9 +31,11 @@ import {
   extractRealProductPathsFromCommand,
   humanizeOperationStep,
   isTempScriptPath,
+  parseCompactJobTitle,
   shortFileName,
   summarizeIncidentVi,
   translateWorkLifecycle,
+  type CompactJobTitle,
   type DiagnosedIncident,
   type ExecutiveVerdict,
   type HumanizedStep,
@@ -107,6 +108,7 @@ interface WorkBundle {
   workId: string;
   isUnbound: boolean;
   title: string;
+  compactTitle: CompactJobTitle;
   workStatus: string;
   lifecycle: TranslatedWorkLifecycle;
   verdict: ExecutiveVerdict;
@@ -185,7 +187,7 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
   const [seqMode, setSeqMode] = useState<'COMPRESSED' | 'FULL'>('COMPRESSED');
   const [ganttExpanded, setGanttExpanded] = useState<Record<string, boolean>>({});
 
-  // Aggregate traces by Work ID (Work-Centric Control Workload)
+  // Aggregate traces by Work ID
   const { bundles, globalTimeSpan } = useMemo(() => {
     const groups = new Map<string, TraceRecord[]>();
     let minTs = Number.MAX_SAFE_INTEGER;
@@ -222,12 +224,14 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
         .find((t) => !isGenericChatTitle(t));
 
       const resolvedTitle = isUnbound
-        ? 'Ngoài luồng / Chưa gắn Work ID'
+        ? 'Chưa gắn Job (Ngoài luồng)'
         : lookup?.title ||
           metaRow?.work_meta?.goal ||
           metaRow?.work_meta?.raw_title ||
           nonGenericChat ||
-          `Nhiệm vụ ${shortId(wid, 14)}`;
+          `Job ${shortId(wid, 14)}`;
+
+      const compactTitle = parseCompactJobTitle(resolvedTitle);
 
       const workStatus = String(
         lookup?.status || metaRow?.work_meta?.status || (isUnbound ? 'UNBOUND' : 'IN_PROCESS')
@@ -374,7 +378,7 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
           });
         }
 
-        // Clean Deliverables extraction (exclude runtime/tmp temp scripts, capture real files from git/write/edit)
+        // Clean Deliverables extraction
         const addProductPath = (p: string, okFlag: boolean) => {
           const clean = p.replace(/\\/g, '/').trim();
           if (!clean) return;
@@ -432,7 +436,7 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
         ) {
           lastStep.count += 1;
           lastStep.totalMs += ms;
-          if (errMsg && !lastStep.errorSnippet) lastStep.errorSnippet = errMsg.slice(0, 140);
+          if (errMsg && !lastStep.errorSnippet) lastStep.errorSnippet = errMsg.slice(0, 120);
         } else {
           compressed.push({
             stepNum: idx + 1,
@@ -449,13 +453,12 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
             count: 1,
             totalMs: ms,
             startedAt: it.started_at || '',
-            errorSnippet: errMsg.slice(0, 140),
+            errorSnippet: errMsg.slice(0, 120),
             human,
           });
         }
       });
 
-      // Check whether each incident was resolved by a later successful step
       const incidents: DiagnosedIncident[] = rawIncidents.map((inc) => {
         const laterSuccess = chrono.slice(inc.rawIdx + 1).some((r) => {
           const s = String(r.status || '').toUpperCase();
@@ -511,6 +514,7 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
         workId: wid,
         isUnbound,
         title: resolvedTitle,
+        compactTitle,
         workStatus,
         lifecycle,
         verdict,
@@ -593,52 +597,44 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
 
   const handleExportWorkBlueprint = (b: WorkBundle) => {
     const lines: string[] = [
-      `# Báo cáo Tình tiết Công việc — ${b.title}`,
+      `# Báo cáo Job — ${b.compactTitle.shortTitle}`,
       `- **Work ID:** ${b.isUnbound ? 'UNBOUND' : b.workId}`,
-      `- **Kết luận điều hành:** ${b.verdict.headline}`,
-      `- **Trạng thái hiện tại:** ${b.lifecycle.labelVi}`,
-      `- **Hành động tiếp theo:** ${b.verdict.nextAction}`,
-      `- **Nhân sự AI tham gia:** ${b.platforms.join(', ')} (${b.shifts.length} ca Chat)`,
-      `- **Khung giờ thực thi:** ${fmtTime(b.firstAt)} → ${fmtTime(b.latestAt)} (${fmtDur(b.totalMs)})`,
-      `- **Hiệu suất:** ${b.totalCalls} bước · Tỷ lệ sạch ${b.yieldPct}% · Lỗi ${b.errCount + b.blkCount} (${b.resolvedIncidentsCount} đã khắc phục, ${b.unresolvedIncidentsCount} tồn đọng)`,
+      `- **Mô tả đầy đủ:** ${b.title}`,
+      `- **Trạng thái:** ${b.lifecycle.labelVi}`,
+      `- **Nhân sự AI:** ${b.platforms.join(', ')} (${b.shifts.length} ca)`,
+      `- **Thời gian:** ${fmtTime(b.firstAt)} → ${fmtTime(b.latestAt)} (${fmtDur(b.totalMs)})`,
+      `- **Hiệu suất:** ${b.totalCalls} bước · Sạch ${b.yieldPct}% · ${b.errCount + b.blkCount} lỗi (${b.resolvedIncidentsCount} đã qua, ${b.unresolvedIncidentsCount} tồn)`,
       '',
-      '## 1. Các ca AI & Phiên Chat tham gia',
-      ...b.shifts.map(
-        (s, idx) =>
-          `${idx + 1}. **[${s.platform} · ${s.chatId}]** (${s.env}) — ${s.calls} lệnh (${fmtTime(s.firstAt)} → ${fmtTime(s.latestAt)} · ${fmtDur(s.totalMs)})`
-      ),
-      '',
-      '## 2. Diễn biến công việc (Ngôn ngữ quản lý)',
+      '## 1. Tiến trình',
       ...b.compressed
         .filter((s) => !s.human.isTempScript || s.isErr || s.isBlk)
         .map(
           (st, idx) =>
-            `${idx + 1}. **${st.human.actionVi}**${st.count > 1 ? ` (×${st.count})` : ''} — ${st.human.subjectVi} · \`${st.isOk ? 'ĐẠT' : st.isRun ? 'ĐANG CHẠY' : 'LỖI'}\` (${fmtDur(st.totalMs)})`
+            `${idx + 1}. **${st.human.actionVi}**${st.count > 1 ? ` (×${st.count})` : ''} — ${st.human.subjectVi} · \`${st.isOk ? 'ĐẠT' : st.isRun ? 'CHẠY' : 'LỖI'}\` (${fmtDur(st.totalMs)})`
         ),
       '',
-      '## 3. Sản phẩm đầu ra chính (Đã lọc bỏ file tạm)',
+      '## 2. Đầu ra',
       ...(b.productFiles.length
-        ? b.productFiles.map((f) => `- \`${f.path}\` (${f.edits} lượt cập nhật · ${f.lastOk ? 'ĐẠT' : 'LỖI'})`)
-        : ['- (Chưa ghi nhận tệp sản phẩm tạo/sửa trực tiếp)']),
-      ...(b.tempScriptsCount > 0 ? [`- *(Đã tự động loại bỏ ${b.tempScriptsCount} kịch bản tạm trong runtime/tmp)*`] : []),
+        ? b.productFiles.map((f) => `- \`${f.path}\` (×${f.edits} · ${f.lastOk ? 'ĐẠT' : 'LỖI'})`)
+        : ['- (Không có tệp tạo/sửa trực tiếp)']),
       '',
-      '## 4. Chẩn đoán sự cố đích danh',
+      '## 3. Sự cố',
       ...(b.incidents.length
         ? b.incidents.map(
             (inc) =>
-              `- **Bước #${inc.stepNum} (${inc.resolvedLater ? 'Đã khắc phục sau đó' : 'Còn tồn đọng'}):** ${inc.summaryVi}`
+              `- **#${inc.stepNum} (${inc.resolvedLater ? 'Đã qua' : 'Tồn đọng'}):** ${inc.summaryVi}`
           )
-        : ['- Luồng thực thi sạch, không phát sinh sự cố.']),
+        : ['- Không phát sinh sự cố.']),
     ];
 
     const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `work_report_${(b.isUnbound ? 'unbound' : b.workId).replace(/[^a-zA-Z0-9_-]/g, '_')}.md`;
+    a.download = `job_report_${(b.isUnbound ? 'unbound' : b.workId).replace(/[^a-zA-Z0-9_-]/g, '_')}.md`;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    onFlash(`Đã xuất Báo cáo Tình tiết (.MD) cho ${b.isUnbound ? 'Ngoài luồng' : shortId(b.workId, 14)}`);
+    onFlash(`Đã xuất Báo cáo .MD cho ${b.isUnbound ? 'Chưa gắn Job' : shortId(b.workId, 14)}`);
   };
 
   const handleExportWorkJson = (b: WorkBundle) => {
@@ -646,9 +642,9 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
       schema: 'RON_WORK_WORKLOAD_REPORT_V2',
       exported_at_utc: new Date().toISOString(),
       work_id: b.isUnbound ? null : b.workId,
-      title: b.title,
+      short_title: b.compactTitle.shortTitle,
+      full_title: b.title,
       status_vi: b.lifecycle.labelVi,
-      verdict: b.verdict,
       platforms: b.platforms,
       shifts: b.shifts,
       metrics: {
@@ -674,10 +670,10 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `work_report_${(b.isUnbound ? 'unbound' : b.workId).replace(/[^a-zA-Z0-9_-]/g, '_')}.json`;
+    a.download = `job_report_${(b.isUnbound ? 'unbound' : b.workId).replace(/[^a-zA-Z0-9_-]/g, '_')}.json`;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    onFlash(`Đã xuất dữ liệu JSON cho ${b.isUnbound ? 'Ngoài luồng' : shortId(b.workId, 14)}`);
+    onFlash(`Đã xuất JSON cho ${b.isUnbound ? 'Chưa gắn Job' : shortId(b.workId, 14)}`);
   };
 
   const ganttTicks = useMemo(() => {
@@ -685,28 +681,21 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
     return [0, 0.25, 0.5, 0.75, 1].map((ratio) => fmtTime(new Date(minTs + spanMs * ratio).toISOString()));
   }, [globalTimeSpan]);
 
-  const verdictToneStyle = (tone: ExecutiveVerdict['tone']) => {
-    if (tone === 'GREEN') return 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300';
-    if (tone === 'RED') return 'border-red-500/45 bg-red-500/10 text-red-300';
-    if (tone === 'SKY') return 'border-sky-500/40 bg-sky-500/10 text-sky-300';
-    return 'border-amber-500/40 bg-amber-500/10 text-amber-300';
-  };
-
   return (
     <div data-testid="sys06-control-workload-hub" className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
-      {/* MODE 1: WORK-CENTRIC MASTER–DETAIL (2 COLUMNS IN 1 SCREEN) */}
+      {/* MODE 1: WORK-CENTRIC MASTER–DETAIL (2 COLUMNS, FULL HEIGHT) */}
       {reviewMode === 'WORK_SPLIT' && (
         <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5 overflow-hidden">
-          {/* LEFT MASTER LIST: WORK ID BUNDLES */}
+          {/* LEFT MASTER LIST: JOB LIST */}
           <div className="lg:col-span-4 min-h-0 flex flex-col rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden">
-            <div className="shrink-0 px-3 py-2 bg-[var(--bg-elevated)]/60 border-b border-[var(--border-hairline)] flex items-center justify-between font-mono-tech text-[10px] font-bold uppercase text-[var(--text-muted)]">
-              <span>Danh sách Đề bài ({bundles.length})</span>
+            <div className="shrink-0 px-3 py-1.5 bg-[var(--bg-elevated)]/60 border-b border-[var(--border-hairline)] flex items-center justify-between font-mono-tech text-[10px] font-bold uppercase text-[var(--text-muted)]">
+              <span>Danh sách Job ({bundles.length})</span>
               <span>Sạch % · Bước</span>
             </div>
             <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-[var(--border-hairline)]">
               {bundles.length === 0 ? (
                 <div className="p-6 text-center text-[11.5px] text-[var(--text-muted)]">
-                  Không có đề bài nào trong phạm vi lọc hiện tại.
+                  Không có Job nào khớp bộ lọc.
                 </div>
               ) : (
                 bundles.map((b) => {
@@ -723,7 +712,7 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                         setActiveWorkKey(b.workId);
                         setActiveShiftFilter('ALL');
                       }}
-                      className={`p-3 cursor-pointer transition-colors space-y-1.5 ${
+                      className={`px-3 py-2.5 cursor-pointer transition-colors space-y-1.5 ${
                         isSelected
                           ? 'bg-[var(--bg-elevated)]/90 border-l-3 border-l-[var(--accent-primary)]'
                           : 'hover:bg-[var(--bg-hover)]'
@@ -739,33 +728,37 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                                   : 'border-sky-500/35 bg-sky-500/10 text-sky-400'
                               }`}
                             >
-                              {b.isUnbound ? 'CHƯA GẮN WORK' : shortId(b.workId, 13)}
+                              {b.isUnbound ? 'CHƯA GẮN' : shortId(b.workId, 13)}
                             </span>
+                            {b.compactTitle.tag && (
+                              <span className="px-1.5 py-0.2 rounded bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--text-secondary)] font-bold">
+                                {b.compactTitle.tag}
+                              </span>
+                            )}
                             {b.runCount > 0 && (
                               <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-400 border border-amber-500/40 font-bold animate-pulse">
-                                ĐANG CHẠY
+                                CHẠY
                               </span>
                             )}
                             {b.mixedScopes.length > 1 && (
                               <span
-                                title={`Phát hiện lẫn thao tác giữa: ${b.mixedScopes.join(', ')}`}
+                                title={`Lẫn dự án: ${b.mixedScopes.join(', ')}`}
                                 className="px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-400 border border-amber-500/35 font-bold"
                               >
-                                Lẫn {b.mixedScopes.length} dự án
+                                Lẫn {b.mixedScopes.length} DA
                               </span>
                             )}
-                            <span className="text-[var(--text-muted)]">{b.shifts.length} ca</span>
                           </div>
                           <div
-                            className="text-[12px] font-bold text-[var(--text-primary)] leading-snug line-clamp-2 mt-1"
-                            title={b.title}
+                            className="text-[12px] font-bold text-[var(--text-primary)] leading-snug truncate mt-1"
+                            title={b.compactTitle.fullTitle}
                           >
-                            {b.title}
+                            {b.compactTitle.shortTitle}
                           </div>
                         </div>
 
                         <div className="text-right shrink-0 font-mono-tech">
-                          <div className={`text-[14px] font-bold leading-none font-tabular ${yieldCls}`}>
+                          <div className={`text-[13.5px] font-bold leading-none font-tabular ${yieldCls}`}>
                             {b.yieldPct}%
                           </div>
                           <div className="text-[9.5px] text-[var(--text-muted)] mt-0.5 font-tabular">
@@ -774,7 +767,7 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                         </div>
                       </div>
 
-                      {/* 4-STEP REAL LIFECYCLE BAR */}
+                      {/* 4-STEP LIFECYCLE BAR */}
                       {!b.isUnbound && (
                         <div className="grid grid-cols-4 gap-1 font-mono-tech text-[8.5px] font-bold text-center">
                           <div
@@ -788,11 +781,9 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                           </div>
                           <div
                             className={`py-0.5 rounded border ${
-                              isVerified
+                              isVerified || isDone
                                 ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-400'
-                                : isDone
-                                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
-                                  : 'bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-muted)]'
+                                : 'bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-muted)]'
                             }`}
                           >
                             2. XONG
@@ -822,17 +813,13 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
 
                       <div className="flex items-center justify-between font-mono-tech text-[9.5px] text-[var(--text-muted)]">
                         <span className="truncate">
-                          {b.platforms.join(' · ')} · {b.productFiles.length} sản phẩm
+                          {b.platforms.join(' · ')} · {b.productFiles.length} tệp
                         </span>
                         <span>
                           {b.unresolvedIncidentsCount > 0 ? (
-                            <span className="text-red-400 font-bold">
-                              {b.unresolvedIncidentsCount} lỗi tồn đọng
-                            </span>
+                            <span className="text-red-400 font-bold">{b.unresolvedIncidentsCount} tồn</span>
                           ) : errBlk > 0 ? (
-                            <span className="text-amber-400">
-                              {errBlk} lỗi (đã qua)
-                            </span>
+                            <span className="text-amber-400">{errBlk} đã qua</span>
                           ) : (
                             <span className="text-emerald-400">Sạch</span>
                           )}{' '}
@@ -846,21 +833,26 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
             </div>
           </div>
 
-          {/* RIGHT DETAIL: EXECUTIVE CLARITY COCKPIT */}
+          {/* RIGHT DETAIL: COMPACT EXECUTIVE VIEW (FULL HEIGHT, NO DEAD SPACE) */}
           <div className="lg:col-span-8 min-h-0 flex flex-col rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden">
             {!effectiveBundle ? (
               <div className="flex-1 flex items-center justify-center text-[12px] text-[var(--text-muted)]">
-                Chọn 1 Đề bài ở cột trái để thấu thị toàn bộ diễn biến.
+                Chọn 1 Job ở cột trái để xem chi tiết.
               </div>
             ) : (
-              <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3">
-                {/* DETAIL HEADER */}
-                <div className="flex flex-wrap items-start justify-between gap-2 pb-2 border-b border-[var(--border-hairline)]">
+              <div className="flex-1 min-h-0 flex flex-col p-3 gap-2.5 overflow-y-auto lg:overflow-hidden">
+                {/* COMPACT HEADER (NO VERDICT BANNER) */}
+                <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-hairline)]">
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-1.5 font-mono-tech text-[10px]">
-                      <span className="px-2 py-0.5 rounded border border-sky-500/40 bg-sky-500/10 text-sky-400 font-bold">
-                        {effectiveBundle.isUnbound ? 'NGOÀI LUỒNG' : shortId(effectiveBundle.workId, 18)}
+                      <span className="px-1.5 py-0.5 rounded border border-sky-500/40 bg-sky-500/10 text-sky-400 font-bold">
+                        {effectiveBundle.isUnbound ? 'CHƯA GẮN JOB' : shortId(effectiveBundle.workId, 16)}
                       </span>
+                      {effectiveBundle.compactTitle.tag && (
+                        <span className="px-1.5 py-0.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] font-bold">
+                          {effectiveBundle.compactTitle.tag}
+                        </span>
+                      )}
                       <span className={`px-2 py-0.5 rounded border font-bold ${effectiveBundle.lifecycle.badgeClass}`}>
                         {effectiveBundle.lifecycle.labelVi}
                       </span>
@@ -869,8 +861,11 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                         {fmtDur(effectiveBundle.totalMs)})
                       </span>
                     </div>
-                    <h3 className="text-[14px] font-bold text-[var(--text-primary)] leading-snug break-words">
-                      {effectiveBundle.title}
+                    <h3
+                      className="text-[13.5px] font-bold text-[var(--text-primary)] truncate"
+                      title={effectiveBundle.compactTitle.fullTitle}
+                    >
+                      {effectiveBundle.compactTitle.shortTitle}
                     </h3>
                   </div>
 
@@ -879,7 +874,7 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                       <button
                         type="button"
                         onClick={() => onInspectWork(effectiveBundle.workId)}
-                        className="h-7 px-2.5 rounded-md border border-sky-500/40 bg-sky-500/10 text-sky-400 font-bold cursor-pointer"
+                        className="h-6 px-2 rounded border border-sky-500/40 bg-sky-500/10 text-sky-400 font-bold cursor-pointer"
                       >
                         Inspector
                       </button>
@@ -887,15 +882,15 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                     <button
                       type="button"
                       onClick={() => handleExportWorkBlueprint(effectiveBundle)}
-                      className="h-7 px-2.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] font-bold inline-flex items-center gap-1 cursor-pointer"
+                      className="h-6 px-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] font-bold inline-flex items-center gap-1 cursor-pointer"
                     >
                       <Download className="w-3 h-3" />
-                      <span>Báo cáo .MD</span>
+                      <span>.MD</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleExportWorkJson(effectiveBundle)}
-                      className="h-7 px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] font-bold inline-flex items-center gap-1 cursor-pointer"
+                      className="h-6 px-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] font-bold inline-flex items-center gap-1 cursor-pointer"
                     >
                       <FileJson className="w-3 h-3" />
                       <span>JSON</span>
@@ -904,7 +899,7 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenFeedForWork(effectiveBundle.workId)}
-                        className="h-7 px-2.5 rounded-md border border-[var(--accent-primary)]/45 bg-[var(--accent-primary)]/10 hover:bg-[var(--accent-primary)] hover:text-[var(--accent-primary-ink)] text-[var(--accent-kicker)] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                        className="h-6 px-2 rounded border border-[var(--accent-primary)]/45 bg-[var(--accent-primary)]/10 hover:bg-[var(--accent-primary)] hover:text-[var(--accent-primary-ink)] text-[var(--accent-kicker)] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
                       >
                         <span>Log 14 cột</span>
                         <ArrowRight className="w-3 h-3" />
@@ -913,134 +908,105 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                   </div>
                 </div>
 
-                {/* EXECUTIVE VERDICT BANNER */}
-                <div
-                  className={`rounded-lg border px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${verdictToneStyle(
-                    effectiveBundle.verdict.tone
-                  )}`}
-                >
-                  <div className="space-y-0.5 min-w-0">
-                    <div className="text-[12px] font-bold flex items-center gap-1.5">
-                      {effectiveBundle.verdict.tone === 'GREEN' ? (
-                        <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      ) : effectiveBundle.verdict.tone === 'RED' ? (
-                        <ShieldAlert className="w-4 h-4 shrink-0" />
-                      ) : (
-                        <Sparkles className="w-4 h-4 shrink-0" />
-                      )}
-                      <span>{effectiveBundle.verdict.headline}</span>
-                    </div>
-                    <div className="text-[11px] opacity-90">{effectiveBundle.verdict.detail}</div>
+                {/* COMPACT SHIFT RAIL + 4 KPI STRIP */}
+                <div className="shrink-0 space-y-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono-tech text-[9.5px] font-bold uppercase text-[var(--text-muted)] inline-flex items-center gap-1 mr-0.5">
+                      <Bot className="w-3 h-3 text-sky-400" />
+                      Ca ({effectiveBundle.shifts.length}):
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveShiftFilter('ALL')}
+                      className={`px-2 py-0.5 rounded border font-mono-tech text-[10px] font-bold cursor-pointer ${
+                        activeShiftFilter === 'ALL'
+                          ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
+                          : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      Tất cả ({effectiveBundle.totalCalls})
+                    </button>
+                    {effectiveBundle.shifts.map((s) => {
+                      const active = activeShiftFilter === s.chatId;
+                      const bad = s.errCount + s.blkCount;
+                      return (
+                        <button
+                          key={`${s.platform}-${s.chatId}`}
+                          type="button"
+                          onClick={() => setActiveShiftFilter(active ? 'ALL' : s.chatId)}
+                          className={`px-2 py-0.5 rounded border font-mono-tech text-[10px] inline-flex items-center gap-1 cursor-pointer ${
+                            active
+                              ? 'border-sky-500 bg-sky-500/20 text-sky-300 font-bold'
+                              : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
+                          }`}
+                        >
+                          <span className="text-sky-400 font-bold">{s.platform}</span>
+                          <span className="text-amber-400">{s.chatId}</span>
+                          <span className="text-[var(--text-primary)] font-bold">{s.calls}</span>
+                          {bad > 0 && <span className="text-red-400 font-bold">· {bad} lỗi</span>}
+                        </button>
+                      );
+                    })}
                   </div>
-                  <div className="shrink-0 text-[10.5px] font-semibold px-2.5 py-1 rounded-md bg-[var(--bg-canvas)]/70 border border-current/25 text-[var(--text-primary)]">
-                    Bước kế: {effectiveBundle.verdict.nextAction}
-                  </div>
-                </div>
 
-                {/* SHIFT RAIL: AI & CHAT SHIFTS PARTICIPATING IN THIS WORK */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-mono-tech text-[9.5px] font-bold uppercase text-[var(--text-muted)] inline-flex items-center gap-1 mr-1">
-                    <Bot className="w-3.5 h-3.5 text-sky-400" />
-                    Ca thực thi ({effectiveBundle.shifts.length}):
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setActiveShiftFilter('ALL')}
-                    className={`px-2 py-0.5 rounded-md border font-mono-tech text-[10px] font-bold cursor-pointer ${
-                      activeShiftFilter === 'ALL'
-                        ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
-                        : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
-                    }`}
-                  >
-                    Tất cả ({effectiveBundle.totalCalls})
-                  </button>
-                  {effectiveBundle.shifts.map((s) => {
-                    const active = activeShiftFilter === s.chatId;
-                    const bad = s.errCount + s.blkCount;
-                    return (
-                      <button
-                        key={`${s.platform}-${s.chatId}`}
-                        type="button"
-                        onClick={() => setActiveShiftFilter(active ? 'ALL' : s.chatId)}
-                        className={`px-2 py-0.5 rounded-md border font-mono-tech text-[10px] inline-flex items-center gap-1.5 cursor-pointer ${
-                          active
-                            ? 'border-sky-500 bg-sky-500/20 text-sky-300 font-bold'
-                            : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono-tech">
+                    <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5">
+                      <div className="text-[9px] text-[var(--text-muted)] uppercase">Tổng bước</div>
+                      <div className="text-[13.5px] font-bold text-[var(--text-primary)] font-tabular">
+                        {effectiveBundle.totalCalls}{' '}
+                        <span className="text-[10px] font-normal text-[var(--text-secondary)]">
+                          ({fmtDur(effectiveBundle.totalMs)})
+                        </span>
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5">
+                      <div className="text-[9px] text-[var(--text-muted)] uppercase">Tỷ lệ sạch</div>
+                      <div
+                        className={`text-[13.5px] font-bold font-tabular ${
+                          effectiveBundle.yieldPct >= 90
+                            ? 'text-emerald-400'
+                            : effectiveBundle.yieldPct >= 75
+                              ? 'text-amber-400'
+                              : 'text-red-400'
                         }`}
                       >
-                        <span className="text-sky-400 font-bold">{s.platform}</span>
-                        <span className="text-amber-400">{s.chatId}</span>
-                        <span className="text-[var(--text-primary)] font-bold">{s.calls}</span>
-                        {bad > 0 && <span className="text-red-400 font-bold">· {bad} lỗi</span>}
-                        <span className="text-[var(--text-muted)]">
-                          ({fmtTime(s.firstAt)}→{fmtTime(s.latestAt)})
+                        {effectiveBundle.yieldPct}%
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5">
+                      <div className="text-[9px] text-[var(--text-muted)] uppercase">Lỗi / Lặp</div>
+                      <div
+                        className={`text-[13.5px] font-bold font-tabular ${
+                          effectiveBundle.errCount + effectiveBundle.blkCount === 0
+                            ? 'text-emerald-400'
+                            : effectiveBundle.unresolvedIncidentsCount === 0
+                              ? 'text-amber-400'
+                              : 'text-red-400'
+                        }`}
+                      >
+                        {effectiveBundle.errCount + effectiveBundle.blkCount} lỗi{' '}
+                        <span className="text-[10px] font-normal text-[var(--text-muted)]">
+                          · {effectiveBundle.reworkCount} lặp
                         </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* 4 CLEAR EXECUTIVE KPIs */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono-tech">
-                  <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2">
-                    <div className="text-[9.5px] text-[var(--text-muted)] uppercase">Tổng bước</div>
-                    <div className="text-[14.5px] font-bold text-[var(--text-primary)] font-tabular">
-                      {effectiveBundle.totalCalls}{' '}
-                      <span className="text-[10.5px] font-normal text-[var(--text-secondary)]">
-                        ({fmtDur(effectiveBundle.totalMs)})
-                      </span>
+                      </div>
                     </div>
-                  </div>
-                  <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2">
-                    <div className="text-[9.5px] text-[var(--text-muted)] uppercase">Tỷ lệ sạch</div>
-                    <div
-                      className={`text-[14.5px] font-bold font-tabular ${
-                        effectiveBundle.yieldPct >= 90
-                          ? 'text-emerald-400'
-                          : effectiveBundle.yieldPct >= 75
-                            ? 'text-amber-400'
-                            : 'text-red-400'
-                      }`}
-                    >
-                      {effectiveBundle.yieldPct}%
-                      {effectiveBundle.runCount > 0 && (
-                        <span className="ml-1 text-[10px] text-amber-400">({effectiveBundle.runCount} đang chạy)</span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2">
-                    <div className="text-[9.5px] text-[var(--text-muted)] uppercase">Lỗi &amp; Lặp lại</div>
-                    <div
-                      className={`text-[14.5px] font-bold font-tabular ${
-                        effectiveBundle.errCount + effectiveBundle.blkCount === 0
-                          ? 'text-emerald-400'
-                          : effectiveBundle.unresolvedIncidentsCount === 0
-                            ? 'text-amber-400'
-                            : 'text-red-400'
-                      }`}
-                    >
-                      {effectiveBundle.errCount + effectiveBundle.blkCount} lỗi{' '}
-                      <span className="text-[10px] font-normal text-[var(--text-muted)]">
-                        · {effectiveBundle.reworkCount} lặp ({effectiveBundle.wastePct}%)
-                      </span>
-                    </div>
-                  </div>
-                  <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2">
-                    <div className="text-[9.5px] text-[var(--text-muted)] uppercase">Sản phẩm chính</div>
-                    <div className="text-[14.5px] font-bold text-sky-400 font-tabular">
-                      {effectiveBundle.productFiles.length} tệp · {effectiveBundle.testCommands.length} kiểm tra
+                    <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5">
+                      <div className="text-[9px] text-[var(--text-muted)] uppercase">Đầu ra</div>
+                      <div className="text-[13.5px] font-bold text-sky-400 font-tabular">
+                        {effectiveBundle.productFiles.length} tệp · {effectiveBundle.testCommands.length} kiểm tra
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                {/* 2-COLUMN ANATOMY: HUMAN-NATIVE SEQUENCE + CLEAN DELIVERABLES & SPECIFIC DIAGNOSTICS */}
-                <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
-                  {/* LEFT 7: SEQUENCE WITH EXEC / TECH TOGGLE */}
-                  <div className="xl:col-span-7 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] overflow-hidden flex flex-col">
-                    <div className="px-3 py-2 bg-[var(--bg-elevated)]/60 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-1.5">
+                {/* FULL-HEIGHT 2-COLUMN BODY: TIẾN TRÌNH (LEFT 7) + ĐẦU RA & SỰ CỐ (RIGHT 5) */}
+                <div className="flex-1 min-h-[260px] lg:min-h-0 grid grid-cols-1 xl:grid-cols-12 gap-2.5 overflow-hidden">
+                  {/* LEFT 7: TIẾN TRÌNH */}
+                  <div className="xl:col-span-7 min-h-0 flex flex-col rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] overflow-hidden">
+                    <div className="shrink-0 px-3 py-1.5 bg-[var(--bg-elevated)]/60 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-1.5">
                       <span className="font-mono-tech text-[10px] font-bold uppercase text-emerald-400 inline-flex items-center gap-1">
                         <GitCommitHorizontal className="w-3.5 h-3.5" />
-                        Diễn biến thực thi ({audienceMode === 'EXEC' ? 'Ngôn ngữ quản lý' : 'Lệnh kỹ thuật'})
+                        Tiến trình ({audienceMode === 'EXEC' ? displayedCompressed.length : displayedRaw.length})
                       </span>
                       <div className="flex items-center gap-1">
                         <div className="inline-flex rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden font-mono-tech text-[9.5px] font-bold">
@@ -1053,7 +1019,7 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                                 : 'text-[var(--text-secondary)]'
                             }`}
                           >
-                            Quản lý
+                            Tóm tắt
                           </button>
                           <button
                             type="button"
@@ -1078,7 +1044,7 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                                   : 'text-[var(--text-secondary)]'
                               }`}
                             >
-                              Nén ({displayedCompressed.length})
+                              Nén
                             </button>
                             <button
                               type="button"
@@ -1089,79 +1055,71 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                                   : 'text-[var(--text-secondary)]'
                               }`}
                             >
-                              Đủ ({displayedRaw.length})
+                              Đủ
                             </button>
                           </div>
                         )}
                       </div>
                     </div>
 
-                    <div className="max-h-[320px] overflow-y-auto divide-y divide-[var(--border-hairline)]/60">
+                    <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-[var(--border-hairline)]/60">
                       {audienceMode === 'EXEC' ? (
                         displayedCompressed.map((step, idx) => (
                           <div
                             key={`${step.chatId}-${step.tool}-${idx}`}
-                            className={`px-3 py-2 flex items-start gap-2.5 text-[11px] ${
+                            className={`px-3 py-1.5 flex items-center gap-2 text-[11px] ${
                               step.isErr || step.isBlk ? 'bg-red-500/5' : step.isRun ? 'bg-amber-500/5' : ''
                             }`}
                           >
-                            <span className="w-5 h-5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] font-mono-tech text-[9.5px] font-bold text-[var(--text-muted)] flex items-center justify-center shrink-0 mt-0.5">
+                            <span className="w-5 h-5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] font-mono-tech text-[9px] font-bold text-[var(--text-muted)] flex items-center justify-center shrink-0">
                               {step.stepNum}
                             </span>
-                            <div className="min-w-0 flex-1 space-y-0.5">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <strong className="text-[11.5px] text-[var(--text-primary)]">
-                                  {step.human.actionVi}
-                                </strong>
-                                {step.count > 1 && (
-                                  <span className="px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-400 font-mono-tech text-[9px] font-bold">
-                                    ×{step.count} lần
-                                  </span>
-                                )}
-                                <span
-                                  className={`px-1.5 py-0.2 rounded font-mono-tech text-[9px] font-bold border ${
-                                    step.isErr || step.isBlk
-                                      ? 'bg-red-500/15 text-red-400 border-red-500/40'
-                                      : step.isRun
-                                        ? 'bg-amber-500/15 text-amber-400 border-amber-500/40'
-                                        : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/35'
-                                  }`}
-                                >
-                                  {step.isErr || step.isBlk ? 'LỖI' : step.isRun ? 'ĐANG CHẠY' : 'ĐẠT'}
+                            <div className="min-w-0 flex-1 flex items-center gap-1.5">
+                              <strong className="text-[11px] text-[var(--text-primary)] shrink-0">
+                                {step.human.actionVi}
+                              </strong>
+                              {step.count > 1 && (
+                                <span className="px-1 rounded bg-amber-500/15 text-amber-400 font-mono-tech text-[9px] font-bold shrink-0">
+                                  ×{step.count}
                                 </span>
-                                <span className="ml-auto font-mono-tech text-[9.5px] text-[var(--text-muted)] inline-flex items-center gap-1 font-tabular">
-                                  <Clock className="w-2.5 h-2.5" />
-                                  {fmtTime(step.startedAt)} · {fmtDur(step.totalMs)}
-                                </span>
-                              </div>
-                              <div className="text-[10.5px] text-[var(--text-secondary)] truncate" title={step.target}>
-                                {step.human.subjectVi}
-                              </div>
-                              {step.errorSnippet && (
-                                <div className="font-mono-tech text-[10px] text-red-400 break-words">
-                                  ↳ Chi tiết lỗi: {step.errorSnippet}
-                                </div>
                               )}
+                              <span
+                                className="text-[10.5px] text-[var(--text-secondary)] truncate"
+                                title={step.target || step.human.subjectVi}
+                              >
+                                {step.human.subjectVi}
+                              </span>
                             </div>
+                            <span
+                              className={`px-1.5 py-0.2 rounded font-mono-tech text-[9px] font-bold border shrink-0 ${
+                                step.isErr || step.isBlk
+                                  ? 'bg-red-500/15 text-red-400 border-red-500/40'
+                                  : step.isRun
+                                    ? 'bg-amber-500/15 text-amber-400 border-amber-500/40'
+                                    : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/35'
+                              }`}
+                            >
+                              {step.isErr || step.isBlk ? 'LỖI' : step.isRun ? 'CHẠY' : 'ĐẠT'}
+                            </span>
+                            <span className="font-mono-tech text-[9.5px] text-[var(--text-muted)] shrink-0 font-tabular hidden sm:inline">
+                              {fmtDur(step.totalMs)}
+                            </span>
                           </div>
                         ))
                       ) : seqMode === 'COMPRESSED' ? (
                         displayedCompressed.map((step, idx) => (
                           <div
                             key={`${step.chatId}-${step.tool}-${idx}`}
-                            className={`px-3 py-2 flex items-start gap-2 text-[11px] ${
+                            className={`px-3 py-1.5 flex items-start gap-2 text-[10.5px] ${
                               step.isErr || step.isBlk ? 'bg-red-500/5' : step.isRun ? 'bg-amber-500/5' : ''
                             }`}
                           >
-                            <span className="w-5 h-5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] font-mono-tech text-[9.5px] font-bold text-[var(--text-muted)] flex items-center justify-center shrink-0 mt-0.5">
+                            <span className="w-5 h-5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] font-mono-tech text-[9px] font-bold text-[var(--text-muted)] flex items-center justify-center shrink-0 mt-0.5">
                               {step.stepNum}
                             </span>
                             <div className="min-w-0 flex-1 space-y-0.5">
                               <div className="flex flex-wrap items-center gap-1.5 font-mono-tech">
                                 <span className="text-[9.5px] text-amber-400">{step.chatId}</span>
-                                <span className="px-1 py-0.2 rounded bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[9px] font-bold text-[var(--accent-kicker)]">
-                                  {step.act}
-                                </span>
                                 <strong className="text-[var(--text-primary)]">{step.tool}</strong>
                                 {step.count > 1 && (
                                   <span className="px-1 rounded bg-amber-500/15 text-amber-400 text-[9px] font-bold">
@@ -1169,12 +1127,12 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                                   </span>
                                 )}
                                 <span
-                                  className={`px-1.5 py-0.2 rounded text-[9px] font-bold border ${
+                                  className={`px-1 rounded text-[9px] font-bold ${
                                     step.isErr || step.isBlk
-                                      ? 'bg-red-500/15 text-red-400 border-red-500/40'
+                                      ? 'bg-red-500/15 text-red-400'
                                       : step.isRun
-                                        ? 'bg-amber-500/15 text-amber-400 border-amber-500/40'
-                                        : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/35'
+                                        ? 'bg-amber-500/15 text-amber-400'
+                                        : 'bg-emerald-500/15 text-emerald-400'
                                   }`}
                                 >
                                   {step.status}
@@ -1185,13 +1143,8 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                                 </span>
                               </div>
                               {step.target && (
-                                <div className="font-mono-tech text-[10px] text-[var(--text-secondary)] break-all">
+                                <div className="font-mono-tech text-[9.5px] text-[var(--text-secondary)] truncate" title={step.target}>
                                   {step.target}
-                                </div>
-                              )}
-                              {step.errorSnippet && (
-                                <div className="font-mono-tech text-[10px] text-red-400 break-words">
-                                  ↳ {step.errorSnippet}
                                 </div>
                               )}
                             </div>
@@ -1211,7 +1164,6 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                               }`}
                             >
                               <span className="text-[var(--text-muted)] w-5 text-right shrink-0">{idx + 1}.</span>
-                              <span className="text-amber-400 shrink-0">{getChatKey(it)}</span>
                               <span
                                 className={`px-1 rounded text-[9px] font-bold shrink-0 ${
                                   isBad
@@ -1237,36 +1189,35 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                     </div>
                   </div>
 
-                  {/* RIGHT 5: CLEAN DELIVERABLES + SPECIFIC INCIDENT DIAGNOSTICS */}
-                  <div className="xl:col-span-5 flex flex-col gap-2.5">
-                    {/* CLEAN DELIVERABLES */}
-                    <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] overflow-hidden">
-                      <div className="px-3 py-2 bg-[var(--bg-elevated)]/60 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
+                  {/* RIGHT 5: ĐẦU RA (FLEX-1) + SỰ CỐ (COMPACT) */}
+                  <div className="xl:col-span-5 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+                    {/* ĐẦU RA */}
+                    <div className="flex-1 min-h-0 flex flex-col rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] overflow-hidden">
+                      <div className="shrink-0 px-3 py-1.5 bg-[var(--bg-elevated)]/60 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
                         <span className="font-mono-tech text-[10px] font-bold uppercase text-sky-400 inline-flex items-center gap-1.5">
                           <FileCode2 className="w-3.5 h-3.5" />
-                          Sản phẩm đầu ra chính ({effectiveBundle.productFiles.length})
+                          Đầu ra ({effectiveBundle.productFiles.length})
                         </span>
-                        {effectiveBundle.tempScriptsCount > 0 && (
-                          <span className="font-mono-tech text-[9px] text-[var(--text-muted)]">
-                            Đã ẩn {effectiveBundle.tempScriptsCount} file tạm
-                          </span>
-                        )}
-                      </div>
-                      <div className="p-2.5 space-y-2 max-h-[175px] overflow-y-auto text-[10.5px]">
-                        {effectiveBundle.mixedScopes.length > 1 && (
-                          <div className="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-300 flex items-start gap-1.5">
-                            <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-400" />
-                            <span>
-                              Phát hiện chạm <strong>{effectiveBundle.mixedScopes.length} dự án</strong> ({effectiveBundle.mixedScopes.join(' & ')}) trong cùng Work ID — có thể do 2 phòng chat chạy song song.
+                        <div className="flex items-center gap-1.5 font-mono-tech text-[9px]">
+                          {effectiveBundle.mixedScopes.length > 1 && (
+                            <span
+                              title={`Lẫn thao tác giữa: ${effectiveBundle.mixedScopes.join(' & ')}`}
+                              className="px-1.5 py-0.2 rounded border border-amber-500/40 bg-amber-500/15 text-amber-400 font-bold"
+                            >
+                              Lẫn {effectiveBundle.mixedScopes.length} dự án
                             </span>
-                          </div>
-                        )}
-
+                          )}
+                          {effectiveBundle.tempScriptsCount > 0 && (
+                            <span className="text-[var(--text-muted)]">-{effectiveBundle.tempScriptsCount} tạm</span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-1.5 text-[10.5px]">
                         {effectiveBundle.productFiles.length > 0 ? (
                           effectiveBundle.productFiles.map((f) => (
                             <div
                               key={f.path}
-                              className="flex items-center justify-between gap-2 px-2 py-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[10.5px]"
+                              className="flex items-center justify-between gap-2 px-2 py-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)]"
                             >
                               <div className="min-w-0 flex-1">
                                 <div className="font-semibold text-[var(--text-primary)] truncate" title={f.path}>
@@ -1289,16 +1240,14 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                             </div>
                           ))
                         ) : (
-                          <div className="text-[var(--text-muted)]">
-                            Chưa có tệp sản phẩm tạo/sửa trực tiếp trong phạm vi này.
-                          </div>
+                          <div className="text-[var(--text-muted)] px-1 py-2">Chưa có tệp tạo/sửa trực tiếp.</div>
                         )}
 
                         {effectiveBundle.testCommands.length > 0 && (
                           <div className="space-y-1 pt-1.5 border-t border-[var(--border-hairline)]/70">
-                            <div className="font-mono-tech text-[9.5px] font-bold text-[var(--text-muted)] uppercase inline-flex items-center gap-1">
+                            <div className="font-mono-tech text-[9px] font-bold text-[var(--text-muted)] uppercase inline-flex items-center gap-1">
                               <Terminal className="w-3 h-3" />
-                              Kiểm tra &amp; Đóng gói ({effectiveBundle.testCommands.length})
+                              Kiểm tra ({effectiveBundle.testCommands.length})
                             </div>
                             {effectiveBundle.testCommands.slice(-4).map((cmd, idx) => (
                               <div
@@ -1326,12 +1275,12 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                       </div>
                     </div>
 
-                    {/* SPECIFIC INCIDENT DIAGNOSTICS */}
-                    <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] overflow-hidden flex-1">
-                      <div className="px-3 py-2 bg-[var(--bg-elevated)]/60 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
+                    {/* SỰ CỐ (COMPACT 1-LINE PER INCIDENT) */}
+                    <div className="shrink-0 max-h-[40%] flex flex-col rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] overflow-hidden">
+                      <div className="shrink-0 px-3 py-1.5 bg-[var(--bg-elevated)]/60 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
                         <span className="font-mono-tech text-[10px] font-bold uppercase text-amber-400 inline-flex items-center gap-1.5">
                           <Wrench className="w-3.5 h-3.5" />
-                          Chẩn đoán sự cố ({effectiveBundle.incidents.length})
+                          Sự cố ({effectiveBundle.incidents.length})
                         </span>
                         {effectiveBundle.incidents.length > 0 && (
                           <span className="font-mono-tech text-[9px] text-[var(--text-muted)]">
@@ -1339,51 +1288,41 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                           </span>
                         )}
                       </div>
-                      <div className="p-2.5 space-y-1.5 max-h-[175px] overflow-y-auto text-[10.5px]">
+                      <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-1 text-[10px]">
                         {effectiveBundle.incidents.length === 0 ? (
-                          <div className="rounded-md border border-emerald-500/35 bg-emerald-500/10 p-2 text-emerald-400 flex items-start gap-2">
-                            <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                            <span>
-                              Luồng thực thi sạch (0 sự cố). Bấm <strong>Báo cáo .MD</strong> để lưu chuẩn.
-                            </span>
+                          <div className="px-2 py-1.5 rounded border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 font-semibold flex items-center gap-1.5">
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                            <span>Sạch · Không phát sinh sự cố</span>
                           </div>
                         ) : (
                           effectiveBundle.incidents.map((inc, idx) => (
                             <div
                               key={`${inc.stepNum}-${idx}`}
-                              className={`rounded-md border p-2 space-y-0.5 ${
+                              title={inc.summaryVi}
+                              className={`px-2 py-1 rounded border flex items-center justify-between gap-2 font-mono-tech ${
                                 !inc.resolvedLater
                                   ? 'border-red-500/45 bg-red-500/10'
                                   : 'border-[var(--border-hairline)] bg-[var(--bg-surface)]'
                               }`}
                             >
-                              <div className="flex items-center justify-between gap-1 font-mono-tech text-[9.5px] font-bold">
-                                <span className="inline-flex items-center gap-1 text-[var(--text-primary)]">
-                                  {inc.bucket === 'INFRA_GATE' ? (
-                                    <ShieldAlert className="w-3 h-3 text-red-400" />
-                                  ) : (
-                                    <Cpu className="w-3 h-3 text-amber-400" />
-                                  )}
-                                  Bước #{inc.stepNum} ·{' '}
-                                  {inc.bucket === 'INFRA_GATE'
-                                    ? 'Hạ tầng / Cổng chặn'
-                                    : inc.bucket === 'SKILL_CONTEXT'
-                                      ? 'Ngữ cảnh / Đầu vào'
-                                      : 'Lỗi thao tác AI'}
-                                </span>
-                                <span
-                                  className={`px-1.5 py-0.2 rounded border text-[8.5px] ${
-                                    inc.resolvedLater
-                                      ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-400'
-                                      : 'border-red-500/45 bg-red-500/15 text-red-400'
-                                  }`}
-                                >
-                                  {inc.resolvedLater ? 'Đã khắc phục sau đó' : 'Còn tồn đọng'}
-                                </span>
-                              </div>
-                              <div className="text-[10.5px] text-[var(--text-secondary)] leading-snug">
-                                {inc.summaryVi}
-                              </div>
+                              <span className="inline-flex items-center gap-1.5 min-w-0 truncate text-[var(--text-primary)]">
+                                {inc.bucket === 'INFRA_GATE' ? (
+                                  <ShieldAlert className="w-3 h-3 text-red-400 shrink-0" />
+                                ) : (
+                                  <Cpu className="w-3 h-3 text-amber-400 shrink-0" />
+                                )}
+                                <strong className="shrink-0">#{inc.stepNum}</strong>
+                                <span className="text-[var(--text-secondary)] truncate">{inc.summaryVi}</span>
+                              </span>
+                              <span
+                                className={`px-1.5 py-0.2 rounded border text-[8.5px] font-bold shrink-0 ${
+                                  inc.resolvedLater
+                                    ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-400'
+                                    : 'border-red-500/45 bg-red-500/15 text-red-400'
+                                }`}
+                              >
+                                {inc.resolvedLater ? 'Đã qua' : 'Tồn đọng'}
+                              </span>
                             </div>
                           ))
                         )}
@@ -1404,10 +1343,10 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
             <div className="flex items-center gap-2">
               <CalendarRange className="w-3.5 h-3.5 text-[var(--accent-kicker)]" />
               <strong className="text-[var(--text-primary)]">
-                Biểu đồ Gantt Tải việc Thực thi ({bundles.length} Đề bài)
+                Gantt tải việc ({bundles.length} Job)
               </strong>
               <span className="text-[var(--text-muted)]">
-                · Bấm thanh thời gian để mở thẳng Thấu thị Đề bài · Bấm tên để bung từng ca AI/Chat
+                · Bấm thanh để xem chi tiết Job · Bấm tên để bung từng ca AI
               </span>
             </div>
             <div className="flex items-center gap-3 font-mono-tech text-[10px] text-[var(--text-muted)]">
@@ -1415,7 +1354,7 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                 <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" /> Sạch ≥90%
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-sm bg-amber-500" /> Cảnh báo / Đang chạy
+                <span className="w-2.5 h-2.5 rounded-sm bg-amber-500" /> Cảnh báo / Chạy
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="w-2.5 h-2.5 rounded-sm bg-red-500" /> Lỗi cao &lt;75%
@@ -1427,7 +1366,7 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
             <div className="min-w-[780px]">
               <div className="sticky top-0 z-20 grid grid-cols-[290px_minmax(0,1fr)] bg-[var(--bg-elevated)] border-b border-[var(--border-strong)] font-mono-tech text-[10px] font-bold text-[var(--text-muted)]">
                 <div className="px-3 py-2 border-r border-[var(--border-hairline)] sticky left-0 z-30 bg-[var(--bg-elevated)]">
-                  ĐỀ BÀI (WORK ID) &amp; NHÂN SỰ AI
+                  JOB (WORK ID) &amp; NHÂN SỰ AI
                 </div>
                 <div className="grid grid-cols-5 px-3 py-2">
                   {ganttTicks.map((t, idx) => (
@@ -1468,13 +1407,13 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                           }
                           className="px-3 py-2 border-r border-[var(--border-hairline)] sticky left-0 z-10 bg-[var(--bg-surface)] cursor-pointer space-y-0.5"
                         >
-                          <div className="text-[11.5px] font-semibold text-[var(--text-primary)] truncate" title={b.title}>
+                          <div className="text-[11.5px] font-semibold text-[var(--text-primary)] truncate" title={b.compactTitle.fullTitle}>
                             {b.shifts.length > 1 ? (isExp ? '▾ ' : '▸ ') : ''}
-                            {b.title}
+                            {b.compactTitle.shortTitle}
                           </div>
                           <div className="flex items-center gap-1.5 font-mono-tech text-[9.5px] text-[var(--text-muted)]">
                             <span className="text-sky-400 font-bold">
-                              {b.isUnbound ? 'NGOÀI LUỒNG' : shortId(b.workId, 12)}
+                              {b.isUnbound ? 'CHƯA GẮN' : shortId(b.workId, 12)}
                             </span>
                             <span>· {b.platforms.join(', ')}</span>
                             <span>· {b.shifts.length} ca</span>
@@ -1496,7 +1435,7 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                               onChangeReviewMode('WORK_SPLIT');
                             }}
                             style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                            title={`${b.title} | ${fmtTime(b.firstAt)} → ${fmtTime(b.latestAt)} | ${b.totalCalls} bước | ${b.yieldPct}% sạch`}
+                            title={`${b.compactTitle.fullTitle} | ${fmtTime(b.firstAt)} → ${fmtTime(b.latestAt)} | ${b.totalCalls} bước | ${b.yieldPct}% sạch`}
                             className={`absolute h-6 rounded-md px-2 font-mono-tech text-[10px] font-extrabold truncate flex items-center justify-between gap-1.5 shadow-sm cursor-pointer hover:brightness-110 transition-all ${barCls}`}
                           >
                             <span className="truncate">

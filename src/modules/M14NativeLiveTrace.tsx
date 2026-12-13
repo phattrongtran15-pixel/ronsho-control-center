@@ -472,7 +472,7 @@ export const M14NativeLiveTrace: React.FC = () => {
                 }`}
               >
                 <FolderKanban className="w-3 h-3" />
-                <span>Thấu thị Work</span>
+                <span>Theo Job</span>
               </button>
               <button
                 type="button"

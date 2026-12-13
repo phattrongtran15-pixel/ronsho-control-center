@@ -1,5 +1,11 @@
 export type ExecutiveTone = 'GREEN' | 'AMBER' | 'RED' | 'SKY';
 
+export interface CompactJobTitle {
+  tag: string | null;
+  shortTitle: string;
+  fullTitle: string;
+}
+
 export interface TranslatedWorkLifecycle {
   labelVi: string;
   badgeClass: string;
@@ -29,6 +35,36 @@ export interface ExecutiveVerdict {
   headline: string;
   detail: string;
   nextAction: string;
+}
+
+export function parseCompactJobTitle(rawTitle: string): CompactJobTitle {
+  const full = (rawTitle || '').replace(/\s+/g, ' ').trim();
+  if (!full) {
+    return { tag: null, shortTitle: 'Nhiệm vụ chưa đặt tên', fullTitle: '' };
+  }
+
+  let rest = full;
+  let tag: string | null = null;
+
+  // Extract leading [TAG ...] prefix
+  const bracketMatch = rest.match(/^\[([^\]]+)\]\s*(.*)$/);
+  if (bracketMatch) {
+    const rawTag = bracketMatch[1].trim();
+    const parts = rawTag.split(/\s+/);
+    tag = parts[0].length <= 12 ? parts[0] : rawTag.slice(0, 12);
+    rest = bracketMatch[2].trim() || rawTag;
+  }
+
+  // Remove parenthetical descriptions (complete or truncated at the end)
+  rest = rest.replace(/\s*\([^)]*\)/g, '').replace(/\s*\([^)]*$/g, '').trim();
+
+  // Remove trailing punctuation or dangling connectors
+  rest = rest.replace(/[\s,.:;\-–—&+]+$/, '').trim();
+
+  // Cap concise title length for single-line executive scan
+  const shortTitle = rest.length > 68 ? `${rest.slice(0, 65).trim()}…` : rest || full;
+
+  return { tag, shortTitle, fullTitle: full };
 }
 
 export function isTempScriptPath(path: string): boolean {
@@ -89,8 +125,8 @@ export function humanizeOperationStep(
 
   if (t === 'bind_work') {
     return {
-      actionVi: 'Mở phiếu giao việc (Work ID)',
-      subjectVi: tgt ? tgt.slice(0, 72) : 'Khởi tạo ca thực thi',
+      actionVi: 'Mở Job',
+      subjectVi: tgt ? parseCompactJobTitle(tgt).shortTitle : 'Khởi tạo ca thực thi',
       category: 'GOVERN',
       isTempScript: false,
     };
@@ -98,8 +134,8 @@ export function humanizeOperationStep(
 
   if (t === 'record_verification' || t === 'run_one_click_verify_all') {
     return {
-      actionVi: 'Chạy kiểm định chất lượng (GP-07)',
-      subjectVi: tgt || 'Kiểm định tổng thể hệ thống',
+      actionVi: 'Kiểm định GP-07',
+      subjectVi: tgt || 'Kiểm định tổng thể',
       category: 'VERIFY',
       isTempScript: false,
     };
@@ -108,11 +144,11 @@ export function humanizeOperationStep(
   if (t === 'git_control' || (t === 'execute_command' && (lowTgt.includes('git commit') || lowTgt.includes('git add')))) {
     const realPaths = extractRealProductPathsFromCommand(tgt);
     return {
-      actionVi: 'Lưu phiên bản sản phẩm (Git Commit)',
+      actionVi: 'Lưu phiên bản',
       subjectVi:
         realPaths.length > 0
           ? realPaths.map(shortFileName).slice(0, 2).join(', ')
-          : 'Đóng gói & lưu thay đổi vào kho mã nguồn',
+          : 'Git commit',
       category: 'COMMIT',
       isTempScript: false,
     };
@@ -127,12 +163,12 @@ export function humanizeOperationStep(
       lowTgt.includes('unittest'))
   ) {
     return {
-      actionVi: 'Kiểm tra kỹ thuật & Đóng gói bản chạy',
+      actionVi: 'Kiểm tra & Đóng gói',
       subjectVi: lowTgt.includes('tsc') && lowTgt.includes('build')
-        ? 'Kiểm tra TypeScript + Build giao diện'
+        ? 'TypeScript + Build'
         : lowTgt.includes('pytest') || lowTgt.includes('test')
-          ? 'Chạy bộ kiểm thử tự động'
-          : 'Kiểm tra biên dịch & đóng gói',
+          ? 'Kiểm thử tự động'
+          : 'Biên dịch & Build',
       category: 'VERIFY',
       isTempScript: false,
     };
@@ -140,8 +176,8 @@ export function humanizeOperationStep(
 
   if (t === 'execute_command' && (lowTgt.includes('patch_') || lowTgt.includes('runtime/tmp'))) {
     return {
-      actionVi: 'Áp dụng bản cập nhật mã nguồn',
-      subjectVi: 'Chạy kịch bản cập nhật tự động (tạm thời)',
+      actionVi: 'Cập nhật mã nguồn',
+      subjectVi: 'Kịch bản tạm',
       category: 'BUILD',
       isTempScript: true,
     };
@@ -150,11 +186,7 @@ export function humanizeOperationStep(
   if (t === 'write_file' || t === 'edit_block' || t === 'move_file' || a === 'CODE' || a === 'DOC') {
     const isTmp = isTempScriptPath(tgt);
     return {
-      actionVi: isTmp
-        ? 'Tạo kịch bản cập nhật tạm thời'
-        : t === 'write_file'
-          ? 'Tạo mới / cập nhật sản phẩm'
-          : 'Chỉnh sửa sản phẩm',
+      actionVi: isTmp ? 'Kịch bản tạm' : t === 'write_file' ? 'Cập nhật sản phẩm' : 'Chỉnh sửa',
       subjectVi: tgt ? shortFileName(tgt) : 'Tệp sản phẩm',
       category: 'BUILD',
       isTempScript: isTmp,
@@ -171,8 +203,8 @@ export function humanizeOperationStep(
     a === 'READ'
   ) {
     return {
-      actionVi: t === 'multi_read' ? 'Đọc đối chiếu & xác thực SHA-256' : 'Khảo sát dữ liệu & mã nguồn',
-      subjectVi: tgt ? shortFileName(tgt) : 'Kiểm tra nhiều tệp đồng loạt',
+      actionVi: t === 'multi_read' ? 'Đối chiếu SHA-256' : 'Khảo sát',
+      subjectVi: tgt ? shortFileName(tgt) : 'Đọc nhiều tệp',
       category: 'SURVEY',
       isTempScript: false,
     };
@@ -180,16 +212,16 @@ export function humanizeOperationStep(
 
   if (t === 'delete_file') {
     return {
-      actionVi: 'Dọn dẹp tệp tạm',
-      subjectVi: tgt ? shortFileName(tgt) : 'Xóa tệp không còn dùng',
+      actionVi: 'Dọn tệp tạm',
+      subjectVi: tgt ? shortFileName(tgt) : 'Xóa tệp',
       category: 'OPS',
       isTempScript: isTempScriptPath(tgt),
     };
   }
 
   return {
-    actionVi: 'Thao tác vận hành hệ thống',
-    subjectVi: tgt ? (tgt.length > 68 ? `${tgt.slice(0, 68)}…` : tgt) : tool || 'Lệnh hệ thống',
+    actionVi: 'Vận hành',
+    subjectVi: tgt ? (tgt.length > 56 ? `${tgt.slice(0, 54)}…` : tgt) : tool || 'Lệnh hệ thống',
     category: 'OPS',
     isTempScript: isTempScriptPath(tgt),
   };
@@ -204,7 +236,7 @@ export function translateWorkLifecycle(
 ): TranslatedWorkLifecycle {
   if (isUnbound) {
     return {
-      labelVi: 'Ngoài luồng (Chưa gắn Work)',
+      labelVi: 'Chưa gắn Job',
       badgeClass: 'border-amber-500/40 bg-amber-500/10 text-amber-400',
       stageNum: 1,
       isDone: false,
@@ -216,7 +248,7 @@ export function translateWorkLifecycle(
   const st = (rawStatus || '').toUpperCase();
   if (st === 'ACCEPTED' || st === 'SHIPPED' || st === 'CLOSED') {
     return {
-      labelVi: 'Đã chốt duyệt',
+      labelVi: 'Đã chốt',
       badgeClass: 'border-emerald-500/45 bg-emerald-500/15 text-emerald-400',
       stageNum: 4,
       isDone: true,
@@ -226,7 +258,7 @@ export function translateWorkLifecycle(
   }
   if (st === 'VERIFIED' || hasGp07Pass) {
     return {
-      labelVi: 'Đã kiểm định GP-07 · Chờ anh chốt',
+      labelVi: 'Đã GP-07 · Chờ chốt',
       badgeClass: 'border-sky-500/45 bg-sky-500/15 text-sky-400',
       stageNum: 3,
       isDone: true,
@@ -236,7 +268,7 @@ export function translateWorkLifecycle(
   }
   if (st === 'DONE' || (!hasRunningStep && hasCleanDeliveryFinish)) {
     return {
-      labelVi: 'Đã xong bản dựng · Chờ GP-07',
+      labelVi: 'Đã xong · Chờ GP-07',
       badgeClass: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400',
       stageNum: 2,
       isDone: true,
@@ -246,7 +278,7 @@ export function translateWorkLifecycle(
   }
   if (hasRunningStep) {
     return {
-      labelVi: 'AI đang thực thi',
+      labelVi: 'Đang chạy',
       badgeClass: 'border-amber-500/45 bg-amber-500/15 text-amber-400',
       stageNum: 1,
       isDone: false,
@@ -254,18 +286,8 @@ export function translateWorkLifecycle(
       isAccepted: false,
     };
   }
-  if (st === 'HOLD_PENDING' || st === 'PENDING') {
-    return {
-      labelVi: 'Đang thực hiện · Chờ chuyển bước',
-      badgeClass: 'border-amber-500/40 bg-amber-500/10 text-amber-400',
-      stageNum: 1,
-      isDone: false,
-      isVerified: false,
-      isAccepted: false,
-    };
-  }
   return {
-    labelVi: 'Đang triển khai',
+    labelVi: 'Đang làm',
     badgeClass: 'border-sky-500/35 bg-sky-500/10 text-sky-400',
     stageNum: 1,
     isDone: false,
@@ -282,18 +304,18 @@ export function summarizeIncidentVi(
 ): string {
   const low = `${status} ${errMsg}`.toLowerCase();
   if (bucket === 'INFRA_GATE') {
-    if (low.includes('lease')) return 'Xung đột khóa ca làm việc (Lease) — cần gia hạn hoặc gắn phiếu mới.';
-    if (low.includes('policy') || status === 'BLOCKED') return 'Bị cổng an toàn hệ thống chặn thao tác ngoài phạm vi cho phép.';
-    if (low.includes('timeout')) return 'Quá thời gian phản hồi từ hệ thống cục bộ.';
-    return 'Vướng kết nối hạ tầng hoặc quyền truy cập cổng Bridge.';
+    if (low.includes('lease')) return 'Xung đột khóa ca (Lease)';
+    if (low.includes('policy') || status === 'BLOCKED') return 'Bị cổng an toàn chặn';
+    if (low.includes('timeout')) return 'Quá thời gian phản hồi';
+    return 'Lỗi kết nối hạ tầng';
   }
   if (bucket === 'SKILL_CONTEXT') {
-    return `Không tìm thấy đúng tệp hoặc đoạn dữ liệu cần xử lý khi chạy ${tool}.`;
+    return `Thiếu ngữ cảnh / sai đường dẫn (${tool})`;
   }
   if (tool === 'execute_command') {
-    return 'Lệnh kiểm tra/đóng gói trả về lỗi kỹ thuật ở lần chạy này.';
+    return 'Lỗi kiểm tra / đóng gói';
   }
-  return `Thao tác ${tool} gặp lỗi thực thi và phải xử lý lại.`;
+  return `Lỗi thao tác (${tool})`;
 }
 
 export function buildExecutiveVerdict(params: {
@@ -305,79 +327,24 @@ export function buildExecutiveVerdict(params: {
   hasRunning: boolean;
   mixedScopes: string[];
 }): ExecutiveVerdict {
-  const {
-    isUnbound,
-    lifecycle,
-    productFilesCount,
-    unresolvedIncidents,
-    resolvedIncidents,
-    hasRunning,
-    mixedScopes,
-  } = params;
-
-  const scopeNote =
-    mixedScopes.length > 1
-      ? ` Lưu ý: Có dấu hiệu lẫn thao tác của ${mixedScopes.length} dự án (${mixedScopes.join(' & ')}).`
-      : '';
-
+  const { isUnbound, lifecycle, productFilesCount, unresolvedIncidents, hasRunning } = params;
   if (isUnbound) {
-    return {
-      tone: 'AMBER',
-      headline: 'Nhóm thao tác rời chưa gắn phiếu công việc (Work ID)',
-      detail: `Ghi nhận ${productFilesCount} tệp sản phẩm bị chạm ngoài luồng.${scopeNote}`,
-      nextAction: 'Rà soát nhanh nếu cần gom vào một đề bài chính thức',
-    };
+    return { tone: 'AMBER', headline: 'Chưa gắn Job', detail: `${productFilesCount} tệp`, nextAction: 'Rà soát' };
   }
-
   if (hasRunning) {
-    return {
-      tone: 'SKY',
-      headline: 'AI đang trực tiếp thực thi nhiệm vụ này',
-      detail: `Đã cập nhật ${productFilesCount} sản phẩm chính · ${resolvedIncidents} sự cố đã tự khắc phục.${scopeNote}`,
-      nextAction: 'Chờ AI chạy xong bước hiện tại để chốt kết quả',
-    };
+    return { tone: 'SKY', headline: 'Đang chạy', detail: `${productFilesCount} tệp`, nextAction: 'Chờ hoàn tất' };
   }
-
   if (unresolvedIncidents > 0) {
-    return {
-      tone: 'RED',
-      headline: `Cần chú ý: Còn ${unresolvedIncidents} sự cố chưa được khắc phục sau bước cuối`,
-      detail: `Đầu ra hiện có ${productFilesCount} sản phẩm chính · ${resolvedIncidents} lỗi trước đó đã vượt qua.${scopeNote}`,
-      nextAction: 'Xem mục Chẩn đoán bên dưới hoặc mở Log 14 cột để xử lý dứt điểm',
-    };
+    return { tone: 'RED', headline: `${unresolvedIncidents} lỗi tồn đọng`, detail: `${productFilesCount} tệp`, nextAction: 'Xử lý lỗi' };
   }
-
   if (lifecycle.isAccepted) {
-    return {
-      tone: 'GREEN',
-      headline: 'Nhiệm vụ đã hoàn tất và được anh Ron chốt duyệt',
-      detail: `Hoàn thiện ${productFilesCount} sản phẩm chính · 0 rủi ro tồn đọng.${scopeNote}`,
-      nextAction: 'Có thể xuất Báo cáo .MD để lưu hồ sơ kế thừa',
-    };
+    return { tone: 'GREEN', headline: 'Đã chốt', detail: `${productFilesCount} tệp`, nextAction: 'Lưu hồ sơ' };
   }
-
   if (lifecycle.isVerified) {
-    return {
-      tone: 'SKY',
-      headline: 'Đã vượt qua kiểm định độc lập GP-07 — Sẵn sàng chốt duyệt',
-      detail: `Đầu ra gồm ${productFilesCount} sản phẩm chính · ${resolvedIncidents > 0 ? `${resolvedIncidents} sự cố giữa ca đã khắc phục sạch.` : 'Chạy sạch từ đầu đến cuối.'}${scopeNote}`,
-      nextAction: 'Anh Ron xem kết quả & bấm duyệt CHỐT (ACCEPT) trong Inspector',
-    };
+    return { tone: 'SKY', headline: 'Đã GP-07', detail: `${productFilesCount} tệp`, nextAction: 'Chờ chốt' };
   }
-
   if (lifecycle.isDone) {
-    return {
-      tone: 'GREEN',
-      headline: 'AI đã dựng xong, kiểm tra đạt & lưu phiên bản sạch',
-      detail: `Đầu ra gồm ${productFilesCount} sản phẩm chính · ${resolvedIncidents > 0 ? `${resolvedIncidents} lỗi nhỏ giữa ca đã được tự khắc phục.` : 'Không phát sinh lỗi tồn đọng.'}${scopeNote}`,
-      nextAction: 'Chuyển sang bước kiểm định độc lập GP-07 hoặc xuất Báo cáo .MD',
-    };
+    return { tone: 'GREEN', headline: 'Đã xong', detail: `${productFilesCount} tệp`, nextAction: 'Kiểm định GP-07' };
   }
-
-  return {
-    tone: 'AMBER',
-    headline: 'Nhiệm vụ đang triển khai dở hoặc chờ hoàn thiện bước kiểm tra cuối',
-    detail: `Đã chạm ${productFilesCount} sản phẩm chính · ${resolvedIncidents} sự cố đã xử lý.${scopeNote}`,
-    nextAction: 'Tiếp tục hoàn thiện bản dựng hoặc chạy kiểm tra đóng gói',
-  };
+  return { tone: 'AMBER', headline: 'Đang làm', detail: `${productFilesCount} tệp`, nextAction: 'Hoàn thiện' };
 }
