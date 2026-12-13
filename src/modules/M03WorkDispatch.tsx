@@ -230,7 +230,23 @@ export const M03WorkDispatch: React.FC = () => {
   const handlePushVerifier = useCallback(
     async (wid: string) => {
       const res = await postPushVerifier(wid);
-      notify(`Hàng đợi QC GP-07: ${res.detail}`);
+      if (!res.ok) {
+        notify(`Không đẩy được Verifier (${shortWid(wid)}): ${res.detail}`);
+        return;
+      }
+      setBoard((prev) =>
+        prev
+          ? {
+              ...prev,
+              work_items: prev.work_items.map((item) =>
+                item.work_id === wid
+                  ? { ...item, verifier_status: 'OPEN_AWAITING_VERIFIER' }
+                  : item
+              ),
+            }
+          : prev
+      );
+      notify(`Đã đưa ${shortWid(wid)} vào cột 6. Verify (${res.status})`);
       await syncAfterMutation();
     },
     [notify, syncAfterMutation]
@@ -255,36 +271,65 @@ export const M03WorkDispatch: React.FC = () => {
       }
       let ok = 0;
       let fail = 0;
+      let done = 0;
       let lastErr = '';
       const failedIds = new Set<string>();
-      for (const wid of ids) {
-        if (act === 'PUSH_VERIFIER') {
-          const r = await postPushVerifier(wid);
-          if (r.ok) ok++;
-          else {
-            fail++;
-            failedIds.add(wid);
-            lastErr = r.detail || 'PUSH_VERIFIER_FAILED';
-          }
-        } else {
-          const r = await postSovereignWorkAction({
-            work_id: wid,
-            action: act,
-            reason: `REACT_BULK_${col.toUpperCase()}`,
-          });
-          if (r.ok) ok++;
-          else {
-            fail++;
-            failedIds.add(wid);
-            lastErr = r.detail || r.status || 'ACTION_FAILED';
-          }
-        }
+      const pushedIds = new Set<string>();
+      const BATCH_SIZE = 8;
+
+      setToastMsg(`Đang xử lý ${act}: 0/${ids.length}...`);
+      for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+        const chunk = ids.slice(i, i + BATCH_SIZE);
+        await Promise.all(
+          chunk.map(async (wid) => {
+            if (act === 'PUSH_VERIFIER') {
+              const r = await postPushVerifier(wid);
+              if (r.ok) {
+                ok += 1;
+                pushedIds.add(wid);
+              } else {
+                fail += 1;
+                failedIds.add(wid);
+                lastErr = r.detail || 'PUSH_VERIFIER_FAILED';
+              }
+            } else {
+              const r = await postSovereignWorkAction({
+                work_id: wid,
+                action: act,
+                reason: `REACT_BULK_${col.toUpperCase()}`,
+              });
+              if (r.ok) ok += 1;
+              else {
+                fail += 1;
+                failedIds.add(wid);
+                lastErr = r.detail || r.status || 'ACTION_FAILED';
+              }
+            }
+            done += 1;
+          })
+        );
+        setToastMsg(`Đang xử lý ${act}: ${done}/${ids.length} (OK ${ok}${fail ? `, Lỗi ${fail}` : ''})...`);
+      }
+
+      if (pushedIds.size > 0) {
+        setBoard((prev) =>
+          prev
+            ? {
+                ...prev,
+                work_items: prev.work_items.map((item) =>
+                  pushedIds.has(item.work_id)
+                    ? { ...item, verifier_status: 'OPEN_AWAITING_VERIFIER' }
+                    : item
+                ),
+              }
+            : prev
+        );
       }
       setSelectedByCol((prev) => ({ ...prev, [col]: failedIds }));
       notify(
         fail > 0
-          ? `Lỗi ${act}: ${ok} thành công, ${fail} lỗi (${lastErr})`
-          : `Hoàn tất ${act}: ${ok} thành công.`
+          ? `Hoàn tất ${act}: ${ok} thành công, ${fail} lỗi (${lastErr})`
+          : `Hoàn tất ${act}: ${ok}/${ids.length} thành công.`
       );
       await syncAfterMutation();
     },

@@ -1015,6 +1015,24 @@ async function startServer() {
   // Streams HTML, JSON, binary GIF/JPG incidents, and LIVE SSE without buffering
   // so Agent Live Trace v2.9.2 & Work Command Center run natively inside :3000.
   // =========================================================================
+  const readLocalBridgeToken = (): string => {
+    const envTok = (process.env.RON_BRIDGE_TOKEN || '').trim();
+    if (envTok) return envTok;
+    try {
+      const tokPath = path.join(
+        process.env.LOCALAPPDATA || 'C:\\Users\\phatt\\AppData\\Local',
+        'RONAIOS',
+        'ronaios_api_token.txt'
+      );
+      if (fs.existsSync(tokPath)) {
+        return fs.readFileSync(tokPath, 'utf-8').trim();
+      }
+    } catch {
+      // ignore missing local token file
+    }
+    return '';
+  };
+
   const proxyNativeBridge = (mountPrefix: string) => {
     app.use(mountPrefix, (req, res) => {
       const upstreamPath = `${mountPrefix}${req.url}`;
@@ -1024,6 +1042,12 @@ async function startServer() {
         const lower = k.toLowerCase();
         if (lower === 'host' || lower === 'connection' || lower === 'content-length') continue;
         forwardHeaders[k] = v;
+      }
+      if (!forwardHeaders['x-ron-bridge-token'] && !forwardHeaders['authorization']) {
+        const localTok = readLocalBridgeToken();
+        if (localTok) {
+          forwardHeaders['x-ron-bridge-token'] = localTok;
+        }
       }
 
       const method = req.method.toUpperCase();

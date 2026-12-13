@@ -160,7 +160,9 @@ export async function postSovereignWorkAction(params: {
   };
 }
 
-export async function postPushVerifier(workId: string): Promise<{ ok: boolean; detail: string }> {
+export async function postPushVerifier(
+  workId: string
+): Promise<{ ok: boolean; status: string; detail: string }> {
   const res = await fetch('/control-tower/verifier-queue/push', {
     method: 'POST',
     headers: {
@@ -171,9 +173,17 @@ export async function postPushVerifier(workId: string): Promise<{ ok: boolean; d
     body: JSON.stringify({ work_id: workId }),
   });
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  const st = String(data.status ?? '').toUpperCase();
+  const isOk =
+    res.ok &&
+    data.allowed !== false &&
+    (st === 'PUSHED' || st === 'ALREADY_OPEN');
   return {
-    ok: res.ok && data.allowed !== false,
-    detail: String(data.status ?? data.message ?? data.error ?? data.reason ?? `HTTP ${res.status}`),
+    ok: isOk,
+    status: st || `HTTP_${res.status}`,
+    detail: String(
+      data.error ?? data.message ?? data.reason ?? data.status ?? `HTTP ${res.status}`
+    ),
   };
 }
 
