@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Activity, BookOpen, CheckCircle2, ChevronLeft, ChevronRight, Database, History, Info, LayoutGrid, Network, RefreshCw, Search, Table2, X } from 'lucide-react';
+import { Activity, BookOpen, CheckCircle2, ChevronLeft, ChevronRight, Database, History, Info, LayoutGrid, Network, RefreshCw, Search, Sparkles, Table2, X } from 'lucide-react';
 import { TAB_GUIDE, type EntityTypeFacet, type SubTab, fmtNum, platformLabel } from './chatTruthHelpers';
 import { ChatTruthDetailDrawer, type DetailPayload } from './ChatTruthDetailDrawer';
 import { ChatTruthMeshGraph, type MeshLink, type MeshNode } from './ChatTruthMeshGraph';
 import { ChatTruthTables } from './ChatTruthTables';
 import { ChatTruthDictionaryTab } from './ChatTruthDictionaryTab';
+import { ChatTruthLlmTab } from './ChatTruthLlmTab';
 import { ChatTruthExportBar } from './ChatTruthExportBar';
 import { ChatTruthIssueRadar, type RadarPayload } from './ChatTruthIssueRadar';
 
@@ -39,7 +40,7 @@ interface QueryPayload {
 }
 
 export const M19ChatTruthDomino: React.FC = () => {
-  const [tab, setTab] = useState<SubTab>('sessions');
+  const [tab, setTab] = useState<SubTab>('llm');
   const [streamView, setStreamView] = useState<'table' | 'cards' | 'graph'>('table');
   const [searchInput, setSearchInput] = useState('');
   const [queryText, setQueryText] = useState('');
@@ -61,7 +62,7 @@ export const M19ChatTruthDomino: React.FC = () => {
   const [detailLoading, setDetailLoading] = useState(false);
 
   const fetchList = useCallback(async () => {
-    if (tab === 'dictionary') return;
+    if (tab === 'dictionary' || tab === 'llm') return;
     setLoading(true);
     setError(null);
     try {
@@ -191,7 +192,7 @@ export const M19ChatTruthDomino: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex flex-wrap gap-1.5">
             {([
-              ['sessions', 'Danh sách Phiên chat', Database],
+              ['llm', 'Diễn giải LLM (Gen-3)', Sparkles], ['sessions', 'Danh sách Phiên chat', Database],
               ['truth', 'Hiện trạng Sự thật', CheckCircle2],
               ['dictionary', 'Từ điển 3 chiều', BookOpen],
               ['stream', 'Dòng sự kiện & Domino', Activity],
@@ -234,7 +235,7 @@ export const M19ChatTruthDomino: React.FC = () => {
           <span className="truncate">{TAB_GUIDE[tab]}</span>
         </div>
 
-        {tab === 'dictionary' ? <ChatTruthDictionaryTab searchQuery={queryText} /> : (<><div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-2.5 text-xs">
+        {tab === 'llm' ? <ChatTruthLlmTab searchQuery={queryText} /> : tab === 'dictionary' ? <ChatTruthDictionaryTab searchQuery={queryText} /> : (<><div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-2.5 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             {tab === 'sessions' && (
               <>

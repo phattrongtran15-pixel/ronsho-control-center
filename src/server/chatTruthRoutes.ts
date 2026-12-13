@@ -16,13 +16,9 @@ function resolvePythonBin(): string {
   return 'python';
 }
 
-function resolveWorkerPath(serverDir: string): string {
-  return path.resolve(serverDir, '..', '..', 'capabilities', 'tools', 'chat_truth_telemetry', 'api_worker.py');
-}
-
-function runWorker(serverDir: string, args: string[], timeoutMs = 120_000): Promise<unknown> {
+function runScript(serverDir: string, scriptName: string, args: string[], timeoutMs = 120_000): Promise<unknown> {
   const pyBin = resolvePythonBin();
-  const workerPath = resolveWorkerPath(serverDir);
+  const workerPath = path.resolve(serverDir, '..', '..', 'capabilities', 'tools', 'chat_truth_telemetry', scriptName);
   return new Promise((resolve, reject) => {
     execFile(
       pyBin,
@@ -41,11 +37,15 @@ function runWorker(serverDir: string, args: string[], timeoutMs = 120_000): Prom
         try {
           resolve(JSON.parse(stdout.trim()));
         } catch (parseErr) {
-          reject(new Error(`Invalid JSON from api_worker: ${String(parseErr)}`));
+          reject(new Error(`Invalid JSON from ${scriptName}: ${String(parseErr)}`));
         }
       },
     );
   });
+}
+
+function runWorker(serverDir: string, args: string[], timeoutMs = 120_000): Promise<unknown> {
+  return runScript(serverDir, 'api_worker.py', args, timeoutMs);
 }
 
 const QUERY_CACHE = new Map<string, { ts: number; data: unknown }>();
@@ -163,4 +163,7 @@ export function registerChatTruthRoutes(app: Express, serverDir: string): void {
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
     }
   });
+
+  app.get("/api/chat-truth/llm/query", async (req: Request, res: Response) => { try { res.json(await runScript(serverDir, "llm_query_api.py", ["query", "--view", String(req.query.view || "issues"), "--domain", String(req.query.domain || "all"), "--kind", String(req.query.kind || "all"), "--q", String(req.query.q || ""), "--page", String(req.query.page || "1"), "--page-size", String(req.query.page_size || "40")], 30_000)); } catch (err) { res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) }); } });
+  app.post("/api/chat-truth/llm/start", async (req: Request, res: Response) => { try { const b = (req.body || {}) as { limit?: number; batch_size?: number }; res.json(await runScript(serverDir, "llm_query_api.py", ["start-bg", "--limit", String(b.limit || 2200), "--batch-size", String(b.batch_size || 5)], 30_000)); } catch (err) { res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) }); } });
 }
