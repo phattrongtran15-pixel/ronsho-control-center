@@ -70,3 +70,24 @@ export const TAB_GUIDE: Record<SubTab, string> = {
   stream: 'Dòng sự kiện liên hoàn & Tương tác Domino: Gộp chuỗi Supply–Demand (Ai → Làm gì → Đối tượng → Trạng thái sau) và Ma trận Domino / Cánh bướm vào 1 không gian chung. Hỗ trợ chuyển đổi Bảng ↔ Thẻ bài ↔ Đồ thị Hội tụ Lưới.',
   audit: 'Nhật ký Diff: Sổ cái tự ghi (SQLite Trigger) mọi lần máy vô hiệu hóa sự thật cũ hoặc cộng thêm điểm hội tụ bằng chứng.',
 };
+
+export interface EntityTypeFacet {
+  type: string;
+  code: string;
+  count: number;
+}
+
+export function entityTypeBadge(code: string): { cls: string; code: string } {
+  const c = (code || 'GEN').toUpperCase();
+  switch (c) {
+    case 'ARCH': return { cls: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40', code: 'ARCH' };
+    case 'INFRA': return { cls: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/40', code: 'INFRA' };
+    case 'QA': return { cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40', code: 'QA' };
+    case 'LAW': return { cls: 'bg-amber-500/15 text-amber-300 border-amber-500/40', code: 'LAW' };
+    case 'OPS': return { cls: 'bg-sky-500/15 text-sky-300 border-sky-500/40', code: 'OPS' };
+    case 'PRJ': return { cls: 'bg-orange-500/15 text-orange-300 border-orange-500/40', code: 'PRJ' };
+    case 'FLOW': return { cls: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/40', code: 'FLOW' };
+    case 'DEF': return { cls: 'bg-rose-500/15 text-rose-300 border-rose-500/40', code: 'DEF' };
+    default: return { cls: 'bg-slate-700/60 text-slate-300 border-slate-600/60', code: c };
+  }
+}

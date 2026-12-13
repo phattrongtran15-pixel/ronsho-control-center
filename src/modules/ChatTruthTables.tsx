@@ -2,6 +2,7 @@ import React from 'react';
 import {
   type SubTab,
   dominoBadge,
+  entityTypeBadge,
   fmtNum,
   formatDateAndAge,
   parseModelMeta,
@@ -99,7 +100,8 @@ export const ChatTruthTables: React.FC<Props> = ({ tab, streamView, items, onOpe
       <table className="w-full text-left text-xs border-collapse">
         <thead>
           <tr className="border-b border-slate-800 text-[11px] uppercase text-slate-400">
-            <th className="py-2 pr-2">Đối tượng chuẩn (AAAA-NNNN)</th>
+            <th className="py-2 pr-2">Định danh &amp; Tên hiển thị</th>
+            <th className="py-2 px-2">Phân loại (Type)</th>
             <th className="py-2 px-2">Trạng thái hiện tại</th>
             <th className="py-2 px-2 text-center">Hội tụ lưới</th>
             <th className="py-2 px-2">Work ID (SYS-02) &amp; AI</th>
@@ -114,9 +116,31 @@ export const ChatTruthTables: React.FC<Props> = ({ tab, streamView, items, onOpe
             const peers = (r.connected_entities as string[] | undefined) ?? [];
             return (
               <tr key={String(r.canonical_entity)} onClick={() => onOpenDetail('entity', String(r.canonical_entity))} className="cursor-pointer hover:bg-slate-800/50 transition">
-                <td className="py-2.5 pr-2 whitespace-nowrap">
-                  <div className="font-mono text-sm font-bold text-sky-300">{String(r.canonical_entity)}</div>
-                  <div className="text-[10px] text-slate-500">Gốc: {((r.raw_aliases as string[]) ?? []).join(', ')}</div>
+                <td className="py-2.5 pr-2">
+                  <div className="flex items-center gap-1.5">
+                    <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-mono text-xs font-bold text-sky-300">{String(r.canonical_entity)}</span>
+                    <span className={`rounded border px-1 py-0.5 font-mono text-[9px] font-semibold ${entityTypeBadge(String(r.entity_type_code || 'GEN')).cls}`}>{String(r.entity_type_code || 'GEN')}</span>
+                  </div>
+                  <div className="truncate text-[11px] font-medium text-slate-200">{String(r.entity_name || '')}</div>
+                </div>
+                    <span className="text-[10px] text-slate-500">({((r.raw_aliases as string[]) ?? []).slice(0, 2).join(', ')})</span>
+                  </div>
+                  <div className="mt-0.5 text-xs font-semibold text-white">{String(r.entity_name || r.canonical_entity)}</div>
+                </td>
+                <td className="py-2.5 px-2 whitespace-nowrap">
+                  {(() => {
+                    const tb = entityTypeBadge(String(r.entity_type_code || 'GEN'));
+                    return (
+                      <div>
+                        <span className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${tb.cls}`}>
+                          <span className="font-mono">{tb.code}</span> · {String(r.entity_type || 'Hệ thống')}
+                        </span>
+                        {Boolean(r.entity_zone) && <div className="mt-0.5 font-mono text-[10px] text-slate-500">{String(r.entity_zone)}</div>}
+                      </div>
+                    );
+                  })()}
                 </td>
                 <td className="py-2.5 px-2 whitespace-nowrap">
                   <span className="rounded border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-300">{String(r.current_state)}</span>
@@ -221,10 +245,14 @@ export const ChatTruthTables: React.FC<Props> = ({ tab, streamView, items, onOpe
                   <div className="font-semibold text-white">{String(r.actor_id)}</div>
                   {Boolean(r.work_id) && <div className="font-mono text-[10px] text-violet-300">{String(r.work_id).slice(0, 14)}…</div>}
                 </td>
-                <td className="py-2.5 px-2 whitespace-nowrap">
-                  <button onClick={(e) => { e.stopPropagation(); onOpenDetail('entity', String(r.canonical_entity)); }} className="font-mono font-bold text-sky-300 hover:underline">
-                    {String(r.canonical_entity)}
-                  </button>
+                <td className="py-2.5 px-2">
+                  <div className="flex items-center gap-1.5 whitespace-nowrap">
+                    <button onClick={(e) => { e.stopPropagation(); onOpenDetail('entity', String(r.canonical_entity)); }} className="font-mono font-bold text-sky-300 hover:underline">
+                      {String(r.canonical_entity)}
+                    </button>
+                    <span className={`rounded border px-1 py-0.5 font-mono text-[9px] font-semibold ${entityTypeBadge(String(r.entity_type_code || 'GEN')).cls}`}>{String(r.entity_type_code || 'GEN')}</span>
+                  </div>
+                  <div className="max-w-[200px] truncate text-[11px] text-slate-200">{String(r.entity_name || '')}</div>
                   <div className="text-[10px] text-slate-500">Hội tụ ×{fmtNum(r.convergence_score)}</div>
                 </td>
                 <td className="py-2.5 px-2 whitespace-nowrap">

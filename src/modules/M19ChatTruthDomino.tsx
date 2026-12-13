@@ -1,20 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  Activity,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Database,
-  History,
-  Info,
-  LayoutGrid,
-  Network,
-  RefreshCw,
-  Search,
-  Table2,
-  X,
-} from 'lucide-react';
-import { TAB_GUIDE, type SubTab, fmtNum, platformLabel } from './chatTruthHelpers';
+import { Activity, CheckCircle2, ChevronLeft, ChevronRight, Database, History, Info, LayoutGrid, Network, RefreshCw, Search, Table2, X } from 'lucide-react';
+import { TAB_GUIDE, type EntityTypeFacet, type SubTab, fmtNum, platformLabel } from './chatTruthHelpers';
 import { ChatTruthDetailDrawer, type DetailPayload } from './ChatTruthDetailDrawer';
 import { ChatTruthMeshGraph, type MeshLink, type MeshNode } from './ChatTruthMeshGraph';
 import { ChatTruthTables } from './ChatTruthTables';
@@ -42,7 +28,7 @@ interface QueryPayload {
   total_matched: number;
   total_pages: number;
   summary: SummaryStats;
-  facets: { entities: string[]; platforms: string[]; relations: Record<string, number> };
+  facets: { entities: string[]; types?: EntityTypeFacet[]; platforms: string[]; relations: Record<string, number> };
   items: Record<string, unknown>[];
   graph?: { nodes: MeshNode[]; links: MeshLink[] } | null;
   error?: string;
@@ -55,6 +41,7 @@ export const M19ChatTruthDomino: React.FC = () => {
   const [queryText, setQueryText] = useState('');
   const [platform, setPlatform] = useState('all');
   const [entity, setEntity] = useState('all');
+  const [entityType, setEntityType] = useState('all');
   const [relation, setRelation] = useState('all');
   const [truth, setTruth] = useState('all');
   const [sort, setSort] = useState('recent');
@@ -73,7 +60,7 @@ export const M19ChatTruthDomino: React.FC = () => {
     setError(null);
     try {
       const qs = new URLSearchParams({
-        tab, q: queryText, platform, entity, relation, truth, sort,
+        tab, q: queryText, platform, entity, type: entityType, relation, truth, sort,
         page: String(page), page_size: '50',
       });
       const res = await fetch(`/api/chat-truth/query?${qs.toString()}`);
@@ -85,7 +72,7 @@ export const M19ChatTruthDomino: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [tab, queryText, platform, entity, relation, truth, sort, page]);
+  }, [tab, queryText, platform, entity, entityType, relation, truth, sort, page]);
 
   useEffect(() => { void fetchList(); }, [fetchList]);
   useEffect(() => {
@@ -175,7 +162,6 @@ export const M19ChatTruthDomino: React.FC = () => {
 
       {scanMsg && <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-200">{scanMsg}</div>}
       {error && <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-200">Lỗi: {error}</div>}
-
       {/* KPI Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         {[
@@ -192,7 +178,6 @@ export const M19ChatTruthDomino: React.FC = () => {
           </div>
         ))}
       </div>
-
       {/* Main Content */}
       <div className="rounded-xl border border-slate-800 bg-[#12141a] p-4 space-y-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -224,7 +209,7 @@ export const M19ChatTruthDomino: React.FC = () => {
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Tìm mã AAAA-NNNN (00GP-0007, 0BLK-0007), B07, WRK-, tiêu đề..."
+              placeholder="Tìm mã, tên (Core B09, GP-07), phân loại (Kiến trúc, Hạ tầng), WRK-..."
               className="w-full rounded-lg border border-slate-700 bg-slate-950 pl-8 pr-8 py-2 text-xs text-white placeholder-slate-500 focus:border-orange-500 focus:outline-none"
             />
             {searchInput && (
@@ -257,10 +242,16 @@ export const M19ChatTruthDomino: React.FC = () => {
               </>
             )}
             {(tab === 'truth' || tab === 'stream') && (
-              <select value={entity} onChange={(e) => { setEntity(e.target.value); setPage(1); }} className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200">
-                <option value="all">Mọi đối tượng ({data?.facets.entities.length ?? 0})</option>
-                {(data?.facets.entities ?? []).map((ent) => <option key={ent} value={ent}>{ent}</option>)}
-              </select>
+              <>
+                <select value={entityType} onChange={(e) => { setEntityType(e.target.value); setPage(1); }} className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200">
+                  <option value="all">Mọi phân loại ({data?.facets.types?.length ?? 0})</option>
+                  {(data?.facets.types ?? []).map((t) => <option key={`${t.code}-${t.type}`} value={t.type}>[{t.code}] {t.type} ({t.count})</option>)}
+                </select>
+                <select value={entity} onChange={(e) => { setEntity(e.target.value); setPage(1); }} className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200">
+                  <option value="all">Mọi đối tượng ({data?.facets.entities.length ?? 0})</option>
+                  {(data?.facets.entities ?? []).map((ent) => <option key={ent} value={ent}>{ent}</option>)}
+                </select>
+              </>
             )}
             {tab === 'stream' && (
               <>

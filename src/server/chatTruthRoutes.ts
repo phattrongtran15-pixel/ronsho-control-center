@@ -55,6 +55,7 @@ export function registerChatTruthRoutes(app: Express, serverDir: string): void {
       const q = String(req.query.q || '');
       const platform = String(req.query.platform || 'all');
       const entity = String(req.query.entity || 'all');
+      const entityType = String(req.query.type || 'all');
       const relation = String(req.query.relation || 'all');
       const truth = String(req.query.truth || 'all');
       const sort = String(req.query.sort || 'recent');
@@ -66,6 +67,7 @@ export function registerChatTruthRoutes(app: Express, serverDir: string): void {
         '--q', q,
         '--platform', platform,
         '--entity', entity,
+        '--type', entityType,
         '--relation', relation,
         '--truth', truth,
         '--sort', sort,

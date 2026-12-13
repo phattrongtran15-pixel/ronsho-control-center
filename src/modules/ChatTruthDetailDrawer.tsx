@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowRight, Briefcase, GitBranch, Layers, Sparkles, X } from 'lucide-react';
 import {
   dominoBadge,
+  entityTypeBadge,
   fmtNum,
   formatDateAndAge,
   parseModelMeta,
@@ -64,7 +65,7 @@ export const ChatTruthDetailDrawer: React.FC<Props> = ({
               : detail?.kind === 'session'
                 ? String(sess?.title || sess?.conv_id || '')
                 : detail?.kind === 'entity'
-                  ? String(ent?.canonical_entity || '')
+                  ? `${String(ent?.canonical_entity || '')}${ent?.entity_name ? ` · ${String(ent.entity_name)}` : ''}`
                   : `${String(ev?.canonical_entity || '')} · ${String(ev?.cev_id || '')}`}
           </h2>
         </div>
@@ -159,11 +160,19 @@ export const ChatTruthDetailDrawer: React.FC<Props> = ({
         ) : detail?.kind === 'entity' && ent ? (
           <>
             <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 space-y-1.5">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-sm font-bold text-white">{String(ent.canonical_entity)}</span>
                 <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-200">
                   Hội tụ ×{fmtNum(ent.convergence_score)}
                 </span>
+              </div>
+              <div className="text-xs font-semibold text-white">{String(ent.entity_name || '')}</div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${entityTypeBadge(String(ent.entity_type_code || 'GEN')).cls}`}>
+                  {String(ent.entity_type_code || 'GEN')} · {String(ent.entity_type || 'Hệ thống')}
+                </span>
+                {Boolean(ent.entity_zone) && <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">{String(ent.entity_zone)}</span>}
+                {Boolean(ent.asset_id) && <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-sky-300">{String(ent.asset_id)}</span>}
               </div>
               <div className="text-slate-300">
                 Trạng thái hiện tại:{' '}
