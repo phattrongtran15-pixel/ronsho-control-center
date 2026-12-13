@@ -28,6 +28,7 @@ import {
 } from '../components/system/LiveTraceDetailDrawer';
 import { LiveTraceWorkforceLayer } from '../components/system/LiveTraceWorkforceLayer';
 import { LiveTraceChatProjectLayer } from '../components/system/LiveTraceChatProjectLayer';
+import { LiveTraceProcessAnatomyLayer } from '../components/system/LiveTraceProcessAnatomyLayer';
 
 interface PendingApproval {
   trace_id: string;
@@ -847,6 +848,18 @@ export const M14NativeLiveTrace: React.FC = () => {
             }}
             onInspectWork={(wid) => selectEntity({ type: 'WORK', id: wid }, true)}
             onCopy={handleCopy}
+          />
+          <LiveTraceProcessAnatomyLayer
+            items={filteredForOverall}
+            selectedChatId={chatFilter}
+            onSelectChat={(cid) => setChatFilter(cid)}
+            onOpenFeedForChat={(plat, cid) => {
+              setPlatFilter(plat);
+              setChatFilter(cid);
+              setViewMode('FEED');
+            }}
+            onInspectWork={(wid) => selectEntity({ type: 'WORK', id: wid }, true)}
+            onFlash={flash}
           />
         </div>
       ) : (
