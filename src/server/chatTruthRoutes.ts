@@ -1,0 +1,106 @@
+import { execFile } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import type { Express, Request, Response } from 'express';
+
+const PYTHON_CANDIDATES = [
+  'C:\\Program Files\\RON-SHO MCP Bridge\\.venv\\Scripts\\python.exe',
+  'python',
+  'python3',
+];
+
+function resolvePythonBin(): string {
+  for (const cand of PYTHON_CANDIDATES) {
+    if (cand.includes('\\') && fs.existsSync(cand)) return cand;
+  }
+  return 'python';
+}
+
+function resolveWorkerPath(serverDir: string): string {
+  return path.resolve(serverDir, '..', '..', 'capabilities', 'tools', 'chat_truth_telemetry', 'api_worker.py');
+}
+
+function runWorker(serverDir: string, args: string[], timeoutMs = 120_000): Promise<unknown> {
+  const pyBin = resolvePythonBin();
+  const workerPath = resolveWorkerPath(serverDir);
+  return new Promise((resolve, reject) => {
+    execFile(
+      pyBin,
+      [workerPath, ...args],
+      {
+        cwd: path.resolve(serverDir, '..', '..'),
+        timeout: timeoutMs,
+        maxBuffer: 25 * 1024 * 1024,
+        windowsHide: true,
+      },
+      (err, stdout, stderr) => {
+        if (err) {
+          reject(new Error((stderr || err.message || 'Worker failed').slice(0, 600)));
+          return;
+        }
+        try {
+          resolve(JSON.parse(stdout.trim()));
+        } catch (parseErr) {
+          reject(new Error(`Invalid JSON from api_worker: ${String(parseErr)}`));
+        }
+      },
+    );
+  });
+}
+
+export function registerChatTruthRoutes(app: Express, serverDir: string): void {
+  app.get('/api/chat-truth/query', async (req: Request, res: Response) => {
+    try {
+      const tab = String(req.query.tab || 'sessions');
+      const q = String(req.query.q || '');
+      const platform = String(req.query.platform || 'all');
+      const entity = String(req.query.entity || 'all');
+      const relation = String(req.query.relation || 'all');
+      const truth = String(req.query.truth || 'all');
+      const sort = String(req.query.sort || 'recent');
+      const page = String(req.query.page || '1');
+      const pageSize = String(req.query.page_size || '50');
+      const data = await runWorker(serverDir, [
+        'query',
+        '--tab', tab,
+        '--q', q,
+        '--platform', platform,
+        '--entity', entity,
+        '--relation', relation,
+        '--truth', truth,
+        '--sort', sort,
+        '--page', page,
+        '--page-size', pageSize,
+      ]);
+      res.json(data);
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  app.post('/api/chat-truth/scan', async (req: Request, res: Response) => {
+    try {
+      const limit = String((req.body as { limit?: string | number } | undefined)?.limit || '200');
+      const data = await runWorker(serverDir, ['scan', '--limit', limit], 180_000);
+      res.json(data);
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  app.get('/api/chat-truth/detail', async (req: Request, res: Response) => {
+    try {
+      const convId = req.query.conv_id ? String(req.query.conv_id) : '';
+      const cevId = req.query.cev_id ? String(req.query.cev_id) : '';
+      const entity = req.query.entity ? String(req.query.entity) : '';
+      const args = ['detail'];
+      if (convId) args.push('--conv-id', convId);
+      if (cevId) args.push('--cev-id', cevId);
+      if (entity) args.push('--entity', entity);
+      const data = await runWorker(serverDir, args, 30_000);
+      res.json(data);
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+}

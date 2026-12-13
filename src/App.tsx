@@ -57,6 +57,9 @@ const M15ProjectHub = lazy(() =>
 const M16SelfHealthContract = lazy(() =>
   import('./modules/M16SelfHealthContract').then((m) => ({ default: m.M16SelfHealthContract }))
 );
+const M19ChatTruthDomino = lazy(() =>
+  import('./modules/M19ChatTruthDomino').then((m) => ({ default: m.M19ChatTruthDomino }))
+);
 const M17AiSteward = lazy(() =>
   import('./modules/M17AiSteward').then((m) => ({ default: m.M17AiSteward }))
 );
@@ -147,6 +150,8 @@ const ControlCenterShell: React.FC = () => {
         return <M11ReportStudio />;
       case 'M15_PROJECT_HUB':
         return <M15ProjectHub />;
+      case 'M19_CHAT_TRUTH':
+        return <M19ChatTruthDomino />;
       case 'M17_AI_STEWARD':
       case 'M18_AI_NOTES':
         return <M17AiSteward />;

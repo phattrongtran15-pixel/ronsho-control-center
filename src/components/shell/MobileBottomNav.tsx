@@ -91,6 +91,7 @@ export const MobileBottomNav: React.FC = () => {
       icon: renderAppleModuleIcon('M15_PROJECT_HUB', 19),
       active:
         activeModule === 'M15_PROJECT_HUB' ||
+        activeModule === 'M19_CHAT_TRUTH' ||
         activeModule === 'M10_KNOWLEDGE' ||
         activeModule === 'M11_REPORTS',
       onClick: () => {

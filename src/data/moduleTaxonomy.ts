@@ -240,6 +240,19 @@ export const CANONICAL_MODULE_TAXONOMY: readonly ModuleTaxonomyEntry[] = [
 
   // ── PROJECT · UNTOUCHED ──
   {
+    id: 'M19_CHAT_TRUTH',
+    code: 'P4',
+    domainId: 'PRJ-04',
+    workspaceDomain: 'PROJECTS',
+    reportCode: 'PRJ-04',
+    clusterId: 'PRJ_CORE',
+    groupKey: 'group.prj',
+    group: 'Không gian Dự án Sống',
+    label: 'Chat-to-Truth & Domino',
+    shortLabel: 'Chat-to-Truth',
+    description: 'Quét toàn bộ kho chat gpt_search.db, tìm kiếm danh sách đầy đủ, chuỗi 4 trục và truy vết Domino.',
+  },
+  {
     id: 'M15_PROJECT_HUB',
     code: 'P1',
     domainId: 'PRJ-01',
@@ -294,7 +307,7 @@ export function getModulesByDomain(domainId: WorkspaceDomainId): ModuleTaxonomyE
 
 export function getModuleWorkspaceDomain(moduleId: ModuleId): WorkspaceDomainId {
   if (moduleId === 'M18_AI_NOTES' || moduleId === 'M17_AI_STEWARD') return 'AI_WORKSPACE';
-  if (moduleId === 'M15_PROJECT_HUB' || moduleId === 'M10_KNOWLEDGE' || moduleId === 'M11_REPORTS') {
+  if (moduleId === 'M15_PROJECT_HUB' || moduleId === 'M19_CHAT_TRUTH' || moduleId === 'M10_KNOWLEDGE' || moduleId === 'M11_REPORTS') {
     return 'PROJECTS';
   }
   return 'REPORTS';

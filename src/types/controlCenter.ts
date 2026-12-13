@@ -17,6 +17,7 @@ export type ModuleId =
   | 'M16_SELF_HEALTH'
   | 'M17_AI_STEWARD'
   | 'M18_AI_NOTES'
+  | 'M19_CHAT_TRUTH'
   | 'CMD_WORK'
   | 'CMD_SESSIONS'
   | 'CMD_HEALTH'

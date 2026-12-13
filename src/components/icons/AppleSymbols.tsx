@@ -661,6 +661,7 @@ export function renderAppleModuleIcon(moduleId: ModuleId, size = 16, className =
       return <SfStack3D size={size} className={className} />;
     case 'M10_KNOWLEDGE':
       return <SfBookClosed size={size} className={className} />;
+    case 'M19_CHAT_TRUTH':
     case 'M15_PROJECT_HUB':
       return <SfProjectFolder size={size} className={className} />;
     case 'M16_SELF_HEALTH':
