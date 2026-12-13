@@ -19,6 +19,7 @@ interface SystemThreeBandPageProps {
   headerActions?: React.ReactNode;
   kpis: KpiCardItem[];
   radarChart?: React.ReactNode;
+  belowRadarContent?: React.ReactNode;
   reviewTitle: string;
   reviewCount: number;
   reviewEmptyText?: string;
@@ -61,6 +62,7 @@ export const SystemThreeBandPage: React.FC<SystemThreeBandPageProps> = ({
   headerActions,
   kpis,
   radarChart,
+  belowRadarContent,
   reviewTitle,
   reviewCount,
   reviewEmptyText = 'Không có điểm nóng cần quyết định — Trạng thái ổn định.',
@@ -189,6 +191,8 @@ export const SystemThreeBandPage: React.FC<SystemThreeBandPageProps> = ({
           </div>
         </section>
       )}
+
+      {belowRadarContent && (<section aria-label="Work Issuance Ledger" data-testid="system-band-4b" className="w-full border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]"><div className="w-full max-w-[1440px] mx-auto px-0 md:px-6 lg:px-8 py-2.5">{belowRadarContent}</div></section>)}
 
       {/* BAND 5 (6U = 288px) · REVIEW & DECISION ZONE */}
       {!hideReviewBand && (

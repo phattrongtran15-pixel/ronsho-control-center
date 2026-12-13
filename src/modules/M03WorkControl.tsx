@@ -28,6 +28,7 @@ import { useControlCenter } from '../state/ControlCenterContext';
 import { useAiosAdapter } from '../state/AiosAdapterContext';
 import { useSettings } from '../state/SettingsContext';
 import { SystemThreeBandPage } from '../components/system/SystemThreeBandPage';
+import { WorkIssuanceHandoffLedger } from '../components/system/WorkIssuanceHandoffLedger';
 import {
   type ShiftBoardSummaryCounts,
   type WorkCommandKpiFilter,
@@ -1393,6 +1394,7 @@ export const M03WorkControl: React.FC = () => {
           )}
         </div>
       }
+      belowRadarContent={<WorkIssuanceHandoffLedger />}
       reviewTitle="Action Required · Chờ Ron phê duyệt chủ quyền (P0)"
       reviewCount={pendingApprovalTotal}
       hideReviewBand={pendingApprovalTotal === 0}
