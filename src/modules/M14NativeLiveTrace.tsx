@@ -26,9 +26,7 @@ import {
   shortId,
   type TraceRecord,
 } from '../components/system/LiveTraceDetailDrawer';
-import { LiveTraceWorkforceLayer } from '../components/system/LiveTraceWorkforceLayer';
-import { LiveTraceChatProjectLayer } from '../components/system/LiveTraceChatProjectLayer';
-import { LiveTraceProcessAnatomyLayer } from '../components/system/LiveTraceProcessAnatomyLayer';
+import { LiveTraceWorkloadHub } from '../components/system/LiveTraceWorkloadHub';
 
 interface PendingApproval {
   trace_id: string;
@@ -65,7 +63,14 @@ const PLATFORMS = [
 type StatusFilter = 'ALL' | 'RUNNING' | 'ERROR' | 'BLOCKED';
 
 export const M14NativeLiveTrace: React.FC = () => {
-  const { selectEntity } = useControlCenter();
+  const { snapshot, selectEntity } = useControlCenter();
+  const workLookup = useMemo(() => {
+    const m = new Map<string, { title?: string; status?: string; owner?: string }>();
+    for (const w of snapshot.works ?? []) {
+      if (w?.id) { const r = w as unknown as Record<string, unknown>; m.set(w.id, { title: w.title, status: String(r.state ?? r.status ?? ""), owner: String(r.assignedAgent ?? r.owner ?? "") }); }
+    }
+    return m;
+  }, [snapshot.works]);
   const [items, setItems] = useState<TraceRecord[]>([]);
   const [totalInDb, setTotalInDb] = useState(0);
   const [loadedOffset, setLoadedOffset] = useState(0);
@@ -505,7 +510,7 @@ export const M14NativeLiveTrace: React.FC = () => {
                 }`}
               >
                 <LayoutGrid className="w-3 h-3" />
-                <span>Tổng quan AI</span>
+                <span>Control Workload</span>
               </button>
               <button
                 type="button"
@@ -823,45 +828,36 @@ export const M14NativeLiveTrace: React.FC = () => {
         </div>
       )}
 
-      {/* LAYER 1 (AI WORKFORCE) + LAYER 2 (CHAT PROJECT) vs 14-COLUMN 3-ZONE TRACE TABLE */}
+      {/* CONTROL WORKLOAD (3 REVIEW MODES: WORK SPLIT / WORK GANTT / 3 LAYERS) vs 14-COLUMN TRACE TABLE */}
       {viewMode === 'OVERALL' ? (
-        <div className="flex-1 min-h-0 overflow-y-auto space-y-4 pr-0.5">
-          <LiveTraceWorkforceLayer
-            items={filteredForOverall}
-            selectedPlatform={platFilter}
-            onSelectPlatform={(p) => setPlatFilter(p)}
-            onOpenFeedForPlatform={(p) => {
-              setPlatFilter(p);
-              setChatFilter('ALL');
-              setViewMode('FEED');
-            }}
-          />
-          <LiveTraceChatProjectLayer
-            items={filteredForOverall}
-            selectedPlatform={platFilter}
-            selectedChatId={chatFilter}
-            onSelectChat={(cid) => setChatFilter(cid)}
-            onOpenFeedForChat={(plat, cid) => {
-              setPlatFilter(plat);
-              setChatFilter(cid);
-              setViewMode('FEED');
-            }}
-            onInspectWork={(wid) => selectEntity({ type: 'WORK', id: wid }, true)}
-            onCopy={handleCopy}
-          />
-          <LiveTraceProcessAnatomyLayer
-            items={filteredForOverall}
-            selectedChatId={chatFilter}
-            onSelectChat={(cid) => setChatFilter(cid)}
-            onOpenFeedForChat={(plat, cid) => {
-              setPlatFilter(plat);
-              setChatFilter(cid);
-              setViewMode('FEED');
-            }}
-            onInspectWork={(wid) => selectEntity({ type: 'WORK', id: wid }, true)}
-            onFlash={flash}
-          />
-        </div>
+        <LiveTraceWorkloadHub
+          items={filteredForOverall}
+          workLookup={workLookup}
+          selectedPlatform={platFilter}
+          selectedWorkId={workFilter}
+          selectedChatId={chatFilter}
+          onSelectPlatform={(p) => setPlatFilter(p)}
+          onSelectWork={(wid) => setWorkFilter(wid)}
+          onSelectChat={(cid) => setChatFilter(cid)}
+          onOpenFeedForWork={(wid) => {
+            setWorkFilter(wid);
+            setChatFilter('ALL');
+            setViewMode('FEED');
+          }}
+          onOpenFeedForPlatform={(p) => {
+            setPlatFilter(p);
+            setChatFilter('ALL');
+            setViewMode('FEED');
+          }}
+          onOpenFeedForChat={(plat, cid) => {
+            setPlatFilter(plat);
+            setChatFilter(cid);
+            setViewMode('FEED');
+          }}
+          onInspectWork={(wid) => selectEntity({ type: 'WORK', id: wid }, true)}
+          onCopy={handleCopy}
+          onFlash={flash}
+        />
       ) : (
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
         <div className="flex-1 min-h-0 overflow-auto">
