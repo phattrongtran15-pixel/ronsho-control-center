@@ -143,7 +143,7 @@ export function registerChatTruthRoutes(app: Express, serverDir: string): void {
   });
   app.post('/api/chat-truth/export/sync-archify', async (_req: Request, res: Response) => {
     try {
-      const outDir = path.join(process.env.LOCALAPPDATA || 'C:\\Users\\phatt\\AppData\\Local', 'RON_AIOS_VAULT', 'chat_truth', 'exports');
+      const outDir = path.join('C:\\Users\\phatt\\AppData\\Local', 'RON_AIOS_VAULT', 'chat_truth', 'exports');
       fs.mkdirSync(outDir, { recursive: true });
       const specs: Array<[string, string]> = [
         ['c4', 'chat_truth_domino.c4'],
