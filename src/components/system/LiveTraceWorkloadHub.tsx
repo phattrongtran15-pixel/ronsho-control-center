@@ -718,54 +718,8 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                           : 'hover:bg-[var(--bg-hover)]'
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1 font-mono-tech text-[9.5px]">
-                            <span
-                              className={`px-1.5 py-0.2 rounded font-bold border ${
-                                b.isUnbound
-                                  ? 'border-amber-500/40 bg-amber-500/10 text-amber-400'
-                                  : 'border-sky-500/35 bg-sky-500/10 text-sky-400'
-                              }`}
-                            >
-                              {b.isUnbound ? 'CHƯA GẮN' : shortId(b.workId, 13)}
-                            </span>
-                            {b.compactTitle.tag && (
-                              <span className="px-1.5 py-0.2 rounded bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--text-secondary)] font-bold">
-                                {b.compactTitle.tag}
-                              </span>
-                            )}
-                            {b.runCount > 0 && (
-                              <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-400 border border-amber-500/40 font-bold animate-pulse">
-                                CHẠY
-                              </span>
-                            )}
-                            {b.mixedScopes.length > 1 && (
-                              <span
-                                title={`Lẫn dự án: ${b.mixedScopes.join(', ')}`}
-                                className="px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-400 border border-amber-500/35 font-bold"
-                              >
-                                Lẫn {b.mixedScopes.length} DA
-                              </span>
-                            )}
-                          </div>
-                          <div
-                            className="text-[12px] font-bold text-[var(--text-primary)] leading-snug truncate mt-1"
-                            title={b.compactTitle.fullTitle}
-                          >
-                            {b.compactTitle.shortTitle}
-                          </div>
-                        </div>
-
-                        <div className="text-right shrink-0 font-mono-tech">
-                          <div className={`text-[13.5px] font-bold leading-none font-tabular ${yieldCls}`}>
-                            {b.yieldPct}%
-                          </div>
-                          <div className="text-[9.5px] text-[var(--text-muted)] mt-0.5 font-tabular">
-                            {b.totalCalls} bước
-                          </div>
-                        </div>
-                      </div>
+                      <div className="flex items-center justify-between gap-2 font-mono-tech"><div className="flex items-center gap-1.5 min-w-0 text-[9.5px]"><span className={`px-1.5 py-0.2 rounded font-bold border shrink-0 ${b.isUnbound ? 'border-amber-500/40 bg-amber-500/10 text-amber-400' : 'border-sky-500/35 bg-sky-500/10 text-sky-400'}`}>{b.isUnbound ? 'CHƯA GẮN' : shortId(b.workId, 13)}</span>{b.compactTitle.tag && (<span className="px-1.5 py-0.2 rounded bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--text-secondary)] font-bold shrink-0">{b.compactTitle.tag}</span>)}{b.runCount > 0 && (<span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-400 border border-amber-500/40 font-bold animate-pulse shrink-0">CHẠY</span>)}</div><span className={`text-[13px] font-bold leading-none font-tabular shrink-0 ${yieldCls}`}>{b.yieldPct}%</span></div>
+                      <div className="flex items-center justify-between gap-2"><div className="text-[12px] font-bold text-[var(--text-primary)] leading-snug truncate flex-1 min-w-0" title={b.compactTitle.fullTitle}>{b.compactTitle.shortTitle}</div><span className="font-mono-tech text-[9.5px] text-[var(--text-muted)] font-tabular shrink-0 w-[56px] text-right">{b.totalCalls} bước</span></div>
 
                       {/* 4-STEP LIFECYCLE BAR */}
                       {!b.isUnbound && (
@@ -812,9 +766,7 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                       )}
 
                       <div className="flex items-center justify-between font-mono-tech text-[9.5px] text-[var(--text-muted)]">
-                        <span className="truncate">
-                          {b.platforms.join(' · ')} · {b.productFiles.length} tệp
-                        </span>
+                        <span className="truncate flex items-center gap-1.5 min-w-0"><span className="truncate">{b.platforms.join(' · ')} · {b.productFiles.length} tệp</span>{b.mixedScopes.length > 1 && (<span title={`Lẫn dự án: ${b.mixedScopes.join(', ')}`} className="text-amber-400 font-bold shrink-0">· Lẫn {b.mixedScopes.length} DA</span>)}</span>
                         <span>
                           {b.unresolvedIncidentsCount > 0 ? (
                             <span className="text-red-400 font-bold">{b.unresolvedIncidentsCount} tồn</span>
@@ -1063,49 +1015,7 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                     </div>
 
                     <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-[var(--border-hairline)]/60">
-                      {audienceMode === 'EXEC' ? (
-                        displayedCompressed.map((step, idx) => (
-                          <div
-                            key={`${step.chatId}-${step.tool}-${idx}`}
-                            className={`px-3 py-1.5 flex items-center gap-2 text-[11px] ${
-                              step.isErr || step.isBlk ? 'bg-red-500/5' : step.isRun ? 'bg-amber-500/5' : ''
-                            }`}
-                          >
-                            <span className="w-5 h-5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] font-mono-tech text-[9px] font-bold text-[var(--text-muted)] flex items-center justify-center shrink-0">
-                              {step.stepNum}
-                            </span>
-                            <div className="min-w-0 flex-1 flex items-center gap-1.5">
-                              <strong className="text-[11px] text-[var(--text-primary)] shrink-0">
-                                {step.human.actionVi}
-                              </strong>
-                              {step.count > 1 && (
-                                <span className="px-1 rounded bg-amber-500/15 text-amber-400 font-mono-tech text-[9px] font-bold shrink-0">
-                                  ×{step.count}
-                                </span>
-                              )}
-                              <span
-                                className="text-[10.5px] text-[var(--text-secondary)] truncate"
-                                title={step.target || step.human.subjectVi}
-                              >
-                                {step.human.subjectVi}
-                              </span>
-                            </div>
-                            <span
-                              className={`px-1.5 py-0.2 rounded font-mono-tech text-[9px] font-bold border shrink-0 ${
-                                step.isErr || step.isBlk
-                                  ? 'bg-red-500/15 text-red-400 border-red-500/40'
-                                  : step.isRun
-                                    ? 'bg-amber-500/15 text-amber-400 border-amber-500/40'
-                                    : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/35'
-                              }`}
-                            >
-                              {step.isErr || step.isBlk ? 'LỖI' : step.isRun ? 'CHẠY' : 'ĐẠT'}
-                            </span>
-                            <span className="font-mono-tech text-[9.5px] text-[var(--text-muted)] shrink-0 font-tabular hidden sm:inline">
-                              {fmtDur(step.totalMs)}
-                            </span>
-                          </div>
-                        ))
+                      {audienceMode === 'EXEC' ? (<><div className="sticky top-0 z-10 px-3 py-1 bg-[var(--bg-elevated)] border-b border-[var(--border-hairline)] grid grid-cols-[26px_96px_minmax(0,1fr)_48px_52px] items-center gap-2 font-mono-tech text-[9px] font-bold uppercase text-[var(--text-muted)]"><span className="text-center">#</span><span>Loại bước</span><span>Nội dung</span><span className="text-center">KQ</span><span className="text-right">Tgian</span></div>{displayedCompressed.map((step, idx) => (<div key={`${step.chatId}-${step.tool}-${idx}`} className={`px-3 py-1.5 grid grid-cols-[26px_96px_minmax(0,1fr)_48px_52px] items-center gap-2 text-[11px] ${step.isErr || step.isBlk ? 'bg-red-500/5' : step.isRun ? 'bg-amber-500/5' : ''}`}><span className="w-5 h-5 mx-auto rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] font-mono-tech text-[9px] font-bold text-[var(--text-muted)] flex items-center justify-center">{step.stepNum}</span><div className="min-w-0 flex items-center gap-1"><strong className="text-[10.5px] text-[var(--text-primary)] truncate">{step.human.actionVi}</strong>{step.count > 1 && (<span className="px-1 rounded bg-amber-500/15 text-amber-400 font-mono-tech text-[8.5px] font-bold shrink-0">×{step.count}</span>)}</div><span className="text-[10.5px] text-[var(--text-secondary)] truncate" title={step.target || step.human.subjectVi}>{step.human.subjectVi}</span><span className={`w-[44px] mx-auto py-0.2 rounded font-mono-tech text-[9px] font-bold border text-center ${step.isErr || step.isBlk ? 'bg-red-500/15 text-red-400 border-red-500/40' : step.isRun ? 'bg-amber-500/15 text-amber-400 border-amber-500/40' : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/35'}`}>{step.isErr || step.isBlk ? 'LỖI' : step.isRun ? 'CHẠY' : 'ĐẠT'}</span><span className="font-mono-tech text-[9.5px] text-[var(--text-muted)] text-right font-tabular">{fmtDur(step.totalMs)}</span></div>))}</>
                       ) : seqMode === 'COMPRESSED' ? (
                         displayedCompressed.map((step, idx) => (
                           <div
@@ -1214,31 +1124,7 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                       </div>
                       <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-1.5 text-[10.5px]">
                         {effectiveBundle.productFiles.length > 0 ? (
-                          effectiveBundle.productFiles.map((f) => (
-                            <div
-                              key={f.path}
-                              className="flex items-center justify-between gap-2 px-2 py-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)]"
-                            >
-                              <div className="min-w-0 flex-1">
-                                <div className="font-semibold text-[var(--text-primary)] truncate" title={f.path}>
-                                  {shortFileName(f.path)}
-                                </div>
-                                {f.scope && (
-                                  <div className="font-mono-tech text-[9px] text-[var(--text-muted)] truncate">
-                                    {f.scope}
-                                  </div>
-                                )}
-                              </div>
-                              <span className="shrink-0 flex items-center gap-1 font-mono-tech text-[10px]">
-                                <span className="text-[var(--text-muted)]">×{f.edits}</span>
-                                {f.lastOk ? (
-                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                                ) : (
-                                  <AlertTriangle className="w-3.5 h-3.5 text-red-400" />
-                                )}
-                              </span>
-                            </div>
-                          ))
+                          effectiveBundle.productFiles.map((f) => (<div key={f.path} className="grid grid-cols-[minmax(0,1fr)_36px_62px] items-center gap-2 px-2 py-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)]"><div className="min-w-0"><div className="font-semibold text-[var(--text-primary)] truncate" title={f.path}>{shortFileName(f.path)}</div>{f.scope && (<div className="font-mono-tech text-[9px] text-[var(--text-muted)] truncate">{f.scope}</div>)}</div><span className="font-mono-tech text-[9.5px] text-[var(--text-muted)] text-right font-tabular">×{f.edits}</span><span className={`w-[58px] mx-auto py-0.2 rounded border font-mono-tech text-[8.5px] font-bold text-center ${f.lastOk ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-400' : 'border-red-500/45 bg-red-500/15 text-red-400'}`}>{f.lastOk ? 'ĐẠT' : 'LỖI'}</span></div>))
                         ) : (
                           <div className="text-[var(--text-muted)] px-1 py-2">Chưa có tệp tạo/sửa trực tiếp.</div>
                         )}
@@ -1249,27 +1135,7 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                               <Terminal className="w-3 h-3" />
                               Kiểm tra ({effectiveBundle.testCommands.length})
                             </div>
-                            {effectiveBundle.testCommands.slice(-4).map((cmd, idx) => (
-                              <div
-                                key={`${cmd.at}-${idx}`}
-                                className="flex items-center justify-between gap-2 px-2 py-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[10px]"
-                              >
-                                <span className="truncate text-[var(--text-secondary)]" title={cmd.target}>
-                                  {cmd.labelVi}
-                                </span>
-                                <span
-                                  className={`shrink-0 font-mono-tech font-bold ${
-                                    cmd.status === 'PASS'
-                                      ? 'text-emerald-400'
-                                      : cmd.status === 'RUN'
-                                        ? 'text-amber-400'
-                                        : 'text-red-400'
-                                  }`}
-                                >
-                                  {cmd.status === 'PASS' ? 'ĐẠT' : cmd.status === 'RUN' ? 'CHẠY' : 'LỖI'}
-                                </span>
-                              </div>
-                            ))}
+                            {effectiveBundle.testCommands.slice(-4).map((cmd, idx) => (<div key={`${cmd.at}-${idx}`} className="grid grid-cols-[minmax(0,1fr)_36px_62px] items-center gap-2 px-2 py-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[10px]"><span className="truncate text-[var(--text-secondary)]" title={cmd.target}>{cmd.labelVi}</span><span className="font-mono-tech text-[9px] text-[var(--text-muted)] text-right font-tabular">{fmtDur(cmd.ms)}</span><span className={`w-[58px] mx-auto py-0.2 rounded border font-mono-tech text-[8.5px] font-bold text-center ${cmd.status === 'PASS' ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-400' : cmd.status === 'RUN' ? 'border-amber-500/40 bg-amber-500/10 text-amber-400' : 'border-red-500/45 bg-red-500/15 text-red-400'}`}>{cmd.status === 'PASS' ? 'ĐẠT' : cmd.status === 'RUN' ? 'CHẠY' : 'LỖI'}</span></div>))}
                           </div>
                         )}
                       </div>
@@ -1288,43 +1154,14 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                           </span>
                         )}
                       </div>
-                      <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-1 text-[10px]">
+                      <div className="flex-1 min-h-0 overflow-y-auto p-2 pb-12 space-y-1 text-[10px]">
                         {effectiveBundle.incidents.length === 0 ? (
                           <div className="px-2 py-1.5 rounded border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 font-semibold flex items-center gap-1.5">
                             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                             <span>Sạch · Không phát sinh sự cố</span>
                           </div>
                         ) : (
-                          effectiveBundle.incidents.map((inc, idx) => (
-                            <div
-                              key={`${inc.stepNum}-${idx}`}
-                              title={inc.summaryVi}
-                              className={`px-2 py-1 rounded border flex items-center justify-between gap-2 font-mono-tech ${
-                                !inc.resolvedLater
-                                  ? 'border-red-500/45 bg-red-500/10'
-                                  : 'border-[var(--border-hairline)] bg-[var(--bg-surface)]'
-                              }`}
-                            >
-                              <span className="inline-flex items-center gap-1.5 min-w-0 truncate text-[var(--text-primary)]">
-                                {inc.bucket === 'INFRA_GATE' ? (
-                                  <ShieldAlert className="w-3 h-3 text-red-400 shrink-0" />
-                                ) : (
-                                  <Cpu className="w-3 h-3 text-amber-400 shrink-0" />
-                                )}
-                                <strong className="shrink-0">#{inc.stepNum}</strong>
-                                <span className="text-[var(--text-secondary)] truncate">{inc.summaryVi}</span>
-                              </span>
-                              <span
-                                className={`px-1.5 py-0.2 rounded border text-[8.5px] font-bold shrink-0 ${
-                                  inc.resolvedLater
-                                    ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-400'
-                                    : 'border-red-500/45 bg-red-500/15 text-red-400'
-                                }`}
-                              >
-                                {inc.resolvedLater ? 'Đã qua' : 'Tồn đọng'}
-                              </span>
-                            </div>
-                          ))
+                          effectiveBundle.incidents.map((inc, idx) => (<div key={`${inc.stepNum}-${idx}`} title={inc.summaryVi} className={`grid grid-cols-[minmax(0,1fr)_62px] items-center gap-2 px-2 py-1 rounded border font-mono-tech ${!inc.resolvedLater ? 'border-red-500/45 bg-red-500/10' : 'border-[var(--border-hairline)] bg-[var(--bg-surface)]'}`}><span className="inline-flex items-center gap-1.5 min-w-0 truncate text-[var(--text-primary)]">{inc.bucket === 'INFRA_GATE' ? (<ShieldAlert className="w-3 h-3 text-red-400 shrink-0" />) : (<Cpu className="w-3 h-3 text-amber-400 shrink-0" />)}<strong className="shrink-0 w-[28px]">#{inc.stepNum}</strong><span className="text-[var(--text-secondary)] truncate">{inc.summaryVi}</span></span><span className={`w-[58px] mx-auto py-0.2 rounded border text-[8.5px] font-bold text-center ${inc.resolvedLater ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-400' : 'border-red-500/45 bg-red-500/15 text-red-400'}`}>{inc.resolvedLater ? 'Đã qua' : 'Tồn đọng'}</span></div>))
                         )}
                       </div>
                     </div>

@@ -134,17 +134,17 @@ export function humanizeOperationStep(
 
   if (t === 'record_verification' || t === 'run_one_click_verify_all') {
     return {
-      actionVi: 'Kiểm định GP-07',
+      actionVi: 'Kiểm định',
       subjectVi: tgt || 'Kiểm định tổng thể',
       category: 'VERIFY',
       isTempScript: false,
     };
   }
 
-  if (t === 'git_control' || (t === 'execute_command' && (lowTgt.includes('git commit') || lowTgt.includes('git add')))) {
+  if (t === 'git_control' || (t === 'execute_command' && (lowTgt.includes('git commit') || lowTgt.includes('git add') || lowTgt.includes("'commit'")))) {
     const realPaths = extractRealProductPathsFromCommand(tgt);
     return {
-      actionVi: 'Lưu phiên bản',
+      actionVi: 'Lưu bản',
       subjectVi:
         realPaths.length > 0
           ? realPaths.map(shortFileName).slice(0, 2).join(', ')
@@ -160,10 +160,10 @@ export function humanizeOperationStep(
       lowTgt.includes('vite build') ||
       lowTgt.includes('npm run build') ||
       lowTgt.includes('pytest') ||
-      lowTgt.includes('unittest'))
+      lowTgt.includes('unittest') || lowTgt.includes('py_compile') || lowTgt.includes('verify'))
   ) {
     return {
-      actionVi: 'Kiểm tra & Đóng gói',
+      actionVi: 'Kiểm tra',
       subjectVi: lowTgt.includes('tsc') && lowTgt.includes('build')
         ? 'TypeScript + Build'
         : lowTgt.includes('pytest') || lowTgt.includes('test')
@@ -176,17 +176,19 @@ export function humanizeOperationStep(
 
   if (t === 'execute_command' && (lowTgt.includes('patch_') || lowTgt.includes('runtime/tmp'))) {
     return {
-      actionVi: 'Cập nhật mã nguồn',
+      actionVi: 'Cập nhật',
       subjectVi: 'Kịch bản tạm',
       category: 'BUILD',
       isTempScript: true,
     };
   }
 
+  if (t === 'execute_command' && (lowTgt.includes('python.exe') || lowTgt.includes('ron-sho mcp bridge'))) { const m = tgt.match(/([a-zA-Z0-9_-]+\.py)\b/i); return { actionVi: 'Vận hành', subjectVi: m ? 'Chạy ' + m[1] : 'Xử lý tác vụ Python nội bộ', category: 'OPS', isTempScript: false }; }
+
   if (t === 'write_file' || t === 'edit_block' || t === 'move_file' || a === 'CODE' || a === 'DOC') {
     const isTmp = isTempScriptPath(tgt);
     return {
-      actionVi: isTmp ? 'Kịch bản tạm' : t === 'write_file' ? 'Cập nhật sản phẩm' : 'Chỉnh sửa',
+      actionVi: isTmp ? 'Tạm' : t === 'write_file' ? 'Cập nhật' : 'Chỉnh sửa',
       subjectVi: tgt ? shortFileName(tgt) : 'Tệp sản phẩm',
       category: 'BUILD',
       isTempScript: isTmp,
@@ -203,7 +205,7 @@ export function humanizeOperationStep(
     a === 'READ'
   ) {
     return {
-      actionVi: t === 'multi_read' ? 'Đối chiếu SHA-256' : 'Khảo sát',
+      actionVi: t === 'multi_read' ? 'Đối chiếu' : 'Khảo sát',
       subjectVi: tgt ? shortFileName(tgt) : 'Đọc nhiều tệp',
       category: 'SURVEY',
       isTempScript: false,
