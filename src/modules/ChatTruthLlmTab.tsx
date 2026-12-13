@@ -131,7 +131,7 @@ export const ChatTruthLlmTab: React.FC<{ searchQuery: string }> = ({ searchQuery
 
   const p = data?.progress;
   const st = data?.stats;
-  const items = data?.items ?? [];
+  const items = data?.view === view && Array.isArray(data?.items) ? data.items : [];
 
   return (
     <div className="space-y-3">
@@ -203,7 +203,7 @@ export const ChatTruthLlmTab: React.FC<{ searchQuery: string }> = ({ searchQuery
             ['entities', 'Chủ thể ngữ nghĩa', Cpu],
             ['sessions', 'Phiên đã diễn giải', MessageSquareText],
           ] as const).map(([v, label, Icon]) => (
-            <button key={v} onClick={() => { setView(v); setKind('all'); }} className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${view === v ? 'border-violet-500/60 bg-violet-500/20 text-violet-200' : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-white'}`}>
+            <button key={v} onClick={() => { setView(v); setKind(v === 'issues' ? 'OPEN_ONLY' : 'all'); }} className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${view === v ? 'border-violet-500/60 bg-violet-500/20 text-violet-200' : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-white'}`}>
               <Icon className="h-3.5 w-3.5" /> {label}
             </button>
           ))}
