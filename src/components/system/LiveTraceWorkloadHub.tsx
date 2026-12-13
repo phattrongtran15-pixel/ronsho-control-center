@@ -10,9 +10,7 @@ import {
   Download,
   FileCode2,
   FileJson,
-  FolderKanban,
   GitCommitHorizontal,
-  Layers,
   ShieldAlert,
   Sparkles,
   Terminal,
@@ -39,6 +37,8 @@ interface WorkLookupMeta {
 
 interface LiveTraceWorkloadHubProps {
   items: TraceRecord[];
+  reviewMode: WorkloadReviewMode;
+  onChangeReviewMode: (mode: WorkloadReviewMode) => void;
   workLookup: Map<string, WorkLookupMeta>;
   selectedPlatform: string;
   selectedWorkId: string;
@@ -149,6 +149,8 @@ function isGenericChatTitle(t: string): boolean {
 
 export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
   items,
+  reviewMode,
+  onChangeReviewMode,
   workLookup,
   selectedPlatform,
   selectedWorkId,
@@ -163,7 +165,6 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
   onCopy,
   onFlash,
 }) => {
-  const [reviewMode, setReviewMode] = useState<WorkloadReviewMode>('WORK_SPLIT');
   const [activeWorkKey, setActiveWorkKey] = useState<string>('');
   const [activeShiftFilter, setActiveShiftFilter] = useState<string>('ALL');
   const [seqMode, setSeqMode] = useState<'COMPRESSED' | 'FULL'>('COMPRESSED');
@@ -582,61 +583,8 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
     return [0, 0.25, 0.5, 0.75, 1].map((ratio) => fmtTime(new Date(minTs + spanMs * ratio).toISOString()));
   }, [globalTimeSpan]);
 
-  const boundWorkCount = bundles.filter((b) => !b.isUnbound).length;
-
   return (
     <div data-testid="sys06-control-workload-hub" className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
-      {/* SUB-HEADER: 3 WAYS TO REVIEW WORK */}
-      <div className="shrink-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="px-2 py-0.5 rounded bg-[var(--accent-primary)]/15 border border-[var(--accent-primary)]/40 font-mono-tech text-[10px] font-bold text-[var(--accent-kicker)] uppercase">
-            CONTROL WORKLOAD
-          </span>
-          <span className="text-[11.5px] text-[var(--text-secondary)]">
-            <strong className="text-[var(--text-primary)] font-mono-tech">{boundWorkCount}</strong> Đề bài (Work ID) ·{' '}
-            <strong className="text-[var(--text-primary)] font-mono-tech">{items.length}</strong> bước thực thi
-          </span>
-        </div>
-
-        <div className="inline-flex flex-wrap rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5 gap-0.5 font-mono-tech text-[10.5px] font-bold">
-          <button
-            type="button"
-            onClick={() => setReviewMode('WORK_SPLIT')}
-            className={`h-7 px-2.5 rounded-md inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-              reviewMode === 'WORK_SPLIT'
-                ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <FolderKanban className="w-3.5 h-3.5" />
-            <span>1. Thấu thị Đề bài (2 cột)</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setReviewMode('WORK_GANTT')}
-            className={`h-7 px-2.5 rounded-md inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-              reviewMode === 'WORK_GANTT'
-                ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <CalendarRange className="w-3.5 h-3.5" />
-            <span>2. Gantt Tải việc</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setReviewMode('LAYERS_3')}
-            className={`h-7 px-2.5 rounded-md inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-              reviewMode === 'LAYERS_3'
-                ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>3. Theo 3 Lớp (AI → Chat)</span>
-          </button>
-        </div>
-      </div>
 
       {/* MODE 1: WORK-CENTRIC MASTER–DETAIL (2 COLUMNS IN 1 SCREEN) */}
       {reviewMode === 'WORK_SPLIT' && (
@@ -1284,7 +1232,7 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                             onClick={() => {
                               setActiveWorkKey(b.workId);
                               setActiveShiftFilter('ALL');
-                              setReviewMode('WORK_SPLIT');
+                              onChangeReviewMode('WORK_SPLIT');
                             }}
                             style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
                             title={`${b.title} | ${fmtTime(b.firstAt)} → ${fmtTime(b.latestAt)} | ${b.totalCalls} bước | ${b.yieldPct}% sạch`}
@@ -1330,7 +1278,7 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
                                   onClick={() => {
                                     setActiveWorkKey(b.workId);
                                     setActiveShiftFilter(s.chatId);
-                                    setReviewMode('WORK_SPLIT');
+                                    onChangeReviewMode('WORK_SPLIT');
                                   }}
                                   style={{ left: `${sLeft}%`, width: `${sWidth}%` }}
                                   className={`absolute h-4 rounded px-1.5 font-mono-tech text-[9px] font-bold truncate cursor-pointer ${

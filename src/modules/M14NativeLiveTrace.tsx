@@ -3,9 +3,11 @@ import {
   Activity,
   AlertTriangle,
   BookOpen,
+  CalendarRange,
   Download,
   ExternalLink,
-  LayoutGrid,
+  FolderKanban,
+  Layers,
   List,
   Lock,
   Pause,
@@ -13,6 +15,7 @@ import {
   RefreshCw,
   Search,
   ShieldAlert,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import { useControlCenter } from '../state/ControlCenterContext';
@@ -26,7 +29,7 @@ import {
   shortId,
   type TraceRecord,
 } from '../components/system/LiveTraceDetailDrawer';
-import { LiveTraceWorkloadHub } from '../components/system/LiveTraceWorkloadHub';
+import { LiveTraceWorkloadHub, type WorkloadReviewMode } from '../components/system/LiveTraceWorkloadHub';
 
 interface PendingApproval {
   trace_id: string;
@@ -91,8 +94,9 @@ export const M14NativeLiveTrace: React.FC = () => {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // View Mode (Overall Layer 1 Workforce vs 14-Column Detail Feed) & Filters
-  const [viewMode, setViewMode] = useState<'OVERALL' | 'FEED'>('OVERALL');
+  // Unified 4-Tab Mode (3 Workload Views + 14-Column Detail Feed) & Compact Filter Drawer
+  const [tabMode, setTabMode] = useState<WorkloadReviewMode | 'FEED'>('WORK_SPLIT');
+  const [filtersOpen, setFiltersOpen] = useState<boolean>(false);
   const [platFilter, setPlatFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [onlyAnomalies, setOnlyAnomalies] = useState<boolean>(false);
@@ -443,88 +447,108 @@ export const M14NativeLiveTrace: React.FC = () => {
       data-testid="module-m14-native-live-trace"
       className="flex flex-col w-full h-[calc(100dvh-5.2rem)] min-h-[600px] gap-2 overflow-hidden"
     >
-      {/* TOP CONTROL DECK: LIVE SSE + KPI SUMMARY + STATUS/ANOMALY + 10-AI + FILTERS */}
-      <div className="shrink-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 space-y-2">
-        {/* ROW 1: SSE, KPIs, GATE, LESSONS, LOCKS, ACTIONS */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* COMPACT 2-ROW CONTROL BAR (UNIFIED 4 TABS + INLINE FILTERS + COLLAPSIBLE ADVANCED DRAWER) */}
+      <div className="shrink-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 space-y-1.5">
+        {/* ROW 1: SSE + 4 UNIFIED VIEW TABS + OPS ACTIONS */}
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 text-[var(--accent-kicker)] font-mono-tech text-[10.5px] font-bold">
+            <span
+              title="Trạng thái kết nối luồng sự kiện AIOS.db"
+              className="inline-flex items-center gap-1 px-1.5 h-6 rounded border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 text-[var(--accent-kicker)] font-mono-tech text-[10px] font-bold"
+            >
               <Activity className={`w-3 h-3 ${sseState === 'LIVE' ? 'animate-pulse' : ''}`} />
-              <span>{sseState === 'LIVE' ? 'LIVE SSE' : sseState === 'PAUSED' ? 'PAUSED' : 'RECONNECTING'}</span>
+              <span>{sseState === 'LIVE' ? 'LIVE' : sseState === 'PAUSED' ? 'PAUSE' : 'RECON'}</span>
             </span>
 
-            {/* 4 Compact KPIs */}
-            <div className="hidden sm:inline-flex items-center gap-1 font-mono-tech text-[10px]">
-              <span className="px-1.5 py-0.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]">
-                TỔNG <strong className="text-[var(--text-primary)]">{stats.total}</strong>/{totalInDb}
-              </span>
-              <span className="px-1.5 py-0.5 rounded border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
-                OK <strong>{stats.ok}</strong>
-              </span>
-              <span className="px-1.5 py-0.5 rounded border border-amber-500/30 bg-amber-500/10 text-amber-400">
-                RUN <strong>{stats.run}</strong>
-              </span>
-              <span className="px-1.5 py-0.5 rounded border border-red-500/30 bg-red-500/10 text-red-400">
-                ERR/BLK <strong>{stats.errTotal}</strong>
-              </span>
+            {/* 4 UNIFIED TABS (SINGLE LEVEL) */}
+            <div className="inline-flex items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5 gap-0.5 font-mono-tech text-[10px] font-bold">
+              <button
+                type="button"
+                onClick={() => setTabMode('WORK_SPLIT')}
+                className={`h-6 px-2 rounded inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                  tabMode === 'WORK_SPLIT'
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <FolderKanban className="w-3 h-3" />
+                <span>Thấu thị Work</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTabMode('WORK_GANTT')}
+                className={`h-6 px-2 rounded inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                  tabMode === 'WORK_GANTT'
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <CalendarRange className="w-3 h-3" />
+                <span>Gantt</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTabMode('LAYERS_3')}
+                className={`h-6 px-2 rounded inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                  tabMode === 'LAYERS_3'
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Layers className="w-3 h-3" />
+                <span>3 Lớp AI</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTabMode('FEED')}
+                className={`h-6 px-2 rounded inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                  tabMode === 'FEED'
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <List className="w-3 h-3" />
+                <span>Log 14 cột</span>
+              </button>
             </div>
 
+            <span className="hidden md:inline-flex items-center gap-1 font-mono-tech text-[10px] text-[var(--text-muted)] px-1">
+              <strong className="text-[var(--text-primary)]">{filtered.length}</strong>/{totalInDb}
+            </span>
+          </div>
+
+          {/* RIGHT OPS CONTROLS */}
+          <div className="flex flex-wrap items-center gap-1">
             <button
               type="button"
               onClick={() => void handleToggleGate()}
-              className={`h-6 px-2 rounded border font-mono-tech text-[10.5px] font-bold cursor-pointer ${
+              className={`h-6 px-1.5 rounded border font-mono-tech text-[10px] font-bold cursor-pointer ${
                 gateMode === 'ARMED'
                   ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-[var(--accent-kicker)]'
                   : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
               }`}
             >
-              GATE: {gateMode}
+              GATE:{gateMode}
             </button>
             <button
               type="button"
               onClick={() => void handleToggleLessons()}
-              className={`h-6 px-2 rounded border font-mono-tech text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+              className={`h-6 px-1.5 rounded border font-mono-tech text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${
                 lessonsOpen
                   ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--accent-kicker)]'
                   : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
               }`}
             >
               <BookOpen className="w-3 h-3" />
-              <span>LESSONS</span>
+              <span className="hidden sm:inline">LESSONS</span>
             </button>
-            <span className="h-6 px-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] font-mono-tech text-[10.5px] text-[var(--text-secondary)] inline-flex items-center gap-1">
+            <span
+              title="Số khóa file FCFS đang giữ"
+              className="h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] font-mono-tech text-[10px] text-[var(--text-secondary)] inline-flex items-center gap-1"
+            >
               <Lock className="w-3 h-3" />
-              <span>LOCKS: {locksCount}</span>
+              <span>{locksCount}</span>
             </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <div className="inline-flex rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] overflow-hidden text-[10.5px] font-mono-tech font-bold">
-              <button
-                type="button"
-                onClick={() => setViewMode('OVERALL')}
-                className={`h-7 px-2.5 inline-flex items-center gap-1 cursor-pointer transition-colors ${
-                  viewMode === 'OVERALL'
-                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <LayoutGrid className="w-3 h-3" />
-                <span>Control Workload</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('FEED')}
-                className={`h-7 px-2.5 inline-flex items-center gap-1 cursor-pointer transition-colors ${
-                  viewMode === 'FEED'
-                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <List className="w-3 h-3" />
-                <span>Nhật ký 14 cột</span>
-              </button>
-            </div>
             <button
               type="button"
               onClick={() => {
@@ -532,24 +556,26 @@ export const M14NativeLiveTrace: React.FC = () => {
                 setPaused(next);
                 setSseState(next ? 'PAUSED' : 'LIVE');
               }}
-              className="h-7 px-2.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-hover)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+              className="h-6 px-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-hover)] text-[10.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+              title={paused ? 'Tiếp tục luồng SSE' : 'Tạm dừng luồng SSE'}
             >
               {paused ? <Play className="w-3 h-3 text-emerald-400" /> : <Pause className="w-3 h-3 text-amber-400" />}
-              <span>{paused ? 'Tiếp tục' : 'Tạm dừng'}</span>
+              <span className="hidden lg:inline">{paused ? 'Tiếp tục' : 'Tạm dừng'}</span>
             </button>
             <button
               type="button"
               onClick={handleExportCsv}
-              className="h-7 px-2.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-hover)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+              className="h-6 px-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-hover)] text-[10.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+              title="Xuất CSV"
             >
               <Download className="w-3 h-3" />
-              <span>CSV</span>
+              <span className="hidden lg:inline">CSV</span>
             </button>
             <button
               type="button"
               onClick={() => void loadRecent()}
               disabled={loading}
-              className="h-7 px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-hover)] text-[11px] inline-flex items-center cursor-pointer"
+              className="h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-hover)] text-[10.5px] inline-flex items-center cursor-pointer"
               title="Tải lại"
             >
               <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
@@ -559,40 +585,47 @@ export const M14NativeLiveTrace: React.FC = () => {
               target="_blank"
               rel="noopener noreferrer"
               title="Mở bản độc lập :8001/traces/ui"
-              className="h-7 px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-hover)] text-[11px] inline-flex items-center"
+              className="h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-hover)] text-[10.5px] inline-flex items-center"
             >
               <ExternalLink className="w-3 h-3" />
             </a>
           </div>
         </div>
 
-        {/* ROW 2: 10-AI PLATFORM PILLS + STATUS/ANOMALY PILLS */}
-        <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <div className="flex flex-nowrap md:flex-wrap items-center gap-1 overflow-x-auto snap-rail w-full md:w-auto pb-0.5 md:pb-0">
-            {PLATFORMS.map((p) => {
-              const cnt = stats.platCounts[p.key] || 0;
-              const active = platFilter === p.key;
-              return (
-                <button
-                  key={p.key}
-                  type="button"
-                  onClick={() => setPlatFilter(p.key)}
-                  className={`h-6 px-2 rounded font-mono-tech text-[10px] font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
-                    active
-                      ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
-                      : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {p.label} <span className="opacity-75">{cnt}</span>
-                </button>
-              );
-            })}
+        {/* ROW 2: SEARCH + COMPACT AI SELECT + STATUS/ANOMALY KPI FILTERS + ADVANCED FILTER TOGGLE */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="relative flex-1 min-w-[160px] max-w-[260px]">
+            <Search className="w-3 h-3 text-[var(--text-muted)] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Tìm tool, file, Chat, WRK..."
+              className="w-full h-6 pl-6 pr-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            />
           </div>
 
-          <div className="flex flex-wrap items-center gap-1">
+          <select
+            aria-label="Lọc theo AI"
+            value={platFilter}
+            onChange={(e) => setPlatFilter(e.target.value)}
+            className="h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] font-mono-tech text-[10px] font-bold text-[var(--text-primary)] cursor-pointer"
+          >
+            {PLATFORMS.map((p) => {
+              const cnt = stats.platCounts[p.key] || 0;
+              return (
+                <option key={p.key} value={p.key}>
+                  {p.key === 'ALL' ? `AI: Tất cả (${cnt})` : `${p.label} (${cnt})`}
+                </option>
+              );
+            })}
+          </select>
+
+          {/* CLICKABLE STATUS / KPI PILLS (NO DUPLICATION) */}
+          <div className="inline-flex items-center gap-1">
             {(
               [
-                ['ALL', 'ALL', stats.total],
+                ['ALL', 'OK/ALL', stats.ok],
                 ['RUNNING', 'RUN', stats.run],
                 ['ERROR', 'ERR', stats.errOnly],
                 ['BLOCKED', 'BLK', stats.blkOnly],
@@ -604,12 +637,16 @@ export const M14NativeLiveTrace: React.FC = () => {
                   key={stKey}
                   type="button"
                   onClick={() => setStatusFilter(stKey)}
-                  className={`h-6 px-2 rounded font-mono-tech text-[10px] font-bold cursor-pointer ${
+                  className={`h-6 px-1.5 rounded font-mono-tech text-[10px] font-bold cursor-pointer ${
                     active
                       ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
-                      : stKey !== 'ALL' && cnt > 0
-                        ? 'border border-red-500/40 bg-red-500/10 text-red-400'
-                        : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+                      : stKey === 'ALL'
+                        ? 'border border-emerald-500/35 bg-emerald-500/10 text-emerald-400'
+                        : cnt > 0
+                          ? stKey === 'RUNNING'
+                            ? 'border border-amber-500/40 bg-amber-500/10 text-amber-400'
+                            : 'border border-red-500/40 bg-red-500/10 text-red-400'
+                          : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-muted)]'
                   }`}
                 >
                   {lbl} {cnt}
@@ -620,63 +657,19 @@ export const M14NativeLiveTrace: React.FC = () => {
             <button
               type="button"
               onClick={() => setOnlyAnomalies((v) => !v)}
-              className={`h-6 px-2 rounded font-mono-tech text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+              className={`h-6 px-1.5 rounded font-mono-tech text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${
                 onlyAnomalies
                   ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
                   : stats.anomTotal > 0
-                    ? 'border border-red-500/50 bg-red-500/15 text-red-400'
-                    : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+                    ? 'border border-red-500/45 bg-red-500/10 text-red-400'
+                    : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-muted)]'
               }`}
               title="Chỉ hiện các dòng có cảnh báo bất thường"
             >
               <AlertTriangle className="w-3 h-3" />
-              <span>ANOMALIES {stats.anomTotal}</span>
+              <span>!{stats.anomTotal}</span>
             </button>
           </div>
-        </div>
-
-        {/* ROW 3: SEARCH + SELECTS + WORK FILTER CHIP + 3 ZONE TOGGLES */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="relative flex-1 min-w-[170px] max-w-[280px]">
-            <Search className="w-3 h-3 text-[var(--text-muted)] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Lọc tool, file, Chat, WRK, anomaly..."
-              className="w-full h-6 pl-6 pr-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-            />
-          </div>
-          <select
-            value={envFilter}
-            onChange={(e) => setEnvFilter(e.target.value)}
-            className="h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[10.5px] text-[var(--text-primary)]"
-          >
-            <option value="ALL">ENV: Tất cả</option>
-            {envOptions.map((e) => (
-              <option key={e} value={e}>{e}</option>
-            ))}
-          </select>
-          <select
-            value={actFilter}
-            onChange={(e) => setActFilter(e.target.value)}
-            className="h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[10.5px] text-[var(--text-primary)]"
-          >
-            <option value="ALL">ACT: Tất cả</option>
-            {actOptions.map((a) => (
-              <option key={a} value={a}>{a}</option>
-            ))}
-          </select>
-          <select
-            value={sinceDays}
-            onChange={(e) => setSinceDays(Number(e.target.value))}
-            className="h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[10.5px] text-[var(--text-primary)]"
-          >
-            <option value={0}>Thời gian: Tất cả</option>
-            <option value={1}>24 giờ qua</option>
-            <option value={3}>3 ngày</option>
-            <option value={7}>7 ngày</option>
-          </select>
 
           {workFilter !== 'ALL' && (
             <button
@@ -700,29 +693,108 @@ export const M14NativeLiveTrace: React.FC = () => {
             </button>
           )}
 
+          {/* RIGHT SIDE: 3-ZONE TOGGLES (ONLY IN 14-COL FEED) + ADVANCED FILTER BUTTON */}
           <div className="inline-flex items-center gap-1 ml-auto">
-            {(
-              [
-                ['z1', '1. Nhà AI'],
-                ['z2', '2. RON-SHO'],
-                ['z3', '3. Vận hành'],
-              ] as const
-            ).map(([zk, lbl]) => (
-              <button
-                key={zk}
-                type="button"
-                onClick={() => setZones((prev) => ({ ...prev, [zk]: !prev[zk] }))}
-                className={`h-6 px-2 rounded border text-[10px] font-bold cursor-pointer ${
-                  zones[zk]
-                    ? 'border-sky-500/45 bg-sky-500/15 text-sky-400'
-                    : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-muted)]'
-                }`}
-              >
-                {lbl}
-              </button>
-            ))}
+            {tabMode === 'FEED' &&
+              (
+                [
+                  ['z1', '1.AI'],
+                  ['z2', '2.RON'],
+                  ['z3', '3.Vận hành'],
+                ] as const
+              ).map(([zk, lbl]) => (
+                <button
+                  key={zk}
+                  type="button"
+                  onClick={() => setZones((prev) => ({ ...prev, [zk]: !prev[zk] }))}
+                  className={`h-6 px-1.5 rounded border text-[10px] font-bold cursor-pointer ${
+                    zones[zk]
+                      ? 'border-sky-500/45 bg-sky-500/15 text-sky-400'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-muted)]'
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+
+            <button
+              type="button"
+              onClick={() => setFiltersOpen((v) => !v)}
+              className={`h-6 px-2 rounded border font-mono-tech text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+                filtersOpen || envFilter !== 'ALL' || actFilter !== 'ALL' || sinceDays > 0
+                  ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--accent-kicker)]'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+              title="Mở bộ lọc nâng cao (ENV, ACT, Thời gian, 10-AI)"
+            >
+              <SlidersHorizontal className="w-3 h-3" />
+              <span>Bộ lọc</span>
+              {(envFilter !== 'ALL' ? 1 : 0) + (actFilter !== 'ALL' ? 1 : 0) + (sinceDays > 0 ? 1 : 0) > 0 && (
+                <span className="px-1 rounded bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] text-[9px]">
+                  {(envFilter !== 'ALL' ? 1 : 0) + (actFilter !== 'ALL' ? 1 : 0) + (sinceDays > 0 ? 1 : 0)}
+                </span>
+              )}
+            </button>
           </div>
         </div>
+
+        {/* COLLAPSIBLE ADVANCED FILTERS DRAWER (ONLY WHEN EXPANDED) */}
+        {filtersOpen && (
+          <div className="pt-1.5 border-t border-[var(--border-hairline)] flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-nowrap md:flex-wrap items-center gap-1 overflow-x-auto snap-rail">
+              {PLATFORMS.map((p) => {
+                const cnt = stats.platCounts[p.key] || 0;
+                const active = platFilter === p.key;
+                return (
+                  <button
+                    key={p.key}
+                    type="button"
+                    onClick={() => setPlatFilter(p.key)}
+                    className={`h-6 px-2 rounded font-mono-tech text-[10px] font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
+                      active
+                        ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
+                        : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {p.label} <span className="opacity-75">{cnt}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 ml-auto">
+              <select
+                value={envFilter}
+                onChange={(e) => setEnvFilter(e.target.value)}
+                className="h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[10.5px] text-[var(--text-primary)]"
+              >
+                <option value="ALL">ENV: Tất cả</option>
+                {envOptions.map((e) => (
+                  <option key={e} value={e}>{e}</option>
+                ))}
+              </select>
+              <select
+                value={actFilter}
+                onChange={(e) => setActFilter(e.target.value)}
+                className="h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[10.5px] text-[var(--text-primary)]"
+              >
+                <option value="ALL">ACT: Tất cả</option>
+                {actOptions.map((a) => (
+                  <option key={a} value={a}>{a}</option>
+                ))}
+              </select>
+              <select
+                value={sinceDays}
+                onChange={(e) => setSinceDays(Number(e.target.value))}
+                className="h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[10.5px] text-[var(--text-primary)]"
+              >
+                <option value={0}>Thời gian: Tất cả</option>
+                <option value={1}>24 giờ qua</option>
+                <option value={3}>3 ngày</option>
+                <option value={7}>7 ngày</option>
+              </select>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* NOTICE / APPROVALS / LESSONS */}
@@ -829,9 +901,11 @@ export const M14NativeLiveTrace: React.FC = () => {
       )}
 
       {/* CONTROL WORKLOAD (3 REVIEW MODES: WORK SPLIT / WORK GANTT / 3 LAYERS) vs 14-COLUMN TRACE TABLE */}
-      {viewMode === 'OVERALL' ? (
+      {tabMode !== 'FEED' ? (
         <LiveTraceWorkloadHub
           items={filteredForOverall}
+          reviewMode={tabMode}
+          onChangeReviewMode={(m) => setTabMode(m)}
           workLookup={workLookup}
           selectedPlatform={platFilter}
           selectedWorkId={workFilter}
@@ -842,17 +916,17 @@ export const M14NativeLiveTrace: React.FC = () => {
           onOpenFeedForWork={(wid) => {
             setWorkFilter(wid);
             setChatFilter('ALL');
-            setViewMode('FEED');
+            setTabMode('FEED');
           }}
           onOpenFeedForPlatform={(p) => {
             setPlatFilter(p);
             setChatFilter('ALL');
-            setViewMode('FEED');
+            setTabMode('FEED');
           }}
           onOpenFeedForChat={(plat, cid) => {
             setPlatFilter(plat);
             setChatFilter(cid);
-            setViewMode('FEED');
+            setTabMode('FEED');
           }}
           onInspectWork={(wid) => selectEntity({ type: 'WORK', id: wid }, true)}
           onCopy={handleCopy}
