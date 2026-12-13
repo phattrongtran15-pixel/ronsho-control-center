@@ -5,6 +5,8 @@ import {
   BookOpen,
   Download,
   ExternalLink,
+  LayoutGrid,
+  List,
   Lock,
   Pause,
   Play,
@@ -24,6 +26,7 @@ import {
   shortId,
   type TraceRecord,
 } from '../components/system/LiveTraceDetailDrawer';
+import { LiveTraceWorkforceLayer } from '../components/system/LiveTraceWorkforceLayer';
 
 interface PendingApproval {
   trace_id: string;
@@ -81,7 +84,8 @@ export const M14NativeLiveTrace: React.FC = () => {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Filters
+  // View Mode (Overall Layer 1 Workforce vs 14-Column Detail Feed) & Filters
+  const [viewMode, setViewMode] = useState<'OVERALL' | 'FEED'>('OVERALL');
   const [platFilter, setPlatFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [onlyAnomalies, setOnlyAnomalies] = useState<boolean>(false);
@@ -480,6 +484,32 @@ export const M14NativeLiveTrace: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
+            <div className="inline-flex rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] overflow-hidden text-[10.5px] font-mono-tech font-bold">
+              <button
+                type="button"
+                onClick={() => setViewMode('OVERALL')}
+                className={`h-7 px-2.5 inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                  viewMode === 'OVERALL'
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <LayoutGrid className="w-3 h-3" />
+                <span>Tổng quan AI</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('FEED')}
+                className={`h-7 px-2.5 inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                  viewMode === 'FEED'
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <List className="w-3 h-3" />
+                <span>Nhật ký 14 cột</span>
+              </button>
+            </div>
             <button
               type="button"
               onClick={() => {
@@ -772,7 +802,18 @@ export const M14NativeLiveTrace: React.FC = () => {
         </div>
       )}
 
-      {/* MAIN 14-COLUMN 3-ZONE TRACE TABLE + PAGER BAR */}
+      {/* LAYER 1: AI WORKFORCE OVERALL vs 14-COLUMN 3-ZONE TRACE TABLE */}
+      {viewMode === 'OVERALL' ? (
+        <LiveTraceWorkforceLayer
+          items={filtered}
+          selectedPlatform={platFilter}
+          onSelectPlatform={(p) => setPlatFilter(p)}
+          onOpenFeedForPlatform={(p) => {
+            setPlatFilter(p);
+            setViewMode('FEED');
+          }}
+        />
+      ) : (
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
         <div className="flex-1 min-h-0 overflow-auto">
           <table className="w-full text-left border-collapse text-[11px]">
@@ -1022,6 +1063,7 @@ export const M14NativeLiveTrace: React.FC = () => {
           </div>
         </div>
       </div>
+      )}
     </section>
   );
 };
