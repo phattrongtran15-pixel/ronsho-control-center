@@ -2046,6 +2046,8 @@ export class LiveBridgeAiosAdapter implements AiosDataAdapter {
       decisionsEnv,
       worksEnv,
       verificationsEnv,
+      assetsEnv,
+      knowledgeDocsEnv,
       sessionsEnv,
       a2aEnv,
       blocksEnv,
@@ -2056,6 +2058,8 @@ export class LiveBridgeAiosAdapter implements AiosDataAdapter {
       this.requestBridge<unknown[]>('GET', '/decisions'),
       this.requestBridge<unknown[]>('GET', '/works'),
       this.requestBridge<unknown[]>('GET', '/verifications'),
+      this.requestBridge<unknown[]>('GET', '/assets'),
+      this.requestBridge<unknown[]>('GET', '/knowledge-docs'),
       this.requestBridge<unknown[]>('GET', '/ai/sessions'),
       this.requestBridge<unknown>('GET', '/a2a/state'),
       this.requestBridge<unknown[]>('GET', '/architecture/blocks'),
@@ -2090,6 +2094,9 @@ export class LiveBridgeAiosAdapter implements AiosDataAdapter {
       worksRaw: worksEnv.ok && Array.isArray(worksEnv.data) ? worksEnv.data : [],
       verificationsRaw:
         verificationsEnv.ok && Array.isArray(verificationsEnv.data) ? verificationsEnv.data : [],
+      assetsRaw: assetsEnv.ok && Array.isArray(assetsEnv.data) ? assetsEnv.data : [],
+      knowledgeDocsRaw:
+        knowledgeDocsEnv.ok && Array.isArray(knowledgeDocsEnv.data) ? knowledgeDocsEnv.data : [],
       sessionsRaw: sessionsEnv.ok && Array.isArray(sessionsEnv.data) ? sessionsEnv.data : [],
       a2aStateRaw: a2aEnv.ok ? a2aEnv.data : null,
       blocksRaw: blocksEnv.ok && Array.isArray(blocksEnv.data) ? blocksEnv.data : [],

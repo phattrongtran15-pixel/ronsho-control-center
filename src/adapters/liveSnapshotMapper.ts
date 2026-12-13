@@ -17,6 +17,8 @@ import type {
   DecisionPacket,
   EvidenceLevel,
   FileLockRecord,
+  HubAsset,
+  KnowledgeDoc,
   RuntimeIncident,
   RuntimeService,
   VerificationItem,
@@ -427,6 +429,97 @@ export function normalizeLiveVerification(raw: unknown, fallbackIso: string): Ve
   };
 }
 
+function normalizeAssetCategory(raw: unknown): HubAsset['category'] {
+  const s = asStr(raw).toUpperCase();
+  if (s === 'HUB_5174' || s === 'SCHEMA' || s === 'GOVERNANCE' || s === 'CONTROL_SOURCE') {
+    return s;
+  }
+  return 'CONTROL_SOURCE';
+}
+
+function normalizeHashMatch(raw: unknown): HubAsset['fullReferenceHashMatch'] {
+  const s = asStr(raw).toUpperCase();
+  if (s === 'VERIFIED' || s === 'MISMATCH') return s;
+  return 'UNKNOWN';
+}
+
+export function normalizeLiveAsset(raw: unknown): HubAsset {
+  const r = asRec(raw);
+  const id = asStr(r.id ?? r.asset_id, 'AST-UNKNOWN');
+  const fileSha256 = asStr(r.fileSha256 ?? r.evidence_hash, 'UNKNOWN');
+  const rawMatch = r.matchPrefix;
+  const matchPrefix = typeof rawMatch === 'boolean' ? rawMatch : null;
+  const deps = Array.isArray(r.dependencies) ? r.dependencies.map((d) => asStr(d)).filter(Boolean) : [];
+  return {
+    id,
+    path: asStr(r.path ?? r.location_endpoint, id),
+    name: asStr(r.name ?? r.name_vi ?? r.name_en, id),
+    category: normalizeAssetCategory(r.category),
+    bytes: asNullableNum(r.bytes),
+    fileSha256,
+    httpResponseSha256: asStr(r.httpResponseSha256) || null,
+    hubPrefix: asStr(r.hubPrefix) || null,
+    matchPrefix,
+    fullReferenceHashMatch: normalizeHashMatch(r.fullReferenceHashMatch),
+    workId: asStr(r.workId, 'AIOS_DB_LIVE'),
+    version: asStr(r.version ?? r.maturity, 'LV1'),
+    owner: asStr(r.owner ?? r.owner_raci, 'UNKNOWN'),
+    source: asStr(r.source, 'AIOS.db::universal_asset_register'),
+    dependencies: deps,
+    maturity: asStr(r.maturity, 'UNKNOWN'),
+    verification: asStr(r.verification, 'UNKNOWN'),
+    acceptance: asStr(r.acceptance, 'UNKNOWN'),
+    previewExcerpt: asStr(r.previewExcerpt, ''),
+  };
+}
+
+function normalizeDocCategory(raw: unknown): KnowledgeDoc['category'] {
+  const s = asStr(raw).toUpperCase();
+  if (
+    s === 'CHARTER' ||
+    s === 'SOP' ||
+    s === 'PLAYBOOK' ||
+    s === 'AI_GUIDANCE' ||
+    s === 'BOOTSTRAP' ||
+    s === 'DECISION_RULES' ||
+    s === 'HANDOVER'
+  ) {
+    return s;
+  }
+  return 'SOP';
+}
+
+export function normalizeLiveKnowledgeDoc(raw: unknown, fallbackIso: string): KnowledgeDoc {
+  const r = asRec(raw);
+  const id = asStr(r.id ?? r.note_id ?? r.document_id, 'DOC-UNKNOWN');
+  const title = asStr(r.title, id);
+  const rawSections = Array.isArray(r.sections) ? r.sections : [];
+  const sections = rawSections
+    .map((sec) => {
+      const s = asRec(sec);
+      const heading = asStr(s.heading);
+      const body = asStr(s.body);
+      return heading || body ? { heading: heading || 'Nội dung', body } : null;
+    })
+    .filter((x): x is { heading: string; body: string } => x !== null);
+  const relatedIds = Array.isArray(r.relatedIds)
+    ? r.relatedIds.map((x) => asStr(x)).filter(Boolean)
+    : [];
+  const summary = asStr(r.summary, title);
+  return {
+    id,
+    category: normalizeDocCategory(r.category),
+    title,
+    version: asStr(r.version, 'v1'),
+    sourcePath: asStr(r.sourcePath ?? r.file_relpath ?? r.path, id),
+    sha256: asStr(r.sha256) || null,
+    updatedAt: asStr(r.updatedAt, fallbackIso),
+    summary,
+    sections: sections.length > 0 ? sections : [{ heading: 'Tóm tắt', body: summary }],
+    relatedIds,
+  };
+}
+
 export function normalizeLiveSession(
   raw: unknown,
   sourceUrl: string,
@@ -824,6 +917,8 @@ export interface LiveBridgeHydrationBundle {
   decisionsRaw?: unknown[] | null;
   worksRaw?: unknown[] | null;
   verificationsRaw?: unknown[] | null;
+  assetsRaw?: unknown[] | null;
+  knowledgeDocsRaw?: unknown[] | null;
   sessionsRaw?: unknown[] | null;
   a2aStateRaw?: unknown;
   blocksRaw?: unknown[] | null;
@@ -850,6 +945,14 @@ export function buildLiveControlCenterSnapshot(
 
   const verifications = Array.isArray(bundle.verificationsRaw)
     ? bundle.verificationsRaw.map((v) => normalizeLiveVerification(v, capturedAt))
+    : [];
+
+  const assets = Array.isArray(bundle.assetsRaw)
+    ? bundle.assetsRaw.map((a) => normalizeLiveAsset(a))
+    : [];
+
+  const knowledgeDocs = Array.isArray(bundle.knowledgeDocsRaw)
+    ? bundle.knowledgeDocsRaw.map((d) => normalizeLiveKnowledgeDoc(d, capturedAt))
     : [];
 
   const sessions = Array.isArray(bundle.sessionsRaw)
@@ -931,7 +1034,7 @@ export function buildLiveControlCenterSnapshot(
     actualMcpTools: 37,
     skillCardsPhysical: workflows.length,
     skillCardsMasterReported: workflows.length,
-    hubAssets: blocks.length,
+    hubAssets: assets.length > 0 ? assets.length : blocks.length,
     coreBlocks: blocks.length,
     pythonFilesInBlocks: blocks.reduce((acc, b) => acc + b.pythonFiles, 0),
     zoneContracts: blocks.length,
@@ -974,10 +1077,10 @@ export function buildLiveControlCenterSnapshot(
     services,
     incidents,
     verifications,
-    assets: [],
+    assets,
     workflows,
     staticRoutes: [],
     zoneContracts: blocks.map((b) => `${b.id} · ${b.name}`),
-    knowledgeDocs: [],
+    knowledgeDocs,
   };
 }

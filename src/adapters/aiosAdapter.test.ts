@@ -374,6 +374,41 @@ test('LiveBridgeAiosAdapter fetchLiveSnapshotBundle hydrates real AIOS.db endpoi
         updatedAt: '2026-12-13T20:17:36Z',
       },
     ],
+    '/assets': [
+      {
+        id: 'AST-TOOL-001',
+        path: 'capabilities/asset_os/engine.py',
+        name: 'Asset Graph Engine',
+        category: 'CONTROL_SOURCE',
+        bytes: 4096,
+        fileSha256: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        matchPrefix: true,
+        fullReferenceHashMatch: 'VERIFIED',
+        workId: 'AIOS_DB_LIVE',
+        version: 'LV3_OPERATIONAL',
+        owner: 'ANTIGRAVITY_BUILDER',
+        source: 'AIOS.db::universal_asset_register',
+        dependencies: [],
+        maturity: 'LV3_OPERATIONAL',
+        verification: 'HEALTHY_VERIFIED',
+        acceptance: 'ACTIVE',
+        previewExcerpt: 'Asset graph core',
+      },
+    ],
+    '/knowledge-docs': [
+      {
+        id: 'NOTE-1',
+        category: 'PLAYBOOK',
+        title: 'Kiến trúc Thủ thư Mark',
+        version: 'canonical',
+        sourcePath: 'wiki/mark.md',
+        sha256: null,
+        updatedAt: '2026-12-13T11:00:00Z',
+        summary: 'Wiki Mark',
+        sections: [{ heading: 'Nội dung', body: '# Chi tiết Mark' }],
+        relatedIds: ['NOTE-2'],
+      },
+    ],
     '/ai/sessions': [
       { id: 'AI-CHAT-099', actorId: 'GEMINI_EXEC', platform: 'WEB', workId: 'NONE', contextPercent: null, status: 'ONLINE' },
     ],
@@ -428,6 +463,10 @@ test('LiveBridgeAiosAdapter fetchLiveSnapshotBundle hydrates real AIOS.db endpoi
   assert.equal(bundle.data?.verifications[0]?.id, 'VRF-335BE9E71818');
   assert.equal(bundle.data?.verifications[0]?.verifierActor, 'KILO_EXEC');
   assert.equal(bundle.data?.verifications[0]?.verdict, 'VERIFIED');
+  assert.equal(bundle.data?.assets.length, 1);
+  assert.equal(bundle.data?.assets[0]?.id, 'AST-TOOL-001');
+  assert.equal(bundle.data?.knowledgeDocs.length, 1);
+  assert.equal(bundle.data?.knowledgeDocs[0]?.id, 'NOTE-1');
   assert.equal(bundle.data?.gaps.length, 0);
   assert.equal(bundle.data?.decisions[0]?.id, 'SDEC-51C0C1C2FD');
   assert.equal(bundle.data?.works[0]?.id, 'WRK-01a25016');

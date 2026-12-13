@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {
   buildLiveControlCenterSnapshot,
   normalizeLiveA2aDataset,
+  normalizeLiveAsset,
   normalizeLiveDecision,
+  normalizeLiveKnowledgeDoc,
   normalizeLiveProject,
   normalizeLiveService,
   normalizeLiveTraceRecord,
@@ -279,4 +281,47 @@ test('normalizeLiveVerification and buildLiveControlCenterSnapshot hydrate real 
   });
   assert.equal(snap.verifications.length, 1);
   assert.equal(snap.verifications[0].id, 'VRF-335BE9E71818');
+});
+
+test('normalizeLiveAsset and normalizeLiveKnowledgeDoc hydrate SYS-04 and PRJ-02 from AIOS.db', () => {
+  const asset = normalizeLiveAsset({
+    id: 'AST-TOOL-001',
+    path: 'capabilities/asset_os/engine.py',
+    name: 'Asset Graph Engine',
+    category: 'CONTROL_SOURCE',
+    bytes: null,
+    fileSha256: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    matchPrefix: false,
+    fullReferenceHashMatch: 'VERIFIED',
+  });
+  assert.equal(asset.id, 'AST-TOOL-001');
+  assert.equal(asset.bytes, null);
+  assert.equal(asset.matchPrefix, false);
+
+  const doc = normalizeLiveKnowledgeDoc(
+    {
+      id: 'NOTE-1',
+      category: 'PLAYBOOK',
+      title: 'Kiến trúc Thủ thư Mark',
+      sourcePath: 'wiki/mark.md',
+      summary: 'Wiki Mark',
+      sections: [{ heading: 'Nội dung', body: '# Chi tiết Mark' }],
+      relatedIds: ['NOTE-2'],
+    },
+    SAMPLE_ISO
+  );
+  assert.equal(doc.id, 'NOTE-1');
+  assert.equal(doc.category, 'PLAYBOOK');
+  assert.deepEqual(doc.relatedIds, ['NOTE-2']);
+
+  const snap = buildLiveControlCenterSnapshot({
+    baseUrl: SAMPLE_URL,
+    capturedAtUtc: SAMPLE_ISO,
+    overviewRaw: { counts: { totalWorks: 1 } },
+    assetsRaw: [asset],
+    knowledgeDocsRaw: [doc],
+  });
+  assert.equal(snap.assets.length, 1);
+  assert.equal(snap.knowledgeDocs.length, 1);
+  assert.equal(snap.counts.hubAssets, 1);
 });
