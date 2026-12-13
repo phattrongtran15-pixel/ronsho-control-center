@@ -26,6 +26,7 @@ import {
 } from './src/data/freeProvidersStatus.ts';
 import { StewardCliAuthManager } from './src/adapters/stewardCliAuth.ts';
 import { registerChatTruthRoutes } from './src/server/chatTruthRoutes.ts';
+import { registerCanaryRoutes } from './src/server/canaryRoutes.ts';
 import {
   createDefaultAiPlatformConfig,
   isValidCredentialRef,
@@ -2567,6 +2568,7 @@ async function startServer() {
   // VITE DEV MIDDLEWARE / PRODUCTION STATIC ASSETS
   // =========================================================================
   registerChatTruthRoutes(app, __dirname);
+  registerCanaryRoutes(app, __dirname);
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({

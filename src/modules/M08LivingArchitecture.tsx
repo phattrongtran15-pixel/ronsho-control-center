@@ -9,6 +9,7 @@ import {
   filterBlockDependencies,
   type ArchitectureGraphPayload,
 } from '../data/systemArchitectureInventory';
+import { fetchCanary10Core, type CanaryStepItem } from './TenCoreCanaryPanel';
 
 type ArchTab = 'MODULES' | 'GRAPH' | 'CONTRACTS' | 'INVENTORY' | 'BOOTSTRAP';
 type GraphEdgeMode = 'AST' | 'SOP';
@@ -127,7 +128,32 @@ export const M08LivingArchitecture: React.FC = () => {
   const [graphData, setGraphData] = useState<ArchitectureGraphPayload | null>(null);
   const [selectedGraphBlock, setSelectedGraphBlock] = useState<string>('ALL');
   const [edgeMode, setEdgeMode] = useState<GraphEdgeMode>('AST');
+  const [canaryByBlock, setCanaryByBlock] = useState<Record<string, CanaryStepItem>>({});
   const blocks = snapshot.blocks ?? [];
+
+  useEffect(() => {
+    let active = true;
+    void fetchCanary10Core().then((data) => {
+      if (!active || !data?.steps) return;
+      const map: Record<string, CanaryStepItem> = {};
+      for (const s of data.steps) {
+        map[s.block_id] = s;
+      }
+      setCanaryByBlock(map);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const openCanaryInTrace = (blockId: string) => {
+    try {
+      sessionStorage.setItem('ronsho_focus_canary_block', blockId);
+    } catch {
+      // ignore
+    }
+    navigate('M14_AGENT_LIVE_TRACE');
+  };
 
   useEffect(() => {
     let active = true;
@@ -665,17 +691,25 @@ export const M08LivingArchitecture: React.FC = () => {
                   <th className="py-2 pr-3">Nhóm 3-2-4+1</th>
                   <th className="py-2 pr-3">Vai trò & Thư mục</th>
                   <th className="py-2 pr-3">Tệp .py</th>
-                  <th className="py-2">Hash</th>
+                  <th className="py-2 pr-3">Hash</th>
+                  <th className="py-2">Canary</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-hairline)]">
                 {blocks.map((b) => {
                   const spec = GEN2_MODULES[b.id];
                   const group: CoreGroup = spec?.group ?? 'FUNCTIONAL';
+                  const canary = canaryByBlock[b.id];
                   return (
                     <tr
                       key={b.id}
-                      onClick={() => selectEntity({ type: 'BLOCK', id: b.id }, true)}
+                      onClick={() => {
+                        if (canary && !canary.ok) {
+                          openCanaryInTrace(b.id);
+                          return;
+                        }
+                        selectEntity({ type: 'BLOCK', id: b.id }, true);
+                      }}
                       className="hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
                     >
                       <td className="py-2 pr-3 font-mono-tech text-[11.5px] font-bold text-[var(--accent-kicker)]">
@@ -698,7 +732,7 @@ export const M08LivingArchitecture: React.FC = () => {
                         </div>
                       </td>
                       <td className="py-2 pr-3 font-mono-tech text-[11.5px]">{b.pythonFiles}</td>
-                      <td className="py-2 font-mono-tech text-[11px]">
+                      <td className="py-2 pr-3 font-mono-tech text-[11px]">
                         <span
                           className={
                             b.comparison === 'DRIFT'
@@ -708,6 +742,27 @@ export const M08LivingArchitecture: React.FC = () => {
                         >
                           {b.comparison}
                         </span>
+                      </td>
+                      <td className="py-2 font-mono-tech text-[10.5px]">
+                        {canary ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openCanaryInTrace(b.id);
+                            }}
+                            title={canary.ok ? canary.summary_vi : canary.issue_vi}
+                            className={`px-2 py-0.5 rounded font-bold cursor-pointer ${
+                              canary.ok
+                                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                                : 'bg-rose-500/20 text-rose-400 border border-rose-500/40 hover:bg-rose-500/30'
+                            }`}
+                          >
+                            {canary.status || (canary.ok ? 'ĐẠT' : 'LỖI')}
+                          </button>
+                        ) : (
+                          <span className="text-[var(--text-muted)]">—</span>
+                        )}
                       </td>
                     </tr>
                   );

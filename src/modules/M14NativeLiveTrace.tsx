@@ -30,6 +30,12 @@ import {
   type TraceRecord,
 } from '../components/system/LiveTraceDetailDrawer';
 import { LiveTraceWorkloadHub, type WorkloadReviewMode } from '../components/system/LiveTraceWorkloadHub';
+import {
+  TenCoreCanaryPanel,
+  fetchCanary10Core,
+  runCanary10Core,
+  type TenCoreCanaryData,
+} from './TenCoreCanaryPanel';
 
 interface PendingApproval {
   trace_id: string;
@@ -67,6 +73,26 @@ type StatusFilter = 'ALL' | 'RUNNING' | 'ERROR' | 'BLOCKED';
 
 export const M14NativeLiveTrace: React.FC = () => {
   const { snapshot, selectEntity } = useControlCenter();
+  const [canaryData, setCanaryData] = useState<TenCoreCanaryData | null>(null);
+  const [canaryRunning, setCanaryRunning] = useState(false);
+  const [focusedCanaryBlock, setFocusedCanaryBlock] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem('ronsho_focus_canary_block');
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    let active = true;
+    void fetchCanary10Core().then((d) => {
+      if (active && d) setCanaryData(d);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const workLookup = useMemo(() => {
     const m = new Map<string, { title?: string; status?: string; owner?: string }>();
     for (const w of snapshot.works ?? []) {
@@ -115,6 +141,21 @@ export const M14NativeLiveTrace: React.FC = () => {
     setNotice(msg);
     window.setTimeout(() => setNotice((c) => (c === msg ? null : c)), 3000);
   }, []);
+
+  const handleRunCanary = useCallback(async () => {
+    setCanaryRunning(true);
+    try {
+      const fresh = await runCanary10Core();
+      if (fresh) {
+        setCanaryData(fresh);
+        flash(`Đăng kiểm 10 Khối: ${fresh.passed}/${fresh.total} ĐẠT (${fresh.clean_pct}%)`);
+      }
+    } catch (err) {
+      flash(`Lỗi đăng kiểm 10 Khối: ${String(err)}`);
+    } finally {
+      setCanaryRunning(false);
+    }
+  }, [flash]);
 
   const handleCopy = useCallback(
     (txt: string, label: string) => {
@@ -564,6 +605,16 @@ export const M14NativeLiveTrace: React.FC = () => {
             </button>
             <button
               type="button"
+              onClick={() => void handleRunCanary()}
+              disabled={canaryRunning}
+              className="h-6 px-2 rounded border border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/15 hover:bg-[var(--accent-primary)]/25 text-[var(--accent-kicker)] text-[10.5px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+              title="Chạy đăng kiểm 10 Khối (B01–B10)"
+            >
+              <Activity className={`w-3 h-3 ${canaryRunning ? 'animate-spin' : ''}`} />
+              <span>{canaryRunning ? 'Đang đăng kiểm...' : 'Đăng kiểm 10 Khối'}</span>
+            </button>
+            <button
+              type="button"
               onClick={handleExportCsv}
               className="h-6 px-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-hover)] text-[10.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
               title="Xuất CSV"
@@ -808,6 +859,19 @@ export const M14NativeLiveTrace: React.FC = () => {
           {notice}
         </div>
       )}
+
+      <TenCoreCanaryPanel
+        data={canaryData}
+        focusedBlockId={focusedCanaryBlock}
+        onClearFocus={() => {
+          setFocusedCanaryBlock(null);
+          try {
+            sessionStorage.removeItem('ronsho_focus_canary_block');
+          } catch {
+            // ignore
+          }
+        }}
+      />
 
       {pendingApprovals.length > 0 && (
         <div className="shrink-0 space-y-1.5">
