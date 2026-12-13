@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Cpu, Layers, MessageSquareText, Play, RefreshCw, Sparkles } from 'lucide-react';
 import { fmtNum, platformLabel } from './chatTruthHelpers';
 
@@ -64,15 +64,17 @@ const KIND_BADGE: Record<string, string> = {
 export const ChatTruthLlmTab: React.FC<{ searchQuery: string }> = ({ searchQuery }) => {
   const [view, setView] = useState<'issues' | 'entities' | 'sessions'>('issues');
   const [domain, setDomain] = useState('all');
-  const [kind, setKind] = useState('all');
+  const [kind, setKind] = useState('OPEN_ONLY');
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [starting, setStarting] = useState(false);
   const [resolving, setResolving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [data, setData] = useState<LlmPayload | null>(null);
+  const reqRef = useRef(0);
 
   const load = useCallback(async (silent = false) => {
+    const rid = ++reqRef.current;
     if (!silent) setLoading(true);
     setErr(null);
     try {
@@ -80,11 +82,11 @@ export const ChatTruthLlmTab: React.FC<{ searchQuery: string }> = ({ searchQuery
       const res = await fetch(`/api/chat-truth/llm/query?${qs.toString()}`);
       const json = (await res.json()) as LlmPayload;
       if (!res.ok || !json.ok) throw new Error(json.error || `HTTP ${res.status}`);
-      setData(json);
+      if (rid === reqRef.current) setData(json);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e));
+      if (rid === reqRef.current) setErr(e instanceof Error ? e.message : String(e));
     } finally {
-      if (!silent) setLoading(false);
+      if (!silent && rid === reqRef.current) setLoading(false);
     }
   }, [view, domain, kind, searchQuery, page]);
 
@@ -234,7 +236,7 @@ export const ChatTruthLlmTab: React.FC<{ searchQuery: string }> = ({ searchQuery
                   <div className="flex flex-wrap items-center gap-2">
                     <span className={`rounded border px-2 py-0.5 text-[10px] font-bold ${EV_BADGE[ek] || EV_BADGE.INFO}`}>{ek}</span>
                     {closed && <span className="rounded border border-emerald-500/50 bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">ĐÃ TỰ KHÉP</span>}
-                    <span className="text-xs font-bold text-white">{String(it.canonical_name || it.entity_name || it.entity_key)}</span>
+                    <span className="text-xs font-bold text-white">{String(it.canonical_name || it.entity_name || it.entity_key || '(Chưa rõ chủ thể)')}</span>
                     <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">{String(it.domain || '')}</span>
                   </div>
                   <span className="font-mono text-[11px] text-slate-500">{String(it.valid_at_ict || '').slice(0, 16).replace('T', ' ')}</span>
