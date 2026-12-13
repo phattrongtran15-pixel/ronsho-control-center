@@ -41,6 +41,7 @@ interface QueryPayload {
 
 export const M19ChatTruthDomino: React.FC = () => {
   const [tab, setTab] = useState<SubTab>('llm');
+  const [showLegacy, setShowLegacy] = useState(false);
   const [streamView, setStreamView] = useState<'table' | 'cards' | 'graph'>('table');
   const [searchInput, setSearchInput] = useState('');
   const [queryText, setQueryText] = useState('');
@@ -138,31 +139,25 @@ export const M19ChatTruthDomino: React.FC = () => {
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#12141a] p-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-orange-500/15 border border-orange-500/35 px-2 py-0.5 text-[11px] font-semibold text-orange-300">
-              PRJ-04 · CHAT-TO-TRUTH v2
+            <span className="rounded-full bg-violet-500/20 border border-violet-500/40 px-2 py-0.5 text-[11px] font-semibold text-violet-200">
+              PRJ-04 · CHAT-TO-TRUTH · GEN-3.1
             </span>
             <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
-              GP-04 READ-ONLY · MÃ CHUẨN AAAA-NNNN · LIÊN KẾT SYS-02 WORK ID
+              GP-04 READ-ONLY · GỘP CHỦ THỂ · TỰ KHÉP SỰ CỐ · GEN-3.2 AUTO-SYNC
             </span>
           </div>
-          <h1 className="mt-1.5 text-lg font-bold text-white">Chat-to-Truth · Hiện trạng Sự thật &amp; Lưới Domino</h1>
+          <h1 className="mt-1.5 text-lg font-bold text-white">Chat-to-Truth · Hiện trạng Sự thật Ngữ nghĩa (Gen-3.1)</h1>
           <p className="text-xs text-slate-400">
-            Theo dõi phiên chat, đối tượng chuẩn hóa AAAA-NNNN, dòng sự kiện liên hoàn gắn Domino/Cánh bướm và móc nối Work ID.
+            LLM Trạm Phụ đọc toàn kho chat, tự gộp chủ thể trùng, tự khép sự cố đã xong và tự chạy ngầm sau mỗi lần đồng bộ chat mới.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select value={scanLimit} onChange={(e) => setScanLimit(e.target.value)} className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-200">
-            <option value="200">Quét 200 phiên mới nhất</option>
-            <option value="500">Quét 500 phiên mới nhất</option>
-            <option value="all">Quét toàn bộ ({fmtNum(s?.total_available_convs || 2137)} phiên)</option>
-          </select>
           <button
-            onClick={() => void handleScan()}
-            disabled={scanning}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 hover:bg-orange-400 disabled:opacity-60 px-3.5 py-2 text-xs font-bold text-slate-950 transition"
+            onClick={() => { const next = !showLegacy; setShowLegacy(next); if (!next) setTab('llm'); }}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition ${showLegacy ? 'border-orange-500/60 bg-orange-500/15 text-orange-200' : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-white'}`}
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${scanning ? 'animate-spin' : ''}`} />
-            {scanning ? 'Đang quét...' : 'Quét kho chat'}
+            <History className="h-3.5 w-3.5" />
+            {showLegacy ? 'Ẩn kho Regex v2 cũ' : 'Mở kho Regex v2 (cũ)'}
           </button>
           <ChatTruthExportBar />
         </div>
@@ -170,33 +165,37 @@ export const M19ChatTruthDomino: React.FC = () => {
 
       {scanMsg && <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-200">{scanMsg}</div>}
       {error && <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-200">Lỗi: {error}</div>}
-      {/* KPI Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        {[
-          { label: 'Phiên đã quét', val: `${fmtNum(s?.sessions)} / ${fmtNum(s?.total_available_convs)}`, sub: 'gpt_search.db', cls: 'text-white' },
-          { label: 'Đối tượng chuẩn', val: fmtNum(s?.canonical_entities), sub: 'Quy cách AAAA-NNNN', cls: 'text-emerald-400' },
-          { label: 'Thẻ sự kiện liên hoàn', val: fmtNum(s?.events), sub: `${fmtNum(s?.active_events)} hiệu lực · ${fmtNum(s?.superseded)} bản cũ`, cls: 'text-sky-400' },
-          { label: 'Tương tác Domino', val: fmtNum(s?.edges), sub: `${fmtNum(s?.collisions)} xung đột va chạm`, cls: 'text-orange-400' },
-          { label: 'Nhật ký Diff', val: fmtNum(s?.audit_rows), sub: 'SQLite Trigger tự ghi', cls: 'text-violet-400' },
-        ].map((k) => (
-          <div key={k.label} className="rounded-xl border border-slate-800 bg-[#12141a] p-3">
-            <div className="text-[11px] uppercase tracking-wider text-slate-400">{k.label}</div>
-            <div className={`mt-1 font-mono text-lg font-bold ${k.cls}`}>{k.val}</div>
-            <div className="text-[11px] text-slate-500">{k.sub}</div>
+      {showLegacy && (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-orange-500/25 bg-orange-950/15 px-3.5 py-2 text-xs text-orange-200">
+            <span>Kho Regex v2 cũ (chỉ tham khảo · đã thay thế bằng Gen-3.1 LLM).</span>
+            <div className="flex items-center gap-2">
+              <select value={scanLimit} onChange={(e) => setScanLimit(e.target.value)} className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs text-slate-200">
+                <option value="200">Quét Regex 200 phiên</option>
+                <option value="all">Quét Regex toàn bộ</option>
+              </select>
+              <button onClick={() => void handleScan()} disabled={scanning} className="inline-flex items-center gap-1 rounded-lg bg-orange-500 hover:bg-orange-400 disabled:opacity-60 px-3 py-1 text-xs font-bold text-slate-950">
+                <RefreshCw className={`h-3.5 w-3.5 ${scanning ? 'animate-spin' : ''}`} />
+                {scanning ? 'Đang quét...' : 'Quét Regex'}
+              </button>
+            </div>
           </div>
-        ))}
-      </div>
-      <ChatTruthIssueRadar radar={data?.radar} onSelectEntity={(id) => void openDetail("entity", id)} onQuickFilter={(pr) => { setPage(1); setEntity("all"); setTab(pr==="holds" ? "stream" : "truth"); setEntityType(pr==="issues" ? "ISS" : "all"); setSearchInput(pr==="holds" ? "HOLD" : pr==="verified" ? "LIVE_VERIFIED" : ""); }} />
+          <ChatTruthIssueRadar radar={data?.radar} onSelectEntity={(id) => void openDetail("entity", id)} onQuickFilter={(pr) => { setPage(1); setEntity("all"); setTab(pr==="holds" ? "stream" : "truth"); setEntityType(pr==="issues" ? "ISS" : "all"); setSearchInput(pr==="holds" ? "HOLD" : pr==="verified" ? "LIVE_VERIFIED" : ""); }} />
+        </>
+      )}
       {/* Main Content */}
       <div className="rounded-xl border border-slate-800 bg-[#12141a] p-4 space-y-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex flex-wrap gap-1.5">
             {([
-              ['llm', 'Diễn giải LLM (Gen-3)', Sparkles], ['sessions', 'Danh sách Phiên chat', Database],
-              ['truth', 'Hiện trạng Sự thật', CheckCircle2],
-              ['dictionary', 'Từ điển 3 chiều', BookOpen],
-              ['stream', 'Dòng sự kiện & Domino', Activity],
-              ['audit', 'Nhật ký Diff', History],
+              ['llm', 'Diễn giải LLM (Gen-3.1)', Sparkles],
+              ...(showLegacy ? [
+                ['sessions', 'Phiên chat (Regex)', Database],
+                ['truth', 'Hiện trạng (Regex)', CheckCircle2],
+                ['dictionary', 'Từ điển 3 chiều', BookOpen],
+                ['stream', 'Domino (Regex)', Activity],
+                ['audit', 'Nhật ký Diff', History],
+              ] as const : []),
             ] as const).map(([id, label, Icon]) => (
               <button
                 key={id}

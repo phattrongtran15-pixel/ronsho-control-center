@@ -16,8 +16,12 @@ interface LlmProgress {
 
 interface LlmStats {
   unique_entities: number;
+  raw_entities?: number;
+  merged_aliases?: number;
   total_events: number;
   open_issues: number;
+  raw_open_issues?: number;
+  auto_closed_issues?: number;
   decisions: number;
   builds: number;
   by_domain: Record<string, number>;
@@ -64,6 +68,7 @@ export const ChatTruthLlmTab: React.FC<{ searchQuery: string }> = ({ searchQuery
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [resolving, setResolving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [data, setData] = useState<LlmPayload | null>(null);
 
@@ -98,7 +103,7 @@ export const ChatTruthLlmTab: React.FC<{ searchQuery: string }> = ({ searchQuery
       const res = await fetch('/api/chat-truth/llm/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ limit: 2200, batch_size: 5 }),
+        body: JSON.stringify({ limit: 5000, batch_size: 8, workers: 4 }),
       });
       const json = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) throw new Error(json.error || `HTTP ${res.status}`);
@@ -108,6 +113,18 @@ export const ChatTruthLlmTab: React.FC<{ searchQuery: string }> = ({ searchQuery
     } finally {
       setStarting(false);
     }
+  };
+
+  const handleResolve = async () => {
+    setResolving(true);
+    setErr(null);
+    try {
+      const res = await fetch('/api/chat-truth/llm/resolve', { method: 'POST' });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) throw new Error(json.error || `HTTP ${res.status}`);
+      await load();
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+    finally { setResolving(false); }
   };
 
   const p = data?.progress;
@@ -121,7 +138,7 @@ export const ChatTruthLlmTab: React.FC<{ searchQuery: string }> = ({ searchQuery
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <Sparkles className="h-4 w-4 text-violet-300" />
-            <span className="text-xs font-bold text-white">Gen-3 LLM Semantic Interpreter · Trạm Phụ Free-Tier (0 quota chính)</span>
+            <span className="text-xs font-bold text-white">Gen-3.1 Semantic Core · Trạm Phụ 4 luồng (0 quota chính · Tự chạy sau sync)</span>
             <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${p?.running ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300 animate-pulse' : 'border-slate-700 bg-slate-900 text-slate-300'}`}>
               {p?.running ? `ĐANG CHẠY NỀN · PID ${p.pid}` : (p?.state || 'IDLE')}
             </span>
@@ -133,6 +150,7 @@ export const ChatTruthLlmTab: React.FC<{ searchQuery: string }> = ({ searchQuery
                 {starting ? 'Đang khởi chạy...' : 'Chạy tiếp toàn kho'}
               </button>
             )}
+            <button onClick={() => void handleResolve()} disabled={resolving} className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 px-2.5 py-1.5 text-xs font-semibold text-emerald-200">{resolving ? 'Đang gộp...' : 'Gộp & Khép (Gen-3.1)'}</button>
             <button onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 px-2.5 py-1.5 text-xs text-slate-200">
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Làm mới
             </button>
@@ -154,12 +172,12 @@ export const ChatTruthLlmTab: React.FC<{ searchQuery: string }> = ({ searchQuery
         <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-2.5">
           <div className="text-[10px] uppercase text-slate-400">Chủ thể ngữ nghĩa LLM</div>
           <div className="mt-0.5 font-mono text-lg font-bold text-cyan-300">{fmtNum(st?.unique_entities)}</div>
-          <div className="text-[11px] text-slate-500">SYSTEM · TOOL · PROJECT · FILE</div>
+          <div className="text-[11px] text-emerald-400/90">Đã gộp {fmtNum(st?.merged_aliases)} tên trùng (từ {fmtNum(st?.raw_entities || st?.unique_entities)})</div>
         </div>
         <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-2.5">
           <div className="text-[10px] uppercase text-slate-400">Sự cố mở thực tế</div>
           <div className="mt-0.5 font-mono text-lg font-bold text-amber-300">{fmtNum(st?.open_issues)}</div>
-          <div className="text-[11px] text-slate-500">ISSUE_OPEN &amp; BLOCKED (không nhiễu)</div>
+          <div className="text-[11px] text-emerald-400/90">Đã tự khép {fmtNum(st?.auto_closed_issues)} sự cố cũ (gốc {fmtNum(st?.raw_open_issues || st?.open_issues)})</div>
         </div>
         <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-2.5">
           <div className="text-[10px] uppercase text-slate-400">Quyết định &amp; Xây dựng</div>
@@ -196,6 +214,8 @@ export const ChatTruthLlmTab: React.FC<{ searchQuery: string }> = ({ searchQuery
           {view !== 'sessions' && (
             <select value={kind} onChange={(e) => setKind(e.target.value)} className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200">
               <option value="all">{view === 'issues' ? 'Mọi loại sự kiện' : 'Mọi nhóm đối tượng'}</option>
+              {view === 'issues' && <option value="OPEN_ONLY">Chỉ sự cố còn mở ({fmtNum(st?.open_issues)})</option>}
+              {view === 'issues' && <option value="AUTO_CLOSED">Đã tự khép ({fmtNum(st?.auto_closed_issues)})</option>}
               {Object.entries(view === 'issues' ? (st?.by_event_kind ?? {}) : (st?.by_kind ?? {})).map(([k, n]) => <option key={k} value={k}>{k} ({n})</option>)}
             </select>
           )}
@@ -207,17 +227,20 @@ export const ChatTruthLlmTab: React.FC<{ searchQuery: string }> = ({ searchQuery
         <div className="space-y-2">
           {items.map((it) => {
             const ek = String(it.event_kind || 'INFO');
+            const closed = String(it.lifecycle_status || '') === 'AUTO_CLOSED';
             return (
-              <div key={String(it.event_id)} className="rounded-lg border border-slate-800 bg-slate-950/60 p-3 hover:border-slate-700">
+              <div key={String(it.event_id)} className={`rounded-lg border p-3 hover:border-slate-700 ${closed ? 'border-emerald-500/25 bg-emerald-950/10 opacity-85' : 'border-slate-800 bg-slate-950/60'}`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className={`rounded border px-2 py-0.5 text-[10px] font-bold ${EV_BADGE[ek] || EV_BADGE.INFO}`}>{ek}</span>
-                    <span className="text-xs font-bold text-white">{String(it.entity_name || it.entity_key)}</span>
+                    {closed && <span className="rounded border border-emerald-500/50 bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">ĐÃ TỰ KHÉP</span>}
+                    <span className="text-xs font-bold text-white">{String(it.canonical_name || it.entity_name || it.entity_key)}</span>
                     <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">{String(it.domain || '')}</span>
                   </div>
                   <span className="font-mono text-[11px] text-slate-500">{String(it.valid_at_ict || '').slice(0, 16).replace('T', ' ')}</span>
                 </div>
                 <p className="mt-1.5 text-xs text-slate-200">{String(it.summary || '')}</p>
+                {closed && it.resolved_by_summary && <div className="mt-1 text-[11px] text-emerald-300">Khép lúc {String(it.resolved_at_ict || '').slice(0, 10)}: {String(it.resolved_by_summary)}</div>}
                 <div className="mt-1 text-[11px] text-slate-500 truncate">Nguồn: {String(it.session_title || it.conv_id)}</div>
               </div>
             );
@@ -239,7 +262,11 @@ export const ChatTruthLlmTab: React.FC<{ searchQuery: string }> = ({ searchQuery
                   <span className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${KIND_BADGE[k] || KIND_BADGE.CONCEPT}`}>{k}</span>
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-slate-400">
-                  <span>{String(it.domain || '')}</span>
+                  <span className="flex items-center gap-1.5">
+                    <span>{String(it.domain || '')}</span>
+                    {Number(it.alias_count || 0) > 1 && <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] text-emerald-300">+{Number(it.alias_count) - 1} gộp</span>}
+                    {Number(it.open_issues_count || 0) > 0 && <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-300">{Number(it.open_issues_count)} mở</span>}
+                  </span>
                   <span className="font-mono text-cyan-300 font-semibold">{fmtNum(it.mention_count)} phiên</span>
                 </div>
               </div>
