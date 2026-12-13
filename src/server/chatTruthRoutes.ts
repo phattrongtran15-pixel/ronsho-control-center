@@ -116,4 +116,20 @@ export function registerChatTruthRoutes(app: Express, serverDir: string): void {
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
     }
   });
+  app.get('/api/chat-truth/dictionary', async (req: Request, res: Response) => {
+    try { const args = ['dict', '--action', 'query', '--entity', String(req.query.entity || 'all'), '--status', String(req.query.status || 'ACTIVE'), '--q', String(req.query.q || '')]; res.json(await runWorker(serverDir, args, 30_000)); }
+    catch (err) { res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) }); }
+  });
+  app.post('/api/chat-truth/dictionary/probe', async (_req: Request, res: Response) => {
+    try { const data = await runWorker(serverDir, ['dict', '--action', 'probe'], 30_000); QUERY_CACHE.clear(); res.json(data); }
+    catch (err) { res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) }); }
+  });
+  app.post('/api/chat-truth/dictionary/propose', async (req: Request, res: Response) => {
+    try { const data = await runWorker(serverDir, ['dict', '--action', 'propose', '--payload-json', JSON.stringify(req.body || {})], 30_000); QUERY_CACHE.clear(); res.json(data); }
+    catch (err) { res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) }); }
+  });
+  app.post('/api/chat-truth/dictionary/decide', async (req: Request, res: Response) => {
+    try { const b = (req.body || {}) as { entry_id?: string; decision?: string; new_scope?: string }; const data = await runWorker(serverDir, ['dict', '--action', 'decide', '--entry-id', String(b.entry_id || ''), '--decision', String(b.decision || ''), '--new-scope', String(b.new_scope || '')], 30_000); QUERY_CACHE.clear(); res.json(data); }
+    catch (err) { res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) }); }
+  });
 }

@@ -1,4 +1,4 @@
-export type SubTab = 'sessions' | 'truth' | 'stream' | 'audit';
+export type SubTab = 'sessions' | 'truth' | 'dictionary' | 'stream' | 'audit';
 
 export const fmtNum = (n: unknown) => Number(n || 0).toLocaleString('vi-VN');
 
@@ -68,6 +68,7 @@ export const TAB_GUIDE: Record<SubTab, string> = {
   sessions: 'Danh sách phiên chat gắn kèm ngày trao đổi, số ngày cách hiện tại, tin/lượt qua lại, model thực & Work ID liên kết từ SYS-02. Bấm vào dòng để mở cột chi tiết bên phải mà không mất nhịp trang chính.',
   truth: 'Hiện trạng Sự thật (Current State): Mỗi đối tượng chuẩn AAAA-NNNN chỉ hiện 1 dòng đại diện trạng thái đang hiệu lực hiện tại, độ hội tụ lưới, Work ID xử lý và số lần biến đổi. Bấm vào dòng để xem toàn bộ tiến hóa ở cột phải.',
   stream: 'Dòng sự kiện liên hoàn & Tương tác Domino: Gộp chuỗi Supply–Demand (Ai → Làm gì → Đối tượng → Trạng thái sau) và Ma trận Domino / Cánh bướm vào 1 không gian chung. Hỗ trợ chuyển đổi Bảng ↔ Thẻ bài ↔ Đồ thị Hội tụ Lưới.',
+  dictionary: 'Từ điển 3 chiều (Thực thể × Thuộc tính × Phạm vi): Quản lý Đè, Tách nhánh song song, Gộp, Ghim Chủ quyền & cảm biến soi lệch ổ cứng/port.',
   audit: 'Nhật ký Diff: Sổ cái tự ghi (SQLite Trigger) mọi lần máy vô hiệu hóa sự thật cũ hoặc cộng thêm điểm hội tụ bằng chứng.',
 };
 
