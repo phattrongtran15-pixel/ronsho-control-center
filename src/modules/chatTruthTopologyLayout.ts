@@ -33,9 +33,9 @@ export const NODE_COLORS: Record<string, { stroke: string; fill: string; text: s
 };
 
 export const SHORT_LABEL: Record<string, string> = {
-  B01: 'Bootstrap Soul', B02: 'Identity & Auth', B03: 'Quota & Router', B04: 'Policy & Law',
-  B05: 'Work & Lease', B06: 'Resource & Skills', B07: 'Data Broker (Hub)', B08: 'Immune & Verify',
-  B09: 'Hygiene', B10: 'E2E Supervisor',
+  B01: 'Bootstrap Soul', B02: 'Passive Gateway', B03: 'Lifecycle Firewall', B04: 'Core Loop Cache',
+  B05: 'CF41 CodeMode', B06: 'Delegation A2A', B07: 'DB Backplane (Hub)', B08: 'Immune & GP-07',
+  B09: 'Asset Hygiene', B10: 'E2E Supervisor',
   P01: 'MCP Cloud', P02: 'Control Center', P03: 'Workspace',
   P04: 'Chat-to-Truth', P05: 'Supply Chain', P06: 'Career 2027',
 };
