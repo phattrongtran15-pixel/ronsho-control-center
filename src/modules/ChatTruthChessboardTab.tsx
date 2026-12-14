@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, GitBranch, Grid3X3, Lightbulb, RefreshCw, Scale, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, GitBranch, Grid3X3, Lightbulb, RefreshCw, Scale, X, Zap } from 'lucide-react';
 import { fmtNum } from './chatTruthHelpers';
 import { ChatTruthTopologyMap, TopoEdge } from './ChatTruthTopologyMap';
 import { CodeTopologyMap } from './CodeTopologyMap';
+import { CircuitProbePanel } from './CircuitProbePanel';
 
 interface CoreNeighbor { id: string; title: string; weight: number }
 interface CoreTimelineItem { event_id: string; kind: string; lifecycle: string; entity: string; summary: string; valid_at: string; session: string }
@@ -50,7 +51,7 @@ const STMT_BADGE: Record<string, { cls: string; label: string }> = {
 };
 
 export const ChatTruthChessboardTab: React.FC<{ searchQuery: string }> = ({ searchQuery }) => {
-  const [board, setBoard] = useState<'cores' | 'ideas' | 'statements' | 'code_topology'>('cores');
+  const [board, setBoard] = useState<'cores' | 'ideas' | 'statements' | 'code_topology' | 'circuit_probe'>('cores');
   const [coreView, setCoreView] = useState<'map' | 'grid'>('map');
   const [stmtFilter, setStmtFilter] = useState<string>('all');
   const [selectedSq, setSelectedSq] = useState<CoreSquare | null>(null);
@@ -148,6 +149,7 @@ export const ChatTruthChessboardTab: React.FC<{ searchQuery: string }> = ({ sear
             ['ideas', `Kho Ý tưởng 4 cột (${fmtNum((ic.SHIPPED || 0) + (ic.ACTIVE_BLOCKED || 0) + (ic.RETIRED || 0) + (ic.DORMANT || 0))})`, Lightbulb],
             ['statements', `Sổ Phát ngôn & Mâu thuẫn (${fmtNum((sc.ACTIVE_RULE || 0) + (sc.SUPERSEDED || 0) + (sc.CONTRADICTION || 0))})`, Scale],
           ['code_topology', 'Mạch Source Code (AST · API · DB)', GitBranch],
+          ['circuit_probe', 'Bơm xung Mạch sống (3 Chế độ)', Zap],
           ] as const).map(([id, label, Icon]) => (
             <button
               key={id}
@@ -176,6 +178,7 @@ export const ChatTruthChessboardTab: React.FC<{ searchQuery: string }> = ({ sear
       {err && <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">Lỗi: {err}</div>}
 
       {board === 'code_topology' && <CodeTopologyMap />}
+      {board === 'circuit_probe' && <CircuitProbePanel />}
       {board === 'cores' && (
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2">
