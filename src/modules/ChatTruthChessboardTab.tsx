@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, GitBranch, Grid3X3, Lightbulb, RefreshCw, Scale, X } from 'lucide-react';
 import { fmtNum } from './chatTruthHelpers';
+import { ChatTruthTopologyMap, TopoEdge } from './ChatTruthTopologyMap';
 
 interface CoreNeighbor { id: string; title: string; weight: number }
 interface CoreTimelineItem { event_id: string; kind: string; lifecycle: string; entity: string; summary: string; valid_at: string; session: string }
@@ -22,7 +23,7 @@ interface StatementRow {
   superseded_by_summary: string; superseded_at_ict: string;
 }
 interface ChessPayload {
-  ok: boolean; cores: CoreSquare[]; ideas: IdeaRow[];
+  ok: boolean; cores: CoreSquare[]; edges?: TopoEdge[]; ideas: IdeaRow[];
   idea_counts: Record<string, number>; statements: StatementRow[];
   statement_counts: Record<string, number>; error?: string;
 }
@@ -49,6 +50,7 @@ const STMT_BADGE: Record<string, { cls: string; label: string }> = {
 
 export const ChatTruthChessboardTab: React.FC<{ searchQuery: string }> = ({ searchQuery }) => {
   const [board, setBoard] = useState<'cores' | 'ideas' | 'statements'>('cores');
+  const [coreView, setCoreView] = useState<'map' | 'grid'>('map');
   const [stmtFilter, setStmtFilter] = useState<string>('all');
   const [selectedSq, setSelectedSq] = useState<CoreSquare | null>(null);
   const [loading, setLoading] = useState(false);
@@ -90,6 +92,7 @@ export const ChatTruthChessboardTab: React.FC<{ searchQuery: string }> = ({ sear
   };
 
   const cores = data?.cores ?? [];
+  const edges = data?.edges ?? [];
   const coreBlocks = cores.filter((c) => c.group_kind === 'CORE');
   const pillars = cores.filter((c) => c.group_kind !== 'CORE');
   const ideas = data?.ideas ?? [];
@@ -172,7 +175,16 @@ export const ChatTruthChessboardTab: React.FC<{ searchQuery: string }> = ({ sear
 
       {board === 'cores' && (
         <div className="space-y-4">
-          <div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="inline-flex rounded-lg border border-slate-800 bg-slate-900 p-0.5 text-xs">
+              <button type="button" onClick={() => setCoreView('map')} className={`rounded-md px-3 py-1 font-semibold transition ${coreView === 'map' ? 'bg-violet-500/25 text-white' : 'text-slate-400 hover:text-white'}`}>Bản đồ Mạch Domino (SVG)</button>
+              <button type="button" onClick={() => setCoreView('grid')} className={`rounded-md px-3 py-1 font-semibold transition ${coreView === 'grid' ? 'bg-violet-500/25 text-white' : 'text-slate-400 hover:text-white'}`}>Lưới thẻ (16 ô)</button>
+            </div>
+            <span className="font-mono text-[11px] text-slate-400">{cores.length} nút · {edges.length} mạch nối thực</span>
+          </div>
+          {coreView === 'map' ? (
+            <ChatTruthTopologyMap cores={cores} edges={edges} ideas={ideas} statements={statements} onJumpBoard={(b) => setBoard(b)} />
+          ) : (<><div>
             <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">10 Core Blocks (B01 – B10) · Bấm vào từng ô để xem dòng tiến hóa</div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">{coreBlocks.map(renderSquare)}</div>
           </div>
@@ -219,6 +231,7 @@ export const ChatTruthChessboardTab: React.FC<{ searchQuery: string }> = ({ sear
               </div>
             </div>
           )}
+          </>)}
         </div>
       )}
 
