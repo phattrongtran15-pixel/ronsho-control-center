@@ -1,4 +1,4 @@
-export type SubTab = 'llm' | 'sessions' | 'truth' | 'dictionary' | 'stream' | 'audit';
+export type SubTab = 'chessboard' | 'llm' | 'sessions' | 'truth' | 'dictionary' | 'stream' | 'audit';
 
 export const fmtNum = (n: unknown) => Number(n || 0).toLocaleString('vi-VN');
 
@@ -65,6 +65,7 @@ export function dominoBadge(kind: string): { cls: string; label: string; short: 
 }
 
 export const TAB_GUIDE: Record<SubTab, string> = {
+  chessboard: 'Bàn cờ Sự thật (Gen-4.0): 10 Core Blocks (B01-B10) + 6 Trụ cột, Kho Ý tưởng 4 cột và Sổ Phát ngôn & Mâu thuẫn.',
   llm: 'Gen-3 LLM Semantic Interpreter: Doc va dien giai tung phien chat qua Tram Phu Free-Tier (0 quota chinh), trich xuat chu the ngu nghia va su co mo thuc te.',
   sessions: 'Danh sách phiên chat gắn kèm ngày trao đổi, số ngày cách hiện tại, tin/lượt qua lại, model thực & Work ID liên kết từ SYS-02. Bấm vào dòng để mở cột chi tiết bên phải mà không mất nhịp trang chính.',
   truth: 'Hiện trạng Sự thật (Current State): Mỗi đối tượng chuẩn AAAA-NNNN chỉ hiện 1 dòng đại diện trạng thái đang hiệu lực hiện tại, độ hội tụ lưới, Work ID xử lý và số lần biến đổi. Bấm vào dòng để xem toàn bộ tiến hóa ở cột phải.',

@@ -6,9 +6,9 @@ import { ChatTruthMeshGraph, type MeshLink, type MeshNode } from './ChatTruthMes
 import { ChatTruthTables } from './ChatTruthTables';
 import { ChatTruthDictionaryTab } from './ChatTruthDictionaryTab';
 import { ChatTruthLlmTab } from './ChatTruthLlmTab';
+import { ChatTruthChessboardTab } from './ChatTruthChessboardTab';
 import { ChatTruthExportBar } from './ChatTruthExportBar';
 import { ChatTruthIssueRadar, type RadarPayload } from './ChatTruthIssueRadar';
-
 interface SummaryStats {
   initialized: boolean;
   total_available_convs: number;
@@ -23,7 +23,6 @@ interface SummaryStats {
   canonical_entities?: number;
   last_scanned_utc: string | null;
 }
-
 interface QueryPayload {
   ok: boolean;
   tab: SubTab;
@@ -38,9 +37,8 @@ interface QueryPayload {
   radar?: RadarPayload | null;
   error?: string;
 }
-
 export const M19ChatTruthDomino: React.FC = () => {
-  const [tab, setTab] = useState<SubTab>('llm');
+  const [tab, setTab] = useState<SubTab>('chessboard');
   const [showLegacy, setShowLegacy] = useState(false);
   const [streamView, setStreamView] = useState<'table' | 'cards' | 'graph'>('table');
   const [searchInput, setSearchInput] = useState('');
@@ -61,9 +59,8 @@ export const M19ChatTruthDomino: React.FC = () => {
   const [data, setData] = useState<QueryPayload | null>(null);
   const [detail, setDetail] = useState<DetailPayload | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
-
   const fetchList = useCallback(async () => {
-    if (tab === 'dictionary' || tab === 'llm') return;
+    if (tab === 'dictionary' || tab === 'llm' || tab === 'chessboard') return;
     setLoading(true);
     setError(null);
     try {
@@ -81,7 +78,6 @@ export const M19ChatTruthDomino: React.FC = () => {
       setLoading(false);
     }
   }, [tab, queryText, platform, entity, entityType, coreOnly, relation, truth, sort, page]);
-
   useEffect(() => { void fetchList(); }, [fetchList]);
   useEffect(() => {
     const t = setTimeout(() => { setPage(1); setQueryText(searchInput.trim()); }, 280);
@@ -153,7 +149,7 @@ export const M19ChatTruthDomino: React.FC = () => {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
-            onClick={() => { const next = !showLegacy; setShowLegacy(next); if (!next) setTab('llm'); }}
+            onClick={() => { const next = !showLegacy; setShowLegacy(next); if (!next) setTab('chessboard'); }}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition ${showLegacy ? 'border-orange-500/60 bg-orange-500/15 text-orange-200' : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-white'}`}
           >
             <History className="h-3.5 w-3.5" />
@@ -188,6 +184,7 @@ export const M19ChatTruthDomino: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex flex-wrap gap-1.5">
             {([
+              ['chessboard', 'Bàn cờ Sự thật (Gen-4.0)', LayoutGrid],
               ['llm', 'Diễn giải LLM (Gen-3.1)', Sparkles],
               ...(showLegacy ? [
                 ['sessions', 'Phiên chat (Regex)', Database],
