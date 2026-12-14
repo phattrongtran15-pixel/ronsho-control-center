@@ -136,7 +136,7 @@ export const M19ChatTruthDomino: React.FC = () => {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-violet-500/20 border border-violet-500/40 px-2 py-0.5 text-[11px] font-semibold text-violet-200">
-              PRJ-04 · CHAT-TO-TRUTH · GEN-3.1
+              PRJ-04 · CHAT-TO-TRUTH · GEN-4.0
             </span>
             <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
               GP-04 READ-ONLY · GỘP CHỦ THỂ · TỰ KHÉP SỰ CỐ · GEN-3.2 AUTO-SYNC
@@ -231,7 +231,7 @@ export const M19ChatTruthDomino: React.FC = () => {
           <span className="truncate">{TAB_GUIDE[tab]}</span>
         </div>
 
-        {tab === 'llm' ? <ChatTruthLlmTab searchQuery={queryText} /> : tab === 'dictionary' ? <ChatTruthDictionaryTab searchQuery={queryText} /> : (<><div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-2.5 text-xs">
+        {tab === 'chessboard' ? <ChatTruthChessboardTab searchQuery={queryText} /> : tab === 'llm' ? <ChatTruthLlmTab searchQuery={queryText} /> : tab === 'dictionary' ? <ChatTruthDictionaryTab searchQuery={queryText} /> : (<><div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-2.5 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             {tab === 'sessions' && (
               <>
