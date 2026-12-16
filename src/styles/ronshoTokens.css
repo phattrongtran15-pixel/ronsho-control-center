@@ -1,0 +1,103 @@
+/* ============================================================================
+   RON-SHO UNIFIED DESIGN SYSTEM TOKENS (--rs-*) · DC-03 PARITY WITH WORKSPACE v1.2
+   Single Source of Truth: products/ronsho_workspace/DESIGN_CONTRACT.md
+   Modes:
+     1. Light · Work Command (:root, html[data-theme="light"])
+     2. Dark  · Obsidian     (:root.dark, html.dark)
+   Axes: Contrast (default / strong), Font, Font Size, Compact Density
+   ============================================================================ */
+
+:root,
+html[data-theme="light"] {
+  --rs-canvas: #F4F2EC;
+  --rs-surface: #FFFFFF;
+  --rs-elevated: #ECEAE2;
+  --rs-subtle: rgba(17, 19, 18, 0.035);
+  --rs-hover: rgba(17, 19, 18, 0.05);
+  --rs-text: #111312;
+  --rs-text-secondary: #4B4F4A;
+  --rs-text-muted: #767A73;
+  --rs-border: rgba(17, 19, 18, 0.11);
+  --rs-border-strong: rgba(17, 19, 18, 0.18);
+  --rs-accent: #FF790F;
+  --rs-accent-contrast: #C2410C;
+  --rs-accent-ink: #FFFFFF;
+  --rs-font-sans: var(--font-sans, "Plus Jakarta Sans", system-ui, -apple-system, sans-serif);
+  --rs-font-display: var(--font-display, "Plus Jakarta Sans", system-ui, -apple-system, sans-serif);
+  --rs-font-mono: var(--font-mono, "JetBrains Mono", ui-monospace, monospace);
+  --rs-font-size: var(--ui-font-size, 14.5px);
+}
+
+:root.dark,
+html.dark {
+  --rs-canvas: #101010;
+  --rs-surface: #151515;
+  --rs-elevated: #1E1E1E;
+  --rs-subtle: rgba(255, 255, 255, 0.04);
+  --rs-hover: rgba(255, 255, 255, 0.06);
+  --rs-text: #E8E8E8;
+  --rs-text-secondary: #B4B4B8;
+  --rs-text-muted: #78787F;
+  --rs-border: rgba(255, 255, 255, 0.08);
+  --rs-border-strong: rgba(255, 255, 255, 0.14);
+  --rs-accent: #FF790F;
+  --rs-accent-contrast: #FF790F;
+  --rs-accent-ink: #08080A;
+}
+
+/* Strong Contrast Axis (DESIGN_CONTRACT v1.2 §2.1) */
+html[data-contrast="strong"] {
+  --rs-text-secondary: #2C2F2B;
+  --rs-text-muted: #525650;
+  --rs-border: rgba(17, 19, 18, 0.22);
+  --rs-border-strong: rgba(17, 19, 18, 0.36);
+}
+
+html.dark[data-contrast="strong"] {
+  --rs-text-secondary: #D4D4D8;
+  --rs-text-muted: #A1A1AA;
+  --rs-border: rgba(255, 255, 255, 0.16);
+  --rs-border-strong: rgba(255, 255, 255, 0.28);
+}
+
+/* Compact Density Axis (DESIGN_CONTRACT v1.2 §2.4) */
+html[data-density="compact"] {
+  font-size: calc(var(--rs-font-size) - 1px);
+}
+
+/* Bind Control Center default palette (Obsidian / Work Command) directly to --rs-* tokens */
+:root:not([data-palette]),
+:root[data-palette="obsidian-signal"] {
+  --bg-canvas: var(--rs-canvas);
+  --bg-surface: var(--rs-surface);
+  --bg-elevated: var(--rs-elevated);
+  --bg-subtle: var(--rs-subtle);
+  --bg-hover: var(--rs-hover);
+  --text-primary: var(--rs-text);
+  --text-secondary: var(--rs-text-secondary);
+  --text-muted: var(--rs-text-muted);
+  --border-hairline: var(--rs-border);
+  --border-strong: var(--rs-border-strong);
+  --accent-primary: var(--rs-accent-contrast);
+  --accent-primary-ink: var(--rs-accent-ink);
+  --accent-orange: var(--rs-accent-contrast);
+}
+
+:root.dark:not([data-palette]),
+:root.dark[data-palette="obsidian-signal"],
+.dark:not([data-palette]),
+.dark[data-palette="obsidian-signal"] {
+  --bg-canvas: var(--rs-canvas);
+  --bg-surface: var(--rs-surface);
+  --bg-elevated: var(--rs-elevated);
+  --bg-subtle: var(--rs-subtle);
+  --bg-hover: var(--rs-hover);
+  --text-primary: var(--rs-text);
+  --text-secondary: var(--rs-text-secondary);
+  --text-muted: var(--rs-text-muted);
+  --border-hairline: var(--rs-border);
+  --border-strong: var(--rs-border-strong);
+  --accent-primary: var(--rs-accent);
+  --accent-primary-ink: var(--rs-accent-ink);
+  --accent-orange: var(--rs-accent);
+}
