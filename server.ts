@@ -27,6 +27,9 @@ import {
 import { StewardCliAuthManager } from './src/adapters/stewardCliAuth.ts';
 import { registerChatTruthRoutes } from './src/server/chatTruthRoutes.ts';
 import { registerCanaryRoutes } from './src/server/canaryRoutes.ts';
+import { registerAutomationControlRoutes } from './src/server/automationControlRoutes.ts';
+import { registerBinGuardianRoutes } from './server/routes/binGuardianRoutes.ts';
+import { registerFunnelAccessGate } from './src/server/funnelAccessGate.ts';
 import {
   createDefaultAiPlatformConfig,
   isValidCredentialRef,
@@ -240,9 +243,11 @@ const ALLOWED_DOC_MIME_TYPES = new Set([
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '35mb' }));
+  app.use(express.urlencoded({ extended: false }));
   app.get('/favicon.ico', (_req, res) => {
     res.status(204).end();
   });
+  registerFunnelAccessGate(app);
 
   // =========================================================================
   // 1. DECISIONS API (gemini-decision-1 — zero output tokens)
@@ -1136,6 +1141,7 @@ async function startServer() {
   proxyNativeBridge('/traces');
   proxyNativeBridge('/health');
   proxyNativeBridge('/control-tower');
+  proxyNativeBridge('/a2a/bridge');
 
   app.use('/api/aios-proxy', async (req, res) => {
     const method = req.method.toUpperCase();
@@ -2569,6 +2575,8 @@ async function startServer() {
   // =========================================================================
   registerChatTruthRoutes(app, __dirname);
   registerCanaryRoutes(app, __dirname);
+  registerAutomationControlRoutes(app, __dirname);
+  registerBinGuardianRoutes(app, __dirname);
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
