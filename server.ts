@@ -31,6 +31,7 @@ import { registerAutomationControlRoutes } from './src/server/automationControlR
 import { registerBinGuardianRoutes } from './server/routes/binGuardianRoutes.ts';
 import { registerFunnelAccessGate } from './src/server/funnelAccessGate.ts';
 import { registerWorkspaceProxyRoutes } from './src/server/workspaceProxyRoutes.ts';
+import { registerProactiveAuditRoutes } from './src/server/proactiveAuditRoutes.ts';
 import {
   createDefaultAiPlatformConfig,
   isValidCredentialRef,
@@ -1337,6 +1338,7 @@ async function startServer() {
   };
 
   const VALID_ASSISTANT_MODES = new Set([
+    'AUTO',
     'ASK',
     'CREATE',
     'ANALYZE',
@@ -1910,10 +1912,22 @@ async function startServer() {
     timestampUtc: string;
   }> {
     const started = Date.now();
-    const mode =
+    const rawMode =
       typeof params.interactionMode === 'string' && VALID_ASSISTANT_MODES.has(params.interactionMode)
         ? params.interactionMode
-        : 'ASK';
+        : 'AUTO';
+    const mode =
+      rawMode !== 'AUTO'
+        ? rawMode
+        : /(kiểm\s*thử|test\s*trang|quét\s*lỗi|audit|verify|gp-07)/i.test(params.message)
+          ? 'VERIFY'
+          : /(tại\s*sao|nguyên\s*nhân|phân\s*tích|lệch|hold|degraded)/i.test(params.message)
+            ? 'ANALYZE'
+            : /(kế\s*hoạch|lộ\s*trình|plan|roadmap)/i.test(params.message)
+              ? 'PLAN'
+              : /(chạy\s*ngay|thực\s*thi|dọn\s*kho|đồng\s*bộ\s*ngay)/i.test(params.message)
+                ? 'EXECUTE'
+                : 'ASK';
 
     const route = resolveModelRoute({
       config: hydratePlatformConfigForClient(platformConfig),
@@ -2580,6 +2594,7 @@ async function startServer() {
   registerCanaryRoutes(app, __dirname);
   registerAutomationControlRoutes(app, __dirname);
   registerBinGuardianRoutes(app, __dirname);
+  registerProactiveAuditRoutes(app, __dirname);
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({

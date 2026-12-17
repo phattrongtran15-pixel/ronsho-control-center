@@ -4,6 +4,8 @@ import { useI18n } from '../../i18n/I18nContext';
 import { useControlCenter } from '../../state/ControlCenterContext';
 import { useSettings } from '../../state/SettingsContext';
 import { useAuth } from '../../state/AuthContext';
+import { useSteward } from '../../state/StewardContext';
+import { StewardGlyph } from '../steward/StewardGlyph';
 import {
   renderAppleModuleIcon,
   SfEllipsisCircle,
@@ -37,6 +39,8 @@ export const MobileBottomNav: React.FC = () => {
   } = useControlCenter();
   const { openSettings } = useSettings();
   const { user, authError, signOutUser } = useAuth();
+  const { openCompanion, proactiveAuditReport } = useSteward();
+  const proactiveCount = proactiveAuditReport?.summary.totalFindings ?? 0;
   const moreOpen = mobileNavOpen;
   const setMoreOpen = setMobileNavOpen;
 
@@ -144,6 +148,29 @@ export const MobileBottomNav: React.FC = () => {
             </div>
 
             <div className="overflow-y-auto p-3 space-y-4">
+              <button
+                type="button"
+                data-testid="mobile-open-assistant-btn"
+                onClick={() => {
+                  setMoreOpen(false);
+                  openCompanion('floating');
+                }}
+                className="w-full min-h-[48px] px-3.5 py-2.5 rounded-xl border border-[var(--accent-primary)] bg-[var(--accent-primary)]/12 text-[var(--text-primary)] flex items-center justify-between gap-3 text-left cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <StewardGlyph size={22} />
+                  <span className="min-w-0">
+                    <span className="block text-[13.5px] font-bold truncate">RON-SHO Assistant (AUTO)</span>
+                    <span className="block text-[11px] text-[var(--text-secondary)] truncate">Mở trợ lý &amp; Tự kiểm thử 3 Miền</span>
+                  </span>
+                </span>
+                {proactiveCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-[var(--data-coral)] text-white font-mono-tech text-[10.5px] font-bold shrink-0">
+                    {proactiveCount}
+                  </span>
+                )}
+              </button>
+
               {/* Remaining System Top Models (SYS-03, SYS-04, SYS-05) */}
               <div className="grid grid-cols-1 gap-1.5">
                 {MORE_SYSTEM_MODULES.map((item) => {

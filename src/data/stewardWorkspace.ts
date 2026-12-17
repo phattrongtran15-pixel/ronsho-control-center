@@ -29,6 +29,7 @@ export interface StewardArtifactLink {
 }
 
 export type AssistantInteractionMode =
+  | 'AUTO'
   | 'ASK'
   | 'CREATE'
   | 'ANALYZE'
@@ -45,6 +46,7 @@ export interface AssistantModeMeta {
 }
 
 export const ASSISTANT_INTERACTION_MODES: AssistantModeMeta[] = [
+  { id: 'AUTO', label: 'AUTO', shortVi: 'Tự động theo Demand', descVi: 'Tự chọn Mode đúng nhu cầu & cho phép AI tự chuyển khi lệch' },
   { id: 'ASK', label: 'ASK', shortVi: 'Hỏi đáp', descVi: 'Tra cứu kiến trúc, dữ liệu và nguồn gốc' },
   { id: 'CREATE', label: 'CREATE', shortVi: 'Sáng tạo', descVi: 'Soạn tài liệu, báo cáo, sơ đồ vào Note' },
   { id: 'ANALYZE', label: 'ANALYZE', shortVi: 'Phân tích', descVi: 'Đọc dữ liệu, phát hiện bất thường & nút lỗi' },
@@ -147,6 +149,11 @@ export interface StewardChatMessage {
   createdAt: string;
   model?: string;
   mode?: AssistantInteractionMode;
+  resolvedMode?: Exclude<AssistantInteractionMode, 'AUTO'>;
+  modeRoutingReason?: string;
+  aiUpgradedMode?: boolean;
+  suggestedMode?: Exclude<AssistantInteractionMode, 'AUTO'>;
+  suggestedModeReason?: string;
   contextModule?: ModuleId;
   contextRefs?: string[];
   sources?: Array<{ label: string; ref: string; truthState: 'LIVE' | 'DEMO' | 'UNKNOWN' }>;
@@ -683,7 +690,11 @@ export function buildStewardSystemDossier(input: StewardDossierInput): string {
   sections.push(
     '',
     '=== 2. TỔNG QUAN SỨC KHỎE & DỮ LIỆU SỐNG ===',
-    `- Tổng Work: ${snapshot.counts.totalWorks} (ACCEPTED: ${snapshot.counts.accepted}, VERIFIED: ${snapshot.counts.verified}, DONE: ${snapshot.counts.done}, HOLD: ${snapshot.counts.holdPending})`,
+    (() => {
+      const archived = snapshot.works.filter((w) => ['CANCELLED', 'CANCELED', 'SUPERSEDED', 'ARCHIVED'].includes(String(w.rawState ?? w.state ?? '').toUpperCase())).length;
+      const activeValid = Math.max(0, snapshot.counts.totalWorks - archived);
+      return `- Tổng Work: ${snapshot.counts.totalWorks} (Hiệu lực: ${activeValid} | Đã loại trừ CANCELLED/SUPERSEDED: ${archived} | ACCEPTED: ${snapshot.counts.accepted}, VERIFIED: ${snapshot.counts.verified}, DONE: ${snapshot.counts.done}, HOLD: ${snapshot.counts.holdPending})`;
+    })(),
     `- Hồ sơ chờ Ron duyệt T4: ${snapshot.counts.needsRon} | Hàng đợi GP-07: ${snapshot.counts.openVerifierQueue} | Lỗ hổng P0: ${p0Gaps.length}`,
     `- Core Blocks: ${snapshot.blocks.length} khối (Lệch SHA: ${driftBlocks.length > 0 ? driftBlocks.map((b) => b.id).join(', ') : '0'})`,
     `- Quy trình OW: ${snapshot.workflows.length} | Phiên AI: ${snapshot.sessions.length} | Khóa file FCFS: ${snapshot.counts.activeLocks}`,
@@ -695,7 +706,7 @@ export function buildStewardSystemDossier(input: StewardDossierInput): string {
     sections.push(
       '',
       '=== 3. CHẨN ĐOÁN TỪNG NÚT BẤM & QUY TRÌNH 5-TRỤ (SELF-HEALTH) ===',
-      `- Tổng kiểm định: ${diagnosticReport.button_probes.length} nút/chức năng | Khỏe: ${healthyButtons.length} | Chậm/Cảnh báo: ${diagnosticReport.degraded_count} | Đang bệnh (SICK): ${diagnosticReport.sick_count} | Chưa rõ (UNKNOWN): ${unknownButtons.length}`,
+      `- Trạng thái Self-Health (TruthGuard): overall=${diagnosticReport.overall_state} · connectivity=${diagnosticReport.connectivity_state} · real_samples=${diagnosticReport.real_sample_count} · mock_simulated=${diagnosticReport.mock_simulated_count} | Khỏe thật: ${diagnosticReport.healthy_count} | Cảnh báo: ${diagnosticReport.degraded_count} | Lỗi (SICK): ${diagnosticReport.sick_count} | UNKNOWN: ${unknownButtons.length}`,
       `- Thời điểm kiểm tra: ${diagnosticReport.checked_at_utc}`,
       sickButtons.length > 0
         ? `- Chi tiết nút bấm/quy trình có vấn đề:\n${sickButtons

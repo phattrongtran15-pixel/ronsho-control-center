@@ -32,6 +32,22 @@ import {
   type StewardMemoryItem,
 } from '../data/stewardWorkspace';
 import {
+  buildModeRegistryPromptBlock,
+  createDefaultModeStudioConfig,
+  loadModeStudioConfig,
+  saveModeStudioConfig,
+  type ModeStudioConfig,
+} from '../utils/modeRegistry';
+import {
+  parseAiModeDirective,
+  resolveModeByDemand,
+  type ResolvedAssistantMode,
+} from '../utils/demandModeRouter';
+import type {
+  ProactiveAuditFinding,
+  ProactiveAuditReport,
+} from '../components/steward/proactiveAuditTypes';
+import {
   createDefaultAiPlatformConfig,
   resolveModelRoute,
   type AgentProfileConfig,
@@ -67,6 +83,7 @@ function loadJson<T>(key: string, fallback: T): T {
 }
 
 export type SafeSkillId =
+  | 'proactive-audit'
   | 'audit-health'
   | 'probe-bridge'
   | 'dispatch-a2a'
@@ -84,6 +101,14 @@ export interface SafeSkillSpec {
 }
 
 export const SAFE_STEWARD_SKILLS: SafeSkillSpec[] = [
+  {
+    id: 'proactive-audit',
+    slash: '/audit-ui',
+    label: 'Tự kiểm thử trình duyệt & DB (3 Miền)',
+    description: 'Chạy Playwright thật (Desktop + iPhone 14/15 PM + S21 Ultra) + đối soát AIOS.db',
+    authorityLevel: 'T1_READ',
+    targetSystem: 'Wave 5 Proactive Auditor',
+  },
   {
     id: 'audit-health',
     slash: '/audit-health',
@@ -152,6 +177,16 @@ interface StewardContextValue {
   activeConversation: StewardConversation;
   interactionMode: AssistantInteractionMode;
   setInteractionMode: (mode: AssistantInteractionMode) => void;
+  lastResolvedMode: ResolvedAssistantMode;
+  lastModeRouteReason: string;
+  modeStudioConfig: ModeStudioConfig;
+  updateModeStudioConfig: (next: ModeStudioConfig) => void;
+  resetModeStudioConfig: () => void;
+  proactiveAuditReport: ProactiveAuditReport | null;
+  isAuditingProactive: boolean;
+  runProactiveAudit: (includePlaywright?: boolean) => Promise<ProactiveAuditReport | null>;
+  remediateAuditFinding: (finding: ProactiveAuditFinding) => Promise<string>;
+  rerunWithMode: (conversationId: string, assistantMessageId: string, mode: AssistantInteractionMode) => Promise<void>;
   activeAgentId: string;
   setActiveAgentId: (id: string) => void;
   isSending: boolean;
@@ -287,7 +322,12 @@ export const StewardProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [activeConversationId, setActiveConversationId] = useState<string>(() =>
     loadJson<string>(STORAGE_KEYS.activeConv, '')
   );
-  const [interactionMode, setInteractionMode] = useState<AssistantInteractionMode>('ASK');
+  const [modeStudioConfig, setModeStudioConfig] = useState<ModeStudioConfig>(() => loadModeStudioConfig());
+  const [interactionMode, setInteractionMode] = useState<AssistantInteractionMode>(() => loadModeStudioConfig().defaultMode || 'AUTO');
+  const [lastResolvedMode, setLastResolvedMode] = useState<ResolvedAssistantMode>('ASK');
+  const [lastModeRouteReason, setLastModeRouteReason] = useState<string>('AUTO sẵn sàng định tuyến theo Demand');
+  const [proactiveAuditReport, setProactiveAuditReport] = useState<ProactiveAuditReport | null>(null);
+  const [isAuditingProactive, setIsAuditingProactive] = useState<boolean>(false);
   const [activeAgentId, setActiveAgentId] = useState<string>('agent-ronsho-steward');
 
   const [memories, setMemories] = useState<StewardMemoryItem[]>(() => {
@@ -691,6 +731,77 @@ export const StewardProvider: React.FC<{ children: React.ReactNode }> = ({ child
     discoveredCapabilities,
   ]);
 
+  const updateModeStudioConfig = useCallback((next: ModeStudioConfig) => {
+    setModeStudioConfig(next);
+    saveModeStudioConfig(next);
+  }, []);
+
+  const resetModeStudioConfig = useCallback(() => {
+    const fresh = createDefaultModeStudioConfig();
+    setModeStudioConfig(fresh);
+    saveModeStudioConfig(fresh);
+    setInteractionMode(fresh.defaultMode);
+  }, []);
+
+  const runProactiveAudit = useCallback(
+    async (includePlaywright = true): Promise<ProactiveAuditReport | null> => {
+      setIsAuditingProactive(true);
+      try {
+        const res = await fetch(
+          includePlaywright ? '/api/system/proactive-audit/run' : '/api/system/proactive-audit',
+          includePlaywright
+            ? {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ scope: 'full', moduleId: activeModule, includePlaywright: true }),
+              }
+            : { cache: 'no-store' }
+        );
+        if (!res.ok) return null;
+        const data = (await res.json()) as ProactiveAuditReport;
+        if (data?.schema === 'RONSHO_PROACTIVE_AUDIT_V1') {
+          setProactiveAuditReport(data);
+          return data;
+        }
+        return null;
+      } catch {
+        return null;
+      } finally {
+        setIsAuditingProactive(false);
+      }
+    },
+    [activeModule]
+  );
+
+  const remediateAuditFinding = useCallback(
+    async (finding: ProactiveAuditFinding): Promise<string> => {
+      try {
+        const res = await fetch('/api/system/proactive-audit/remediate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ actionId: finding.remediation.actionId, findingId: finding.id }),
+        });
+        const data = (await res.json()) as { summaryVi?: string; report?: ProactiveAuditReport; builderPrompt?: string };
+        if (data.report?.schema === 'RONSHO_PROACTIVE_AUDIT_V1') setProactiveAuditReport(data.report);
+        if (data.builderPrompt && navigator.clipboard) {
+          void navigator.clipboard.writeText(data.builderPrompt);
+        }
+        return data.summaryVi || 'Đã xử lý xong.';
+      } catch {
+        return 'Không kết nối được tuyến xử lý tự động.';
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    void runProactiveAudit(false);
+    const timer = window.setInterval(() => {
+      void runProactiveAudit(false);
+    }, 180000);
+    return () => window.clearInterval(timer);
+  }, [runProactiveAudit]);
+
   // Background mirror sync for CLI
   const syncTimerRef = useRef<number | null>(null);
   useEffect(() => {
@@ -873,9 +984,12 @@ export const StewardProvider: React.FC<{ children: React.ReactNode }> = ({ child
         truthState,
       },
       {
-        label: `Self-Health (${diagnosticReport.healthy_count}/${diagnosticReport.button_probes.length + diagnosticReport.workflow_pipelines.length} khỏe)`,
+        label:
+          (diagnosticReport.real_sample_count ?? 0) > 0
+            ? `Self-Health (${diagnosticReport.healthy_count}/${diagnosticReport.real_sample_count} khỏe thật)`
+            : `Self-Health (${diagnosticReport.overall_state} · ${diagnosticReport.mock_simulated_count} mock)`,
         ref: `M16 · ${diagnosticReport.checked_at_utc.slice(11, 19)}Z`,
-        truthState,
+        truthState: (diagnosticReport.real_sample_count ?? 0) > 0 ? truthState : 'UNKNOWN',
       },
     ];
     if (selectedEntityDetail) {
@@ -904,7 +1018,47 @@ export const StewardProvider: React.FC<{ children: React.ReactNode }> = ({ child
       let receipt: StewardExecutionReceipt;
       let markdownReport = '';
 
-      if (skillId === 'audit-health') {
+      if (skillId === 'proactive-audit') {
+        const rep = await runProactiveAudit(true);
+        receipt = {
+          id: makeStewardId('rcp'),
+          skillId,
+          skillName: 'Tự kiểm thử trình duyệt & DB (Playwright 4 thiết bị)',
+          workId: `WRK-PAUD-${Date.now().toString(36).toUpperCase().slice(-4)}`,
+          actorId: 'RONSHO_PROACTIVE_AUDITOR',
+          runId: rep?.auditId ?? `RUN-PAUD-${Date.now().toString(36).toUpperCase().slice(-5)}`,
+          status: rep && rep.summary.p0Count === 0 ? 'EXECUTED' : 'PENDING_VERIFY',
+          dataSource: 'LIVE',
+          summary: rep
+            ? `Trạng thái ${rep.overallStatus} · ${rep.summary.totalFindings} điểm chú ý · ${rep.viewports.filter((v) => v.passed).length}/${rep.viewports.length} khung hình PASS.`
+            : 'Không chạy được tuyến kiểm thử chủ động lúc này.',
+          evidenceRefs: rep ? [rep.auditId, ...rep.viewports.map((v) => `${v.name}:${v.passed ? 'PASS' : 'FAIL'}`)] : ['proactive-audit:offline'],
+          createdAt: nowIso,
+        };
+        markdownReport = rep
+          ? [
+              `## Kết quả Tự kiểm thử Chủ động (${rep.overallStatus} · ${rep.durationMs}ms)`,
+              `- **Dịch vụ sống**: ${rep.summary.servicesOnline}/${rep.summary.servicesTotal} | **UTF-8 SYS-08**: ${rep.summary.utf8Clean ? 'Chuẩn' : 'Lỗi dấu'}`,
+              `- **Đối soát Work**: Tổng ${rep.summary.workTotalAll ?? '—'} = Hiệu lực ${rep.summary.workActiveValid ?? '—'} + Loại trừ ${rep.summary.workArchivedExcluded ?? '—'}`,
+              ...(rep.viewports.length > 0
+                ? [
+                    '',
+                    '### Kiểm thử Trình duyệt Thật (Desktop + iPhone 14/15 Pro Max + Galaxy S21 Ultra):',
+                    ...rep.viewports.map(
+                      (v) => `- **${v.name}** (${v.width}×${v.height}): **${v.passed ? 'PASS' : 'FAIL'}** · tràn ngang ${v.overflowPx}px · lỗi console/trang ${v.consoleErrors}/${v.pageErrors} · thẻ hẹp ${v.clippedOverviewCards} · iOS zoom ${v.iosZoomRiskInputs}`
+                    ),
+                  ]
+                : []),
+              ...(rep.findings.length > 0
+                ? [
+                    '',
+                    '### Điểm cần chú ý:',
+                    ...rep.findings.map((f) => `- **[${f.severity}] ${f.titleVi}**: ${f.detailVi}`),
+                  ]
+                : ['', '> Không phát hiện lỗi giao diện hay lệch dữ liệu nào.']),
+            ].join('\n')
+          : 'Không thể chạy `/api/system/proactive-audit/run` lúc này.';
+      } else if (skillId === 'audit-health') {
         const rep = await runFullSelfCheck();
         const sickList = rep.button_probes.filter((i) => i.health === 'SICK' || i.health === 'DEGRADED');
         const totalProbes = rep.button_probes.length + rep.workflow_pipelines.length;
@@ -1151,7 +1305,19 @@ export const StewardProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
 
       const targetConvId = options?.openInConversationId ?? activeConversation.id;
-      const effectiveMode = options?.modeOverride ?? interactionMode;
+      const requestedMode = options?.modeOverride ?? interactionMode;
+      const routed = modeStudioConfig.autoRouteEnabled
+        ? resolveModeByDemand(trimmed, requestedMode, modeStudioConfig.modes)
+        : {
+            requestedMode,
+            resolvedMode: (requestedMode === 'AUTO' ? 'ASK' : requestedMode) as ResolvedAssistantMode,
+            reasonVi: 'Định tuyến AUTO đang tắt trong Settings',
+            confidence: 'HIGH' as const,
+            autoTriggerSkill: null,
+          };
+      const effectiveMode: AssistantInteractionMode = routed.resolvedMode;
+      setLastResolvedMode(routed.resolvedMode);
+      setLastModeRouteReason(routed.reasonVi);
       const nowIso = new Date().toISOString();
       const contextRefs = [
         `@${currentModuleMeta.label}`,
@@ -1201,13 +1367,31 @@ export const StewardProvider: React.FC<{ children: React.ReactNode }> = ({ child
           : currentModuleMeta.workspaceDomain;
 
       try {
+        let liveAuditSnippet = '';
+        if (routed.autoTriggerSkill === 'proactive-audit') {
+          const liveRep = await runProactiveAudit(true);
+          if (liveRep) {
+            liveAuditSnippet = [
+              '',
+              '=== KẾT QUẢ TỰ KIỂM THỬ TRÌNH DUYỆT THẬT VỪA CHẠY (PLAYWRIGHT LIVE) ===',
+              `- Audit ID: ${liveRep.auditId} | Overall: ${liveRep.overallStatus} | Duration: ${liveRep.durationMs}ms`,
+              `- Work parity: total=${liveRep.summary.workTotalAll}, active=${liveRep.summary.workActiveValid}, archived=${liveRep.summary.workArchivedExcluded}`,
+              ...liveRep.viewports.map(
+                (v) => `- Viewport ${v.name} (${v.width}x${v.height}): ${v.passed ? 'PASS' : 'FAIL'} | overflow=${v.overflowPx}px | consoleErr=${v.consoleErrors} | clippedCards=${v.clippedOverviewCards} | iosZoomRisk=${v.iosZoomRiskInputs}`
+              ),
+              ...liveRep.findings.map((f) => `- [${f.severity}] ${f.titleVi}: ${f.detailVi}`),
+            ].join('\n');
+          }
+        }
+        const modePromptBlock = buildModeRegistryPromptBlock(modeStudioConfig, routed.resolvedMode);
+        const enrichedDossier = `${systemDossier}${liveAuditSnippet}${modePromptBlock}`;
         const res = await fetch('/api/ai/steward/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             message: trimmed,
             history: historyPayload,
-            systemDossier,
+            systemDossier: enrichedDossier,
             activeNoteTitle: activeModule === 'M18_AI_NOTES' ? activeNote?.title : undefined,
             interactionMode: effectiveMode,
             modelProfile: selectedModelProfile,
@@ -1248,13 +1432,24 @@ export const StewardProvider: React.FC<{ children: React.ReactNode }> = ({ child
         };
         setLastExecutionMeta(execMeta);
 
+        const parsedDirective = parseAiModeDirective(data.reply);
+        const finalResolvedMode = parsedDirective.upgradedToMode ?? routed.resolvedMode;
+        if (parsedDirective.upgradedToMode) {
+          setLastResolvedMode(parsedDirective.upgradedToMode);
+          setLastModeRouteReason(`AI tự chuyển sang ${parsedDirective.upgradedToMode}: ${parsedDirective.upgradeReason}`);
+        }
         const assistantMsg: StewardChatMessage = {
           id: makeStewardId('msg'),
           role: 'assistant',
-          content: data.reply,
+          content: parsedDirective.cleanReply,
           createdAt: execMeta.timestampUtc,
           model: `${execMeta.executedModel} · ${execMeta.providerName}`,
-          mode: effectiveMode,
+          mode: requestedMode,
+          resolvedMode: finalResolvedMode,
+          modeRoutingReason: parsedDirective.upgradeReason ?? routed.reasonVi,
+          aiUpgradedMode: Boolean(parsedDirective.upgradedToMode),
+          suggestedMode: parsedDirective.suggestedMode ?? undefined,
+          suggestedModeReason: parsedDirective.suggestedReason ?? undefined,
           contextModule: activeModule,
           sources: buildCurrentSources(),
         };
@@ -1305,11 +1500,32 @@ export const StewardProvider: React.FC<{ children: React.ReactNode }> = ({ child
       interactionMode,
       isSending,
       manualModelId,
+      modeStudioConfig,
       refreshPlatformConfig,
+      runProactiveAudit,
       selectedEntityDetail,
       selectedModelProfile,
       systemDossier,
     ]
+  );
+
+  const rerunWithMode = useCallback(
+    async (conversationId: string, assistantMessageId: string, nextMode: AssistantInteractionMode) => {
+      const conv = conversations.find((c) => c.id === conversationId);
+      if (!conv) return;
+      const idx = conv.messages.findIndex((m) => m.id === assistantMessageId);
+      if (idx <= 0) return;
+      for (let i = idx - 1; i >= 0; i -= 1) {
+        if (conv.messages[i].role === 'user') {
+          await sendMessage(conv.messages[i].content, {
+            openInConversationId: conversationId,
+            modeOverride: nextMode,
+          });
+          return;
+        }
+      }
+    },
+    [conversations, sendMessage]
   );
 
   const regenerateMessage = useCallback(
@@ -1560,6 +1776,16 @@ export const StewardProvider: React.FC<{ children: React.ReactNode }> = ({ child
       activeConversation,
       interactionMode,
       setInteractionMode,
+      lastResolvedMode,
+      lastModeRouteReason,
+      modeStudioConfig,
+      updateModeStudioConfig,
+      resetModeStudioConfig,
+      proactiveAuditReport,
+      isAuditingProactive,
+      runProactiveAudit,
+      remediateAuditFinding,
+      rerunWithMode,
       activeAgentId,
       setActiveAgentId,
       isSending,
@@ -1636,6 +1862,16 @@ export const StewardProvider: React.FC<{ children: React.ReactNode }> = ({ child
       conversations,
       activeConversation,
       interactionMode,
+      lastResolvedMode,
+      lastModeRouteReason,
+      modeStudioConfig,
+      updateModeStudioConfig,
+      resetModeStudioConfig,
+      proactiveAuditReport,
+      isAuditingProactive,
+      runProactiveAudit,
+      remediateAuditFinding,
+      rerunWithMode,
       activeAgentId,
       isSending,
       lastError,

@@ -58,7 +58,8 @@ export const CommandBar: React.FC = () => {
     switchMode: switchBridgeMode,
     testConnection,
   } = useAiosAdapter();
-  const { dockMode, openCompanion, closeCompanion } = useSteward();
+  const { dockMode, openCompanion, closeCompanion, proactiveAuditReport } = useSteward();
+  const proactiveAlertCount = (proactiveAuditReport?.summary.totalFindings ?? 0) + diagnosticReport.sick_count;
   const assistantOpen = dockMode !== 'closed';
   const toggleAssistant = () => {
     if (assistantOpen) closeCompanion();
@@ -674,6 +675,14 @@ export const CommandBar: React.FC = () => {
           >
             <StewardGlyph size={15} />
             <span className="ml-1.5">Assistant</span>
+            {proactiveAlertCount > 0 && (
+              <span
+                data-testid="commandbar-proactive-badge"
+                className="ml-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[var(--data-coral)] text-white font-mono-tech text-[9.5px] font-bold inline-flex items-center justify-center tabular-nums"
+              >
+                {proactiveAlertCount}
+              </span>
+            )}
           </button>
 
           <span aria-hidden="true" className="w-px h-4 bg-[var(--border-hairline)]" />

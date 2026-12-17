@@ -32,6 +32,7 @@ export const ModelSelectorMenu: React.FC<ModelSelectorMenuProps> = ({
     manualModelId,
     setModelSelection,
     interactionMode,
+    lastResolvedMode,
     activeAgentId,
     lastExecutionMeta,
   } = useSteward();
@@ -77,10 +78,10 @@ export const ModelSelectorMenu: React.FC<ModelSelectorMenuProps> = ({
         config: platformConfig,
         profile: selectedModelProfile,
         requestedModelId: manualModelId,
-        taskType: interactionMode,
+        taskType: interactionMode === 'AUTO' ? lastResolvedMode : interactionMode,
         agentId: activeAgentId,
       }),
-    [activeAgentId, interactionMode, manualModelId, platformConfig, selectedModelProfile]
+    [activeAgentId, interactionMode, lastResolvedMode, manualModelId, platformConfig, selectedModelProfile]
   );
 
   const currentLabel = useMemo(() => {

@@ -40,6 +40,8 @@ import {
 import { StewardGlyph } from './StewardGlyph';
 import { StewardMarkdown } from './StewardMarkdown';
 import { ModelSelectorMenu } from './ModelSelectorMenu';
+import { ProactiveAuditStrip } from './ProactiveAuditStrip';
+import { formatAutoRouteBadge } from '../../utils/demandModeRouter';
 
 interface StewardCompanionProps {
   variant: 'sidebar' | 'overlay';
@@ -51,6 +53,12 @@ export const StewardCompanion: React.FC<StewardCompanionProps> = ({ variant }) =
     activeConversation,
     interactionMode,
     setInteractionMode,
+    lastResolvedMode,
+    proactiveAuditReport,
+    isAuditingProactive,
+    runProactiveAudit,
+    remediateAuditFinding,
+    rerunWithMode,
     dockMode,
     sidebarWidth,
     setSidebarWidth,
@@ -304,9 +312,9 @@ export const StewardCompanion: React.FC<StewardCompanionProps> = ({ variant }) =
           className="no-print fixed right-4 sm:right-5 bottom-[84px] md:bottom-11 z-40 w-12 h-12 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-strong)] hover:border-[var(--accent-primary)] shadow-2xl inline-flex items-center justify-center transition-transform hover:scale-105 cursor-pointer"
         >
           <StewardGlyph size={28} />
-          {diagnosticReport.sick_count > 0 && (
+          {(diagnosticReport.sick_count + (proactiveAuditReport?.summary.totalFindings ?? 0)) > 0 && (
             <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--data-coral)] text-white font-mono-tech text-[10px] font-bold inline-flex items-center justify-center tabular-nums">
-              {diagnosticReport.sick_count}
+              {diagnosticReport.sick_count + (proactiveAuditReport?.summary.totalFindings ?? 0)}
             </span>
           )}
         </button>
@@ -609,6 +617,14 @@ export const StewardCompanion: React.FC<StewardCompanionProps> = ({ variant }) =
         )}
       </div>
 
+      <ProactiveAuditStrip
+        report={proactiveAuditReport}
+        isRunning={isAuditingProactive}
+        onRunAudit={async (withPw) => { await runProactiveAudit(withPw); }}
+        onRemediate={remediateAuditFinding}
+        onNavigate={navigate}
+      />
+
       {/* MESSAGE STREAM */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-3.5 py-3 space-y-4 min-h-0">
         {activeConversation.messages.length === 0 ? (
@@ -621,7 +637,9 @@ export const StewardCompanion: React.FC<StewardCompanionProps> = ({ variant }) =
                 Em đang theo dõi trực tiếp <strong className="text-[var(--text-primary)]">{currentModuleMeta.label}</strong>
                 {diagnosticReport.sick_count > 0
                   ? ` và phát hiện ${diagnosticReport.sick_count} nút bấm/quy trình cần kiểm tra.`
-                  : ` (${diagnosticReport.healthy_count}/${diagnosticReport.button_probes.length + diagnosticReport.workflow_pipelines.length} hạng mục khỏe).`}
+                  : (diagnosticReport.real_sample_count ?? 0) > 0
+                    ? ` (${diagnosticReport.healthy_count}/${diagnosticReport.real_sample_count} hạng mục khỏe thật).`
+                    : ` (Self-Health: ${diagnosticReport.overall_state}).`}
               </p>
             </div>
 
@@ -677,7 +695,16 @@ export const StewardCompanion: React.FC<StewardCompanionProps> = ({ variant }) =
                       <div className="flex items-center gap-1.5 text-[11px] font-mono-tech">
                         <span className="font-bold text-[var(--accent-kicker)]">ASSISTANT</span>
                         <span className="text-[var(--text-muted)]">·</span>
-                        <span className="text-[var(--text-muted)]">{msg.mode || 'ASK'}</span>
+                        <span className="text-[var(--text-muted)]">
+                          {msg.mode === 'AUTO' && msg.resolvedMode
+                            ? `AUTO → ${msg.resolvedMode}`
+                            : msg.resolvedMode || msg.mode || 'AUTO'}
+                        </span>
+                        {msg.aiUpgradedMode && (
+                          <span className="px-1.5 py-0.5 rounded bg-[var(--accent-primary)]/15 text-[var(--accent-kicker)] text-[9.5px]">
+                            AI tự chuyển
+                          </span>
+                        )}
                         {msg.model && (
                           <>
                             <span className="text-[var(--text-muted)]">·</span>
@@ -774,6 +801,21 @@ export const StewardCompanion: React.FC<StewardCompanionProps> = ({ variant }) =
                       </div>
                     )}
 
+                    {msg.suggestedMode && (
+                      <div className="p-2 rounded-[var(--ui-radius-xs)] border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 flex items-center justify-between gap-2">
+                        <span className="text-[11.5px] text-[var(--text-primary)]">
+                          Đề xuất chuyển sang <strong>{msg.suggestedMode}</strong>: {msg.suggestedModeReason}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void rerunWithMode(activeConversation.id, msg.id, msg.suggestedMode!)}
+                          className="h-7 px-2.5 rounded bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] font-mono-tech text-[10.5px] font-bold shrink-0 cursor-pointer"
+                        >
+                          Chuyển &amp; chạy
+                        </button>
+                      </div>
+                    )}
+
                     {/* Subtle Message Action Row */}
                     <div className="flex flex-wrap items-center gap-1 pt-0.5">
                       <button
@@ -831,6 +873,18 @@ export const StewardCompanion: React.FC<StewardCompanionProps> = ({ variant }) =
                         )}
                         <span>{copiedId === msg.id ? 'Đã chép' : 'Chép'}</span>
                       </button>
+                      {(['VERIFY', 'ANALYZE', 'PLAN'] as const).map((mAlt) =>
+                        mAlt !== (msg.resolvedMode || msg.mode) ? (
+                          <button
+                            key={mAlt}
+                            type="button"
+                            onClick={() => void rerunWithMode(activeConversation.id, msg.id, mAlt)}
+                            className="px-1.5 py-1 rounded-[var(--ui-radius-xs)] font-mono-tech text-[10px] text-[var(--text-muted)] hover:text-[var(--accent-kicker)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                          >
+                            ↻ {mAlt}
+                          </button>
+                        ) : null
+                      )}
                     </div>
                   </div>
                 )}
@@ -955,7 +1009,7 @@ export const StewardCompanion: React.FC<StewardCompanionProps> = ({ variant }) =
                 className="h-6 px-2 rounded-[var(--ui-radius-xs)] text-[11px] font-mono-tech font-semibold text-[var(--accent-kicker)] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1 cursor-pointer"
               >
                 <Layers className="w-3 h-3" />
-                <span>{interactionMode}</span>
+                <span>{formatAutoRouteBadge(interactionMode, interactionMode === 'AUTO' ? lastResolvedMode : null)}</span>
               </button>
               {modeMenuOpen && (
                 <div className="absolute right-0 bottom-full mb-1.5 w-[230px] rounded-[var(--ui-radius-sm)] bg-[var(--bg-elevated)] border border-[var(--border-strong)] shadow-2xl p-1 z-50">
@@ -985,6 +1039,19 @@ export const StewardCompanion: React.FC<StewardCompanionProps> = ({ variant }) =
                       )}
                     </button>
                   ))}
+                  <div className="mt-1 pt-1 border-t border-[var(--border-hairline)]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setModeMenuOpen(false);
+                        openSettings('ai-routing');
+                      }}
+                      className="w-full px-2 py-1.5 rounded-[var(--ui-radius-xs)] text-left text-[11px] font-semibold text-[var(--accent-kicker)] hover:bg-[var(--bg-canvas)] flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Settings2 className="w-3 h-3" />
+                      <span>Chỉnh Mode Studio (Settings)</span>
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -1005,7 +1072,7 @@ export const StewardCompanion: React.FC<StewardCompanionProps> = ({ variant }) =
             }}
             placeholder="Giao nhiệm vụ hoặc hỏi về hệ thống... (gõ / cho Skill)"
             aria-label="Nhập câu hỏi hoặc nhiệm vụ cho RON-SHO Assistant"
-            className="w-full bg-transparent text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none resize-none leading-relaxed"
+            className="w-full bg-transparent text-[16px] sm:text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none resize-none leading-relaxed"
           />
 
           <div className="flex items-center justify-between gap-2 pt-0.5">
@@ -1049,7 +1116,7 @@ export const StewardCompanion: React.FC<StewardCompanionProps> = ({ variant }) =
   return (
     <div
       data-testid="steward-floating-shell"
-      className={`no-print fixed right-4 sm:right-5 bottom-[72px] md:bottom-11 z-50 w-[min(420px,calc(100vw-2rem))] h-[min(640px,calc(100vh-7rem))] rounded-[var(--ui-radius)] border border-[var(--border-strong)] shadow-2xl overflow-hidden ${
+      className={`no-print fixed right-2.5 sm:right-5 bottom-[calc(68px+env(safe-area-inset-bottom))] md:bottom-11 z-50 w-[min(420px,calc(100vw-1.25rem))] h-[min(640px,calc(100dvh-7.5rem))] rounded-[var(--ui-radius)] border border-[var(--border-strong)] shadow-2xl overflow-hidden ${
         dockMode === 'sidebar' ? 'lg:hidden' : ''
       }`}
     >

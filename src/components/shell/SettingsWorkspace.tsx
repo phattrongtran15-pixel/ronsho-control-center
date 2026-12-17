@@ -33,6 +33,7 @@ import { AiPlatformSettingsPanel } from './AiPlatformSettingsPanel';
 import { UnifiedSettings22View } from './UnifiedSettings22View';
 import { TailscaleRemotePanel } from './settings/TailscaleRemotePanel';
 import { OllamaLocalPanel } from './settings/OllamaLocalPanel';
+import { ModeStudioPanel } from './settings/ModeStudioPanel';
 import { GitProjectsPanel } from './settings/GitProjectsPanel';
 import { DesignContractShowcase } from './settings/DesignContractShowcase';
 import { ShortcutTwoColumnGrid } from './AccessibilityShortcutsOverlay';
@@ -2232,6 +2233,7 @@ export const SettingsWorkspace: React.FC = () => {
                 <>
                   <AiPlatformSettingsPanel section={settingsSection} onFlash={flash} />
                   {settingsSection === 'ai-providers' && <OllamaLocalPanel />}
+                  {settingsSection === 'ai-routing' && <ModeStudioPanel onFlash={flash} />}
                 </>
               )}
             </div>

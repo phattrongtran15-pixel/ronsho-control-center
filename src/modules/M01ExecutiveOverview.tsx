@@ -4,6 +4,7 @@ import { AlertCircle, ArrowRight, Eye, FileText, RefreshCw } from 'lucide-react'
 import { useControlCenter } from '../state/ControlCenterContext';
 import { useAiosAdapter } from '../state/AiosAdapterContext';
 import { useA2AProtocol } from '../state/A2AProtocolContext';
+import { useSteward } from '../state/StewardContext';
 import { SystemThreeBandPage } from '../components/system/SystemThreeBandPage';
 import { ExecutiveThreeQuestionsPanel } from '../components/system/ExecutiveThreeQuestionsPanel';
 import { buildExecutiveThreeQuestions, computeExecutiveWorkSplit, normalizeWorkState } from '../components/system/executiveReportModel';
@@ -16,6 +17,8 @@ export const M01ExecutiveOverview: React.FC = () => {
   const { snapshot, navigate, selectEntity, refreshSnapshot, isRefreshing } = useControlCenter();
   const { diagnosticReport } = useAiosAdapter();
   const { dataset: a2a } = useA2AProtocol();
+  const { dockMode } = useSteward();
+  const isAssistantDocked = dockMode === 'sidebar';
   const [assetCatalog, setAssetCatalog] = useState<UnifiedAssetCatalogPayload | null>(null);
   const [autoData, setAutoData] = useState<AutomationSnapshotPayload | null>(null);
   const [syncingExtra, setSyncingExtra] = useState(false);
@@ -60,7 +63,7 @@ export const M01ExecutiveOverview: React.FC = () => {
     { id: 'M03_WORK', code: 'SYS-02', title: 'Tổng quan Công việc', metric: `${workSplit.activeValid.toLocaleString('vi-VN')} hiệu lực · ${workSplit.openVerifierQueue} GP-07`, detail: `Loại trừ ${workSplit.archivedExcluded} hủy/thay thế · ${workSplit.needsRonCount} chờ T4`, status: workSplit.needsRonCount > 0 || openP0Decisions.length > 0 ? 'Cần phê duyệt T4' : 'Thông suốt', critical: workSplit.needsRonCount > 0 || openP0Decisions.length > 0 },
     { id: 'CMD_WORK', code: 'SYS-03', title: 'Điều độ Công việc', metric: `${activeWorksSet.size} đang chạy · ${workSplit.blockedCount} bị chặn`, detail: `${workSplit.holdCount} tạm giữ · ${workSplit.overdue24hCount} quá hạn 24h`, status: workSplit.blockedCount > 0 ? `${workSplit.blockedCount} việc bị chặn` : 'Đang vận hành', critical: workSplit.blockedCount > 0 },
     { id: 'M09_ASSETS', code: 'SYS-04', title: 'Quản trị Tài sản', metric: assetSummary ? `${assetSummary.db_assets_total.toLocaleString('vi-VN')} tài sản · ${assetSummary.tools_total} công cụ` : `${snapshot.assets.length} tài sản · Sổ B09`, detail: assetSummary ? `${assetSummary.skills_ssot_disk} kỹ năng SSOT · ${assetSummary.flows_active}/${assetSummary.flows_total} quy trình` : 'Đang đồng bộ AIOS.db', status: misplacedAssets > 0 ? `${misplacedAssets} tài sản cần dời` : 'Chuẩn B09', critical: misplacedAssets > 0 },
-    { id: 'M16_SELF_HEALTH', code: 'SYS-05', title: 'Giám sát Hệ thống', metric: `${onlineServices}/${snapshot.services.length} cổng chạy · ${onlineSessionsCount} AI`, detail: `5-Trụ: ${diagnosticReport.healthy_count} xanh · ${a2a.dlq.length} lỗi A2A`, status: infraIssues > 0 ? `${infraIssues} cảnh báo hạ tầng` : 'Hệ thống ổn định', critical: infraIssues > 0 },
+    { id: 'M16_SELF_HEALTH', code: 'SYS-05', title: 'Giám sát Hệ thống', metric: `${onlineServices}/${snapshot.services.length} cổng chạy · ${onlineSessionsCount} AI`, detail: (diagnosticReport.real_sample_count ?? 0) > 0 ? `5-Trụ: ${diagnosticReport.healthy_count}/${diagnosticReport.real_sample_count} khỏe thật · ${a2a.dlq.length} lỗi A2A` : `5-Trụ: ${diagnosticReport.overall_state} (${diagnosticReport.mock_simulated_count} mock) · ${a2a.dlq.length} lỗi A2A`, status: infraIssues > 0 ? `${infraIssues} cảnh báo hạ tầng` : 'Hệ thống ổn định', critical: infraIssues > 0 },
     { id: 'M14_AGENT_LIVE_TRACE', code: 'SYS-06', title: 'Nhật ký Thực thi', metric: `${runningActors.size} AI khớp việc · Luồng trực tiếp`, detail: `${snapshot.sessions.length} phiên ghi nhận · Xuất CSV kiểm toán`, status: 'Đang phát trực tiếp', critical: false },
     { id: 'M08_ARCHITECTURE', code: 'SYS-07', title: 'Kiến trúc Hệ thống', metric: `${matchedBlocks}/${snapshot.blocks.length} khối lõi · 13 Hợp đồng`, detail: 'Bản đồ 4 Tầng + 2 Ray · Mạch Code & Xuất C4', status: driftedBlocks > 0 ? `${driftedBlocks} khối lệch chuẩn` : 'Chuẩn Gen-2', critical: driftedBlocks > 0 },
     { id: 'M20_AUTOMATION_CONTROL', code: 'SYS-08', title: 'Automation & Worker Center', metric: autoSummary ? `Worker ${wkRatio} · ${autoSummary.hooks_verified}/${autoSummary.hooks_total} Hook` : '6 lớp tự động hóa', detail: autoSummary ? `${autoSummary.active_routes}/${autoSummary.total_routes} tuyến · ${autoSummary.heartbeats_total ?? 'NO_DATA'} nhịp tim` : 'Đang nạp Worker Center', status: autoSummary?.overall_health === 'QUERY_ERROR' ? 'Lỗi truy vấn DB/Task' : (autoSummary?.workers_status === 'DEGRADED' || (autoSummary?.windows_tasks_error ?? 0) > 0) ? 'Cần kiểm tra Worker/Lịch' : 'Sẵn sàng', critical: autoSummary?.overall_health === 'QUERY_ERROR' || (autoSummary?.windows_tasks_error ?? 0) > 0 },
@@ -248,7 +251,7 @@ export const M01ExecutiveOverview: React.FC = () => {
       }
       detailTitle="Nhịp đập 8 Phân khu Điều hành Hệ thống (Lưới 4×2)"
       detailContent={
-        <div data-testid="sys01-8-module-grid" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 py-1">
+        <div data-testid="sys01-8-module-grid" className={`grid grid-cols-1 sm:grid-cols-2 ${isAssistantDocked ? 'lg:grid-cols-2' : 'lg:grid-cols-4'} gap-3 py-1`}>
           {pulseCards.map((card) => (
             <button
               key={card.id}
@@ -267,7 +270,7 @@ export const M01ExecutiveOverview: React.FC = () => {
                   {card.title}
                 </div>
                 <div className="font-mono-tech text-[11.5px] text-[var(--rs-text)]/90">{card.metric}</div>
-                <div className="text-[11px] text-[var(--rs-text-muted)] line-clamp-1">{card.detail}</div>
+                <div className="text-[11px] text-[var(--rs-text-muted)] leading-snug">{card.detail}</div>
               </div>
               <div
                 className={`pt-2 border-t border-[var(--rs-border)] text-[11px] font-semibold ${
