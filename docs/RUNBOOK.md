@@ -1,25 +1,35 @@
-# RUNBOOK.md — RON-SHO System Control Center (v0.1-candidate)
+# RUNBOOK.md — RON AIOS 1-App 3-Domain Control Center (v3.0)
 
-## 1. Chạy phát triển cục bộ
+**Thương hiệu:** `RON AIOS · MISSION-GOVERNED CAPABILITY OPERATING SYSTEM`
+**Kiến trúc cổng chuẩn:**
+- `:3000` — **RON AIOS 1-App Control Center** (Express + React 19, 0% iframe, phục vụ toàn bộ 3 Miền & Settings hợp nhất `MR-02`).
+- `:8791` — **RON-SHO Workspace Backend** (được proxy đồng nguồn qua `/api/v1/workspace/*` cho AI Communication SSE, System Arsenal `SC-03B`, Soul 5-Tầng, 8 Modes & More).
+- `:8001` — **RON-SHO MCP HTTP Bridge** (`/api/v2/aios-adapter/*`, `/health`, `/health/kill-switch` HTTP 423 -> SQLite `AIOS.db` WAL).
+
+## 1. Khởi chạy Vận hành Cục bộ
 ```bash
+cd products/ronsho-control-center
 npm install
 npm run dev
 ```
-Ứng dụng chạy tại `http://localhost:3000`.
+Truy cập trực tiếp tại `http://127.0.0.1:3000`.
 
-## 2. Kiểm thử trước khi đóng gói
+## 2. Kiểm định Chất lượng & Hợp đồng trước Xuất xưởng
 ```bash
-npx tsx --test src/data/adapter.test.ts
-npm run lint
+node node_modules/typescript/bin/tsc --noEmit
 npm run build
+"C:\Program Files\RON-SHO MCP Bridge\.venv\Scripts\python.exe" ..\..\capabilities\tools\egm_a2a_bridge.py engineer-audit --target src
 ```
+- Mọi bài test chạm SQLite bắt buộc chạy trên **Temp DB riêng (GP-04)**, tuyệt đối không ghi thử nghiệm vào `AIOS.db` thật.
+- Kiểm chứng 5 đầu mối HTTP 200:
+  1. `http://127.0.0.1:3000/`
+  2. `http://127.0.0.1:3000/api/system/automation-control?refresh=1` (UTF-8 tiếng Việt nguyên vẹn)
+  3. `http://127.0.0.1:3000/api/v1/workspace/bootstrap`
+  4. `http://127.0.0.1:8791/health`
+  5. `http://127.0.0.1:8001/health`
 
-## 3. Triển khai vào Sandbox :8814 trên RON-LOCAL-NODE
-1. Chạy `npm run build` để sinh gói tĩnh `dist/`.
-2. Phục vụ `dist/` bằng máy chủ hiện hữu của cổng `8814` (không sửa backend `8001` và không đụng `AIOS.db`).
-3. Trên thanh Command Bar, nhấn nút **DEMO FIXTURE** → chọn tab **3. Connected Mode (:8814)** → nhập `http://127.0.0.1:8814` → nhấn **Kết nối đọc-chỉ (GET /report.json)**.
-4. Nếu chưa chạy CORS hoặc muốn kiểm tra nhanh snapshot, chọn tab **2. Nhập JSON Snapshot** và tải tệp `report.json` hoặc `PHYSICAL_AUDIT.json`.
-
-## 4. Rollback
-- Ứng dụng là frontend đọc-chỉ hoàn toàn độc lập với cơ sở dữ liệu `AIOS.db`.
-- Để rollback tại sandbox `8814`, khôi phục thư mục static bundle trước đó mà không cần di trú dữ liệu hay thay đổi cấu hình backend.
+## 3. Vận hành 22 Mục Settings Hợp nhất (`MR-02`) & Khôi phục
+- Mở **Settings (`Ctrl+,`)** từ thanh trái, thanh trên hoặc tab `MR-02`:
+  - Thứ tự ưu tiên phạm vi: `Policy > Session > Project > User > Default`.
+  - Hỗ trợ đầy đủ 4 thao tác: **Đọc · Ghi · Tải lại bền vững · Khôi phục mặc định** (`Data & Snapshots -> Reset`, hoặc xuất/nhập JSON cấu hình).
+- Khi cần đóng băng khẩn cấp toàn hệ thống, bấm nút **AN TOÀN / ĐÓNG BĂNG (HTTP 423)** trên thanh CommandBar để khóa tức thì mọi thao tác ghi trên cả 3 Miền.

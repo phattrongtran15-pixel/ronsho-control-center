@@ -39,6 +39,9 @@ import {
   type ProjectRiskLevel,
 } from '../data/projectHub';
 import { resolveProjectServiceBinding, type ServicePingState } from '../data/systemExplorer';
+import { UncategorizedInboxCard } from '../components/projects/UncategorizedInboxCard';
+import { ProjectAssetsDossierPanel } from '../components/projects/ProjectAssetsDossierPanel';
+import type { WorkItem } from '../types/controlCenter';
 
 const LEAD_AGENTS = ['GEMINI_EXEC', 'ANTIGRAVITY_EXEC', 'KILO_EXEC', 'OPENCLAW_EXEC'] as const;
 const VERIFIER_AGENTS = ['CODEX_EXEC', 'CLAUDE_VERIFIER', 'HERMES_AUDITOR'] as const;
@@ -82,7 +85,7 @@ function persistHubToStorage(next: ProjectHubState): void {
 
 export const M15ProjectHub: React.FC = () => {
   const { t, bi } = useI18n();
-  const { navigate } = useControlCenter();
+  const { snapshot, navigate, selectEntity } = useControlCenter();
   const { runOrchestratorCommand } = useA2AProtocol();
   const { adapter, config: bridgeConfig, connectionBadge, isWriteBlocked, switchMode, recordActionReceipt } =
     useAiosAdapter();
@@ -1237,6 +1240,33 @@ export const M15ProjectHub: React.FC = () => {
           )}
         </div>
       )}
+
+      {/* MR-01 ZERO-ORPHAN UNCATEGORIZED INBOX & CROSS-DOMAIN DOSSIER */}
+      <div className="mt-5 space-y-4">
+        <UncategorizedInboxCard
+          works={snapshot.works}
+          projects={hub.projects}
+          activeProject={activeProject}
+          onAssignWorkToActiveProject={activeProject ? (w: WorkItem) => {
+            if (!guardWrite(`Gắn ${w.id} vào dự án ${activeProject.code}`)) return;
+            const res = addProjectTask(mockHub, activeProject.id, {
+              title: `${w.id} · ${w.title}`,
+              priority: w.priority,
+              riskLevel: w.priority === 'P0' ? 'HIGH' : 'MEDIUM',
+            });
+            if (res.ok) commitHub(res.state, activeProject.id);
+          } : undefined}
+          onJumpAiWorkspace={() => navigate('M17_AI_STEWARD')}
+          onInspectWork={(sel) => selectEntity(sel, true)}
+        />
+        <ProjectAssetsDossierPanel
+          snapshot={snapshot}
+          activeProject={activeProject}
+          onJumpAiWorkspace={() => navigate('M17_AI_STEWARD')}
+          onJumpLiveTrace={() => navigate('M14_AGENT_LIVE_TRACE')}
+          onInspect={(sel) => selectEntity(sel, true)}
+        />
+      </div>
 
       {/* CREATE PROJECT MODAL */}
       {createOpen && (

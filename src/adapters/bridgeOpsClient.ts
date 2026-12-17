@@ -142,7 +142,9 @@ export async function postSovereignWorkAction(params: {
       'Content-Type': 'application/json',
       'X-RON-WORK-ID': params.work_id,
       'X-RON-ACTOR-ID': 'RON_HUMAN_SOVEREIGN',
+      'X-RON-SESSION-ID': 'RONSHO-CONTROL-CENTER-UI',
     },
+    credentials: 'same-origin',
     body: JSON.stringify({
       work_id: params.work_id,
       action: params.action,
@@ -169,7 +171,9 @@ export async function postPushVerifier(
       'Content-Type': 'application/json',
       'X-RON-WORK-ID': workId,
       'X-RON-ACTOR-ID': 'RON_HUMAN_SOVEREIGN',
+      'X-RON-SESSION-ID': 'RONSHO-CONTROL-CENTER-UI',
     },
+    credentials: 'same-origin',
     body: JSON.stringify({ work_id: workId }),
   });
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
@@ -233,4 +237,38 @@ export async function fetchBootstrapPacket(): Promise<Record<string, unknown>> {
   const res = await fetch('/control-tower/bootstrap-packet', { cache: 'no-store' });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return (await res.json()) as Record<string, unknown>;
+}
+
+export interface McpFleetSession {
+  session_key: string; actor_id: string; platform: string; principal_id?: string;
+  chat_instance_id?: string; chat_name?: string; workspace_id?: string; workspace_root?: string;
+  worktree_slot_id?: string | null; git_branch?: string; git_head?: string; work_id?: string;
+  demand_summary?: string; scope_paths?: string[]; heartbeat_at_utc?: string; expires_at_utc?: string;
+}
+export interface McpFleetBlockingItem { kind: string; actor?: string; path?: string; tool?: string; work_id?: string; lock_id?: string; }
+export interface McpWorktreeSlot { slot_id: string; status?: string; branch_name?: string; owner_work_id?: string; }
+export interface McpFleetRadarResponse {
+  ok: boolean; schema?: string; generated_at_utc?: string;
+  host_workspace?: { git_branch?: string; git_head?: string; workspace_id?: string };
+  active_sessions_count: number; active_sessions: McpFleetSession[];
+  inflight_count: number; active_locks_count: number; blocking_items: McpFleetBlockingItem[];
+  worktree_pool: McpWorktreeSlot[];
+  capacity?: { pressure_level?: string; safe_concurrent_read_sessions?: number; safe_concurrent_isolated_write_sessions?: number; sqlite_writer_model?: string; safe_to_reload_bridge?: boolean };
+  error?: string;
+}
+export interface BridgeSyncStatusResponse {
+  status: string; gate?: string; service?: string;
+  last_receipt?: { status?: string; deployed_at_utc?: string; requested_by?: string; files_count?: number; gp07_proofs?: Array<{ work_id?: string; verification_id?: string }> } | null;
+}
+export async function fetchMcpFleetRadar(): Promise<McpFleetRadarResponse> {
+  const res = await fetch('/a2a/bridge/fleet_radar', { cache: 'no-store' });
+  const ct = res.headers.get('content-type') || '';
+  if (!res.ok || !ct.includes('application/json')) throw new Error(`HTTP ${res.status} (cần khởi động lại Control Center :3000 để mở proxy /a2a/bridge)`);
+  return (await res.json()) as McpFleetRadarResponse;
+}
+export async function fetchBridgeSyncStatus(): Promise<BridgeSyncStatusResponse> {
+  const res = await fetch('/a2a/bridge/sync_status', { cache: 'no-store' });
+  const ct = res.headers.get('content-type') || '';
+  if (!res.ok || !ct.includes('application/json')) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as BridgeSyncStatusResponse;
 }

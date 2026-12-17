@@ -6,6 +6,7 @@ import {
   type ShiftBoardResponse,
 } from '../../adapters/bridgeOpsClient';
 import { useControlCenter } from '../../state/ControlCenterContext';
+import { RadarMcpFleetCard } from './RadarMcpFleetCard';
 
 export const RadarSessionsLocksPanel: React.FC = () => {
   const { selectEntity, refreshSnapshot } = useControlCenter();
@@ -91,6 +92,7 @@ export const RadarSessionsLocksPanel: React.FC = () => {
 
   return (
     <div className="space-y-4">
+      <RadarMcpFleetCard />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-[12px] text-[var(--text-secondary)]">
           Đồng bộ trực tiếp từ Bridge :8001 (<span className="font-mono-tech">/health/shift-board</span>) ·{' '}

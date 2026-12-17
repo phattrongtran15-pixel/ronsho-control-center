@@ -313,7 +313,7 @@ export function normalizeLiveWork(
   const r = asRec(raw);
   const id = asStr(r.id ?? r.work_id, 'WRK-UNKNOWN');
   const title = asStr(r.title, id);
-  const rawState = asStr(r.state ?? r.status, 'UNKNOWN');
+  const rawState = asStr(r.rawState ?? r.raw_state ?? r.state ?? r.status, 'UNKNOWN');
   const state = mapCanonicalWorkState(rawState);
   const needsRon = asBool(r.needsRon ?? r.needs_ron, false);
   const priority = normalizePriority(r.priority);
@@ -322,12 +322,14 @@ export function normalizeLiveWork(
   const workflowId = asStr(r.workflowId ?? r.workflow_id, 'UNASSIGNED');
   const evidenceLevel = normalizeEvidenceLevel(r.evidenceLevel ?? r.evidence_level);
   const updatedAt = asStr(r.updatedAt ?? r.updated_at, fallbackIso);
+  const rawBrief = r.executiveBrief && typeof r.executiveBrief === 'object' ? (r.executiveBrief as WorkItem['executiveBrief']) : null;
 
   return {
     id,
     title,
-    mission: asStr(r.mission, title),
-    domain: asStr(r.domain, workflowId),
+    executiveBrief: rawBrief,
+    mission: asStr(r.mission, rawBrief?.phenomenon || title),
+    domain: asStr(r.domain, rawBrief?.categoryLabel || workflowId),
     state,
     rawState,
     needsRon,
@@ -337,25 +339,16 @@ export function normalizeLiveWork(
     verifierId,
     workflowId,
     blockIds: Array.isArray(r.blockIds) ? r.blockIds.map((b) => asStr(b)).filter(Boolean) : [],
-    expected: asStr(r.expected, `Hoàn tất và kiểm định chéo GP-07 cho "${title}".`),
-    actual: asStr(r.actual, `Trạng thái hiện tại (Current State): ${rawState} · Mức bằng chứng ${evidenceLevel}.`),
-    blocker: asStr(r.blocker) || (needsRon ? 'Chờ phê duyệt chủ quyền Ron (T4)' : null),
+    expected: asStr(r.expected, rawBrief?.phenomenon || `Xử lý và kiểm chứng kết quả cho "${title}".`),
+    actual: asStr(r.actual, rawBrief?.deliveredSummary || `Trạng thái: ${rawBrief?.statusHuman || rawState}.`),
+    blocker: asStr(r.blocker) || rawBrief?.keyPoint || null,
     dependencies: Array.isArray(r.dependencies) ? r.dependencies.map((d) => asStr(d)).filter(Boolean) : [],
     checkpoint: asStr(r.checkpoint, `${rawState} · ${evidenceLevel}`),
-    evidenceRefs: Array.isArray(r.evidenceRefs)
-      ? r.evidenceRefs.map((e) => asStr(e)).filter(Boolean)
-      : [`AIOS.db::work_register/${id}`],
+    evidenceRefs: Array.isArray(r.evidenceRefs) ? r.evidenceRefs.map((e) => asStr(e)).filter(Boolean) : [`AIOS.db::work_register/${id}`],
     evidenceLevel,
     authorityCeiling: asStr(r.authorityCeiling, needsRon ? 'T4 Sovereign' : 'T2 Exec'),
     updatedAt,
-    nextAction: asStr(
-      r.nextAction,
-      needsRon
-        ? 'Trình Ron phê duyệt T4'
-        : state === 'VERIFIED'
-          ? 'Sẵn sàng nghiệm thu'
-          : 'Theo dõi thực thi trên AIOS.db'
-    ),
+    nextAction: asStr(r.nextAction, rawBrief?.recommendedAction || (state === 'VERIFIED' ? 'Sẵn sàng nghiệm thu chốt sổ' : needsRon ? 'Rà soát nút thắt và quyết định hướng xử lý' : 'Theo dõi thực thi trên AIOS.db')),
     provenance: {
       sourceLabel: 'AIOS.db (LIVE)',
       sourceUrlOrPath: `${sourceUrl}/api/v2/aios-adapter/works`,
@@ -625,7 +618,7 @@ export function normalizeLiveService(raw: unknown): RuntimeService {
     id: asStr(r.id, `SRV-${port}`),
     name,
     port,
-    role: asStr(r.role, 'AIOS Live Runtime Node'),
+    role: asStr(r.role, 'AIOS Service Node'),
     url: asStr(r.url, port > 0 ? `http://127.0.0.1:${port}` : 'AIOS.db'),
     listening: typeof r.listening === 'boolean' ? r.listening : null,
     httpStatus: asNullableNum(r.httpStatus ?? r.http_status),
@@ -1004,9 +997,17 @@ export function buildLiveControlCenterSnapshot(
     }));
 
   const totalWorks = asNum(ovCounts.totalWorks, works.length);
+  const rawUpper = (w: WorkItem) => (w.rawState ?? w.state ?? '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+  const pending = asNum(ovCounts.pending, works.filter((w) => ['PENDING', 'DEMAND', 'READY', 'BACKLOG', 'QUEUED'].includes(rawUpper(w))).length);
+  const inProcess = asNum(ovCounts.inProcess, works.filter((w) => ['IN_PROCESS', 'IN_PROGRESS', 'RUNNING', 'WORKING'].includes(rawUpper(w))).length);
+  const hold = asNum(ovCounts.hold, works.filter((w) => ['HOLD', 'HOLD_PENDING', 'ON_HOLD', 'REWORK'].includes(rawUpper(w))).length);
+  const blocked = asNum(ovCounts.blocked, works.filter((w) => ['BLOCKED', 'FAIL_CLOSED', 'REJECTED'].includes(rawUpper(w))).length);
   const done = asNum(ovCounts.done, works.filter((w) => w.state === 'DONE').length);
   const verified = asNum(ovCounts.verified, works.filter((w) => w.state === 'VERIFIED').length);
   const accepted = asNum(ovCounts.accepted, works.filter((w) => w.state === 'ACCEPTED').length);
+  const cancelled = asNum(ovCounts.cancelled, works.filter((w) => ['CANCELLED', 'SUPERSEDED'].includes(rawUpper(w))).length);
+  const staleOver24h = asNum(ovCounts.staleOver24h, 0);
+  const autoBindCount = asNum(ovCounts.autoBindCount, works.filter((w) => w.title.startsWith('MCP Auto-Bind')).length);
   const holdPending = asNum(ovCounts.holdPending, works.filter((w) => w.state === 'HOLD_PENDING').length);
   const needsRon = asNum(ovCounts.needsRon, decisions.filter((d) => d.priority === 'P0').length);
   const openVerifierQueue = asNum(ovCounts.openVerifierQueue, 0);
@@ -1019,9 +1020,16 @@ export function buildLiveControlCenterSnapshot(
 
   const counts: ControlCenterCounts = {
     totalWorks,
+    pending,
+    inProcess,
+    hold,
+    blocked,
     done,
     verified,
     accepted,
+    cancelled,
+    staleOver24h,
+    autoBindCount,
     holdPending,
     needsRon,
     openVerifierQueue,

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Database, Plug, Upload, X } from 'lucide-react';
 import { useControlCenter } from '../../state/ControlCenterContext';
 
@@ -17,8 +17,10 @@ export const SnapshotImportModal: React.FC = () => {
     snapshot.meta.dataMode === 'CONNECTED' ? 'CONNECTED' : 'DEMO'
   );
   const [jsonInput, setJsonInput] = useState('');
-  const [endpointUrl, setEndpointUrl] = useState(snapshot.meta.connectedBaseUrl || 'http://127.0.0.1:8814');
+  const [endpointUrl, setEndpointUrl] = useState(snapshot.meta.connectedBaseUrl || 'http://127.0.0.1:8001');
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'error'; message: string } | null>(null);
+
+  useEffect(() => { if (!importModalOpen) return; const onK = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setImportModalOpen(false); } }; window.addEventListener('keydown', onK, true); return () => window.removeEventListener('keydown', onK, true); }, [importModalOpen, setImportModalOpen]);
 
   if (!importModalOpen) return null;
 
@@ -98,7 +100,7 @@ export const SnapshotImportModal: React.FC = () => {
           {[
             { id: 'DEMO' as const, label: '1. Demo Fixture (Audited)' },
             { id: 'IMPORT' as const, label: '2. Nhập JSON Snapshot' },
-            { id: 'CONNECTED' as const, label: '3. Connected Mode (:8814)' },
+            { id: 'CONNECTED' as const, label: '3. Connected Mode (:8001)' },
           ].map((t) => (
             <button
               key={t.id}
@@ -127,7 +129,7 @@ export const SnapshotImportModal: React.FC = () => {
               <span>Giới hạn môi trường trình duyệt (Không giả lập nguồn sống)</span>
             </div>
             <p className="text-[var(--text-secondary)] leading-relaxed">
-              Môi trường Google AI Studio không truy cập được các cổng localhost (8001, 5174, 8814, 8798, 8788) hoặc thư mục Google Drive riêng tư. Khi chạy trực tiếp tại máy <span className="font-mono-tech">RON-LOCAL-NODE</span>, chuyển sang <strong>Connected Mode</strong> hoặc nhập tệp <span className="font-mono-tech">/report.json</span> / <span className="font-mono-tech">PHYSICAL_AUDIT.json</span>.
+              Môi trường Google AI Studio không truy cập được các cổng localhost (8001, 8791, 3000, 5174, 8798) hoặc thư mục Google Drive riêng tư. Khi chạy trực tiếp tại máy <span className="font-mono-tech">RON-LOCAL-NODE</span>, chuyển sang <strong>Connected Mode</strong> hoặc nhập tệp <span className="font-mono-tech">/report.json</span> / <span className="font-mono-tech">PHYSICAL_AUDIT.json</span>.
             </p>
           </div>
 
@@ -157,7 +159,7 @@ export const SnapshotImportModal: React.FC = () => {
           {tab === 'IMPORT' && (
             <div className="space-y-3">
               <p className="text-[13px] text-[var(--text-secondary)]">
-                Chọn tệp <span className="font-mono-tech">report.json</span> từ sandbox 8814 hoặc <span className="font-mono-tech">PHYSICAL_AUDIT.json</span> từ máy cục bộ để nạp dữ liệu thực vào giao diện (hoàn toàn xử lý trên trình duyệt, không gửi dữ liệu ra ngoài).
+                Chọn tệp <span className="font-mono-tech">report.json</span> từ Bridge 8001 hoặc <span className="font-mono-tech">PHYSICAL_AUDIT.json</span> từ máy cục bộ để nạp dữ liệu thực vào giao diện (hoàn toàn xử lý trên trình duyệt, không gửi dữ liệu ra ngoài).
               </p>
               <label className="flex items-center justify-center gap-2 px-4 py-3 border border-dashed border-[var(--border-strong)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-elevated)] cursor-pointer text-[13px] font-medium text-[var(--text-primary)]">
                 <Upload className="w-4 h-4 text-[var(--accent-orange)]" />
@@ -192,7 +194,7 @@ export const SnapshotImportModal: React.FC = () => {
           {tab === 'CONNECTED' && (
             <div className="space-y-3">
               <p className="text-[13px] text-[var(--text-secondary)] leading-relaxed">
-                Kết nối đọc-chỉ tới endpoint Sandbox 8814 hiện hữu (<span className="font-mono-tech">GET /report.json</span>). Không gọi các endpoint mutation (<span className="font-mono-tech">POST</span>) khi chưa xác thực contract và authority. Nếu kết nối thất bại, hệ thống giữ nguyên snapshot cũ và gắn nhãn <strong>STALE</strong>.
+                Kết nối đọc-chỉ tới endpoint Bridge 8001 hiện hữu (<span className="font-mono-tech">GET /report.json</span>). Không gọi các endpoint mutation (<span className="font-mono-tech">POST</span>) khi chưa xác thực contract và authority. Nếu kết nối thất bại, hệ thống giữ nguyên snapshot cũ và gắn nhãn <strong>STALE</strong>.
               </p>
               <div>
                 <label htmlFor="connected-base-url" className="block text-[12px] font-mono-tech text-[var(--text-muted)] mb-1">

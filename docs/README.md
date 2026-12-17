@@ -1,20 +1,15 @@
-# RON-SHO System Control Center — Candidate v0.1
+# RON AIOS · 1-App 3-Domain Control Center (v3.0)
 
-**Trạng thái:** `CANDIDATE_ONLY` · **Human Acceptance:** `PENDING (Quyền nghiệm thu cuối cùng thuộc về Ron)`
-**Baseline tham chiếu:** `RS-DESIGN-0.4.1` (không ghi đè baseline cũ; chưa truy cập được thư mục Google Drive trong sandbox)
-**Git HEAD nguồn kiểm toán:** `60225319440cd734d618d390b85dcdd747f61791` (`RON-LOCAL-NODE`)
+**Thương hiệu:** `RON AIOS · MISSION-GOVERNED CAPABILITY OPERATING SYSTEM`
+**Trạng thái:** `VERIFIED_READY_FOR_RON_T4_ACCEPTANCE` (Quyền `ACCEPTED` thuộc duy nhất anh Ron)
 
-## 1. Tổng quan
-RON-SHO System Control Center là Human Operating Interface hợp nhất để nhận thức, quản lý, giám sát, kiểm định và điều phối toàn bộ nền tảng **RON AIOS** thông qua 11 phân khu chuyên biệt (`M01`–`M11`), bộ máy liên kết xuyên đối tượng (Shared Selection + Contextual Inspector + History) và lớp Data Adapter đọc-chỉ tách biệt hoàn toàn `DEMO MODE`, `IMPORTED JSON`, và `CONNECTED MODE (:8814)`.
-
-## 2. Phạm vi & Ranh giới trung thực
-- **Frontend Read-Only & Candidate**: Không tạo Block 11, không nhân bản `AIOS.db`, không tạo Supervisor song song và không gọi bất kỳ endpoint `POST` mutation nào khi chưa có xác thực contract & thẩm quyền server-side.
-- **Giới hạn môi trường Google AI Studio**: Không truy cập trực tiếp được localhost (`8001/5174/8814/8798/8788`) hoặc thư mục Drive riêng tư. Dữ liệu mặc định được gắn nhãn rõ **DEMO FIXTURE** dựng trực tiếp từ `PHYSICAL_AUDIT.json`, `WORKFLOW_CONTRACTS.json` và `Master Blueprint v0.1-candidate`.
-
-## 3. Khởi chạy nhanh
-```bash
-npm install
-npm run dev      # Dev server tại cổng 3000
-npm run build    # Xuất gói tĩnh dist/ sẵn sàng triển khai vào sandbox 8814
-npx tsx --test src/data/adapter.test.ts
-```
+## 1. Tổng quan Kiến trúc 1-App 3 Miền (`:3000`)
+1. **Miền 1 — System Management (`SYS-01..SYS-08` + `SC-03B` System Arsenal):**
+   - Giám sát điều hành, vòng đời Work, điều độ 8 góc nhìn, sổ tài sản B09, M16 Self-Health (tách bạch mẫu thật vs `MOCK_SIMULATED`, `NO_DATA` khi 0 mẫu thật, tách 3 trục Kết nối / Quyền / Kết quả), Live Trace SSE, Kiến trúc 10 Core Blocks, Automation Control UTF-8 và System Arsenal (`LIVE` / `STALE` / `QUERY_ERROR`).
+2. **Miền 2 — AI Workspace (3 Tab + Ghim linh hoạt lên Sidebar):**
+   - **Tab 1 · AI Communication:** Chat SSE đa hãng thật qua `/api/v1/workspace/*` (`1 AI`, `Hội đồng 3`, `Hội đồng 5`, `Đấu trường GP-07`, `Pipeline Chat`), chọn Ngành tự động, Orchestrator Auto (Quota Saver), chuyển Project & Nhánh Git, hủy lệnh `run_id`/`client_run_id`.
+   - **Tab 2 · Note:** Kết hợp `M18AiNotes` với Bản sắc & Trí nhớ 5 tầng (Soul/Memory) và 8 Mode & Khung Tư duy từ `:8791`.
+   - **Tab 3 · More:** 9 thẻ mở rộng có nút **Ghim (Pin)** đưa thẳng lên Sidebar trái Miền 2, lưu bền vững qua reload.
+3. **Miền 3 — Project & Assets (`MR-01`) + Unified Settings (`MR-02`):**
+   - Dự án sống + hộp **Chưa phân loại**, liên kết tài sản, phiên bản, biên lai GP-07, bài học rút ra và mở lại trực tiếp Work/Session xuyên miền.
+   - 1 lối vào Settings hợp nhất (22 mục, ưu tiên `Policy > Session > Project > User > Default`) tích hợp trang `DesignContractShowcase` v3.0.

@@ -34,7 +34,7 @@ const FMT_META: Record<ExportFmt, { label: string; ext: string; mime: string; fi
   obsidian: { label: 'Obsidian Canvas / Note (.md)', ext: '.md', mime: 'text/markdown;charset=utf-8', filename: 'chat_truth_obsidian.md' },
 };
 
-export const ChatTruthExportBar: React.FC = () => {
+export const ChatTruthExportBar: React.FC<{ mode?: 'all' | 'arch' | 'chat' }> = ({ mode = 'all' }) => {
   const [busyFmt, setBusyFmt] = useState<string | null>(null);
   const [modalFmt, setModalFmt] = useState<ExportFmt | null>(null);
   const [previewText, setPreviewText] = useState('');
@@ -100,7 +100,7 @@ export const ChatTruthExportBar: React.FC = () => {
   return (
     <div className="flex flex-col items-end gap-1.5">
       <div className="flex flex-wrap items-center gap-1.5">
-        <button
+        {(mode === 'all' || mode === 'arch') && (<button
           onClick={() => void handleExport('c4')}
           disabled={busyFmt !== null}
           className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 disabled:opacity-50 px-2.5 py-1.5 text-[11px] font-semibold text-cyan-200 transition"
@@ -108,7 +108,7 @@ export const ChatTruthExportBar: React.FC = () => {
         >
           <FileCode2 className="h-3.5 w-3.5" />
           {busyFmt === 'c4' ? 'Đang xuất...' : 'Xuất C4'}
-        </button>
+        </button>)}
         <button
           onClick={() => void handleExport('json')}
           disabled={busyFmt !== null}
@@ -118,7 +118,7 @@ export const ChatTruthExportBar: React.FC = () => {
           <FileJson className="h-3.5 w-3.5" />
           {busyFmt === 'json' ? 'Đang xuất...' : 'Xuất JSON'}
         </button>
-        <button
+        {(mode === 'all' || mode === 'chat') && (<button
           onClick={() => void handleExport('obsidian')}
           disabled={busyFmt !== null}
           className="inline-flex items-center gap-1 rounded-lg border border-violet-500/40 bg-violet-500/10 hover:bg-violet-500/20 disabled:opacity-50 px-2.5 py-1.5 text-[11px] font-semibold text-violet-200 transition"
@@ -126,8 +126,8 @@ export const ChatTruthExportBar: React.FC = () => {
         >
           <FileText className="h-3.5 w-3.5" />
           {busyFmt === 'obsidian' ? 'Đang xuất...' : 'Obsidian'}
-        </button>
-        <button
+        </button>)}
+        {(mode === 'all' || mode === 'arch') && (<button
           onClick={() => void handleSyncArchify()}
           disabled={busyFmt !== null}
           className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/45 bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-200 transition"
@@ -135,7 +135,7 @@ export const ChatTruthExportBar: React.FC = () => {
         >
           <Layers className="h-3.5 w-3.5" />
           {busyFmt === 'archify' ? 'Đang đồng bộ...' : 'Nối Archify'}
-        </button>
+        </button>)}
       </div>
 
       {errMsg && <div className="text-[11px] text-rose-300">Lỗi xuất: {errMsg}</div>}
@@ -147,8 +147,8 @@ export const ChatTruthExportBar: React.FC = () => {
 
       {modalFmt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="flex max-h-[85vh] w-full max-w-3xl flex-col rounded-xl border border-slate-700 bg-[#12141a] shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
+          <div className="flex max-h-[85vh] w-full max-w-3xl flex-col rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-4 py-3">
               <div>
                 <h3 className="text-sm font-bold text-white">Xuất dữ liệu · {FMT_META[modalFmt].label}</h3>
                 {targetRepos.length > 0 && (
@@ -158,7 +158,7 @@ export const ChatTruthExportBar: React.FC = () => {
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => void handleCopy()}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 px-2.5 py-1.5 text-xs text-slate-200"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-slate-800 hover:bg-slate-700 px-2.5 py-1.5 text-xs text-slate-200"
                 >
                   {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
                   {copied ? 'Đã chép' : 'Sao chép'}

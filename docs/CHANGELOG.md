@@ -1,14 +1,11 @@
-# CHANGELOG.md — RON-SHO System Control Center
+# CHANGELOG.md — RON AIOS 1-App 3-Domain Control Center
 
-## v0.1-candidate (2026-11-28) — Product Redesign & Full Frontend Implementation
-- **Trạng thái nghiệm thu**: `PENDING` (chờ Ron kiểm định & nghiệm thu). Không ghi đè baseline `RS-DESIGN-0.4.1`.
-- **Thiết kế lại toàn diện**:
-  - Chuẩn hóa hệ màu Swiss High-Contrast Obsidian (`#080A09` / `#101211` / `#F3EEDF` / `#FF790F` / `#164E3F` / `#87C9AB`) cùng chế độ Sáng Ivory Paper.
-  - Nâng sàn typography tiếng Việt với `Barlow Condensed`, `Plus Jakarta Sans`, `JetBrains Mono` (`tabular-nums`), loại bỏ hoàn toàn cỡ chữ 10–11px khó đọc.
-  - Triển khai Application Shell 5 vùng (Command Bar, Grouped Sidebar, Main Workspace + Breadcrumb + Back/Forward, Resizable/Drawer Contextual Inspector, Bottom Status Bar).
-  - Triển khai đầy đủ 11 phân khu chuyên biệt (`M01`–`M11`) có cá tính bố cục riêng, liên kết xuyên đối tượng và trung thực nguồn dữ liệu.
-  - Xây dựng Data Adapter đọc-chỉ tách biệt `DEMO`, `IMPORTED`, `CONNECTED`, giữ dữ liệu `STALE` khi lỗi refresh, không ép `UNKNOWN` thành `0`, không cộng 50 verifier queue vào tổng 170 Work.
-  - Xuất báo cáo thật (`HTML`, `CSV`, `JSON`, `PDF print A4`) và đánh dấu trung thực `NOT_IMPLEMENTED` cho `Excel`, `PowerPoint`, `Word`, `Voice Briefing`.
-- **Sai lệch / Giới hạn đã ghi nhận**:
-  - Không truy cập được localhost (`8001/5174/8814/8798/8788`) và thư mục Google Drive `RS-DESIGN-0.4.1` từ môi trường Google AI Studio.
-  - Toàn bộ nút mutation production bị khóa read-only theo nguyên tắc Fail-Closed.
+## v3.0.0 — Wave 4 Full Consolidation: 1-App 3-Domain Operational Readiness (2026-12-17)
+- **Pha 1 — Vá lỗi nền, Design Concept SSOT & 5 lỗi Hợp đồng v0.1:**
+  - Vá triệt để lỗi mất dấu tiếng Việt UTF-8 tại `SYS-08` (`runtime/ops/automation_control_snapshot.py` + `automationControlRoutes.ts` với `PYTHONUTF8=1`, `PYTHONIOENCODING=utf-8`).
+  - Nâng cấp `docs/DESIGN_TOKENS.json` lên `v3.0`, tạo `docs/FEATURE_TEST_CONTRACT.json` (13 ca `RONSHO_FEATURE_TEST_CONTRACT_V1`), `src/config/designContractSpec.ts` và `DesignContractShowcase.tsx` (`settings-panel-design-contract` bọc `DesignGatePanel`) gắn trực tiếp vào `Settings -> Appearance`.
+  - Vá 5 lỗi vận hành v0.1: tách mẫu thật vs `MOCK_SIMULATED` ở M16 (`NO_DATA · —` khi 0 mẫu thật, tách Kết nối / Quyền / Kết quả); bỏ nhãn `LIVE` cứng trên System Arsenal (`SC-03B` hỗ trợ `LIVE` / `STALE` kèm mốc đọc tốt cuối / `QUERY_ERROR` + khóa chạy thử); tách 4 nấc quyền nghiệm thu (cấm tự chốt `ACCEPTED`); đồng bộ 1 chuẩn `aios_adapter_contract.json` `v3.0`; xóa toàn bộ tham chiếu cổng sandbox cũ.
+- **Pha 2 — Hợp nhất trọn khối AI Workspace thật (3 Tab + Pin linh hoạt, 0% iframe):**
+  - Triển khai `SC-03B` (`M21SystemArsenal`) ở Miền 1 và khối 3 Tab ở Miền 2 (`Tab 1 · AI Communication` SSE đa hãng + Hội đồng 3/5 + GP-07 + Pipeline; `Tab 2 · Note` + Soul 5-Tầng + 8 Modes; `Tab 3 · More` 9 thẻ + cơ chế Ghim trực tiếp lên Sidebar lưu bền vững qua reload).
+- **Pha 3 — Miền 3 Project & Assets (`MR-01`) + Unified Settings (`MR-02`) + Hồ sơ Truyền thừa:**
+  - Bổ sung hộp **Chưa phân loại**, sổ liên kết tài sản & phiên bản, biên lai GP-07, bài học rút ra và mở lại trực tiếp Work/Session xuyên miền; hiển thị thứ tự ưu tiên Settings `Policy > Session > Project > User > Default`.

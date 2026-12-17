@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   Bot,
@@ -30,6 +30,11 @@ import {
   Zap,
 } from 'lucide-react';
 import { AiPlatformSettingsPanel } from './AiPlatformSettingsPanel';
+import { UnifiedSettings22View } from './UnifiedSettings22View';
+import { TailscaleRemotePanel } from './settings/TailscaleRemotePanel';
+import { OllamaLocalPanel } from './settings/OllamaLocalPanel';
+import { GitProjectsPanel } from './settings/GitProjectsPanel';
+import { DesignContractShowcase } from './settings/DesignContractShowcase';
 import { ShortcutTwoColumnGrid } from './AccessibilityShortcutsOverlay';
 import { useAuth } from '../../state/AuthContext';
 import {
@@ -236,7 +241,7 @@ export const SettingsWorkspace: React.FC = () => {
             id: 'integrations',
             label: t('settings.section.integrations'),
             icon: <Server className="w-4 h-4 shrink-0" />,
-            keywords: 'integrations endpoints localhost 8001 5174 5188 8798 8814 8809 ping tích hợp cổng',
+            keywords: 'integrations endpoints localhost 8001 5174 5188 8798 8791 3000 8809 ping tích hợp cổng',
           },
         ],
       },
@@ -256,6 +261,8 @@ export const SettingsWorkspace: React.FC = () => {
       }))
       .filter((g) => g.items.length > 0);
   }, [navGroups, query]);
+
+  useEffect(() => { if (!settingsOpen) return; const onK = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); closeSettings(); } }; window.addEventListener('keydown', onK, true); return () => window.removeEventListener('keydown', onK, true); }, [settingsOpen, closeSettings]);
 
   if (!settingsOpen) return null;
 
@@ -315,7 +322,7 @@ export const SettingsWorkspace: React.FC = () => {
       className="no-print fixed inset-0 z-50 flex items-stretch justify-center bg-black/75"
     >
       {/* Backdrop click to close on desktop */}
-      <div className="hidden md:block fixed inset-0" onClick={closeSettings} aria-hidden="true" />
+      <div className="fixed inset-0" onClick={closeSettings} aria-hidden="true" />
 
       {/* Full-height 2-column Settings Workspace Shell */}
       <div className="relative z-10 w-full md:max-w-[1140px] md:my-6 md:mx-4 bg-[var(--bg-canvas)] border border-[var(--border-strong)] flex flex-col md:flex-row overflow-hidden">
@@ -492,6 +499,14 @@ export const SettingsWorkspace: React.FC = () => {
           {/* Main Scrollable Settings Body */}
           <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
             <div className="max-w-3xl space-y-6">
+              <UnifiedSettings22View activeSection={settingsSection} onSelectSection={setSettingsSection} />
+              <div
+                data-testid="settings-scope-precedence"
+                className="p-2.5 border border-[var(--border-hairline)] bg-[var(--bg-surface)] flex flex-wrap items-center justify-between gap-2 font-mono-tech text-[10.5px]"
+              >
+                <span className="font-bold uppercase text-[var(--accent-kicker)]">MR-02 · Thứ tự ưu tiên cấu hình:</span>
+                <span className="text-[var(--text-primary)] font-semibold">Policy &gt; Session &gt; Project &gt; User &gt; Default</span>
+              </div>
               {/* SECTION 1: PROFILE & IDENTITY */}
               {settingsSection === 'profile' && (
                 <>
@@ -870,6 +885,7 @@ export const SettingsWorkspace: React.FC = () => {
                       </button>
                     </div>
                   </div>
+                  <GitProjectsPanel />
                 </>
               )}
 
@@ -1858,6 +1874,7 @@ export const SettingsWorkspace: React.FC = () => {
                       </div>
                     </div>
                   </div>
+                  <DesignContractShowcase />
                 </>
               )}
 
@@ -2127,6 +2144,7 @@ export const SettingsWorkspace: React.FC = () => {
                       );
                     })}
                   </div>
+                  <TailscaleRemotePanel />
                 </>
               )}
 
@@ -2211,7 +2229,10 @@ export const SettingsWorkspace: React.FC = () => {
 
               {/* SECTIONS 02–12: RON-SHO AI PLATFORM SETTINGS */}
               {settingsSection.startsWith('ai-') && (
-                <AiPlatformSettingsPanel section={settingsSection} onFlash={flash} />
+                <>
+                  <AiPlatformSettingsPanel section={settingsSection} onFlash={flash} />
+                  {settingsSection === 'ai-providers' && <OllamaLocalPanel />}
+                </>
               )}
             </div>
           </div>

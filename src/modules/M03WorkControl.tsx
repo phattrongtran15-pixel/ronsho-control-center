@@ -29,6 +29,7 @@ import { useAiosAdapter } from '../state/AiosAdapterContext';
 import { useSettings } from '../state/SettingsContext';
 import { SystemThreeBandPage } from '../components/system/SystemThreeBandPage';
 import { WorkIssuanceHandoffLedger } from '../components/system/WorkIssuanceHandoffLedger';
+import { WorkApprovalQueueTab } from '../components/system/WorkApprovalQueueTab';
 import {
   type ShiftBoardSummaryCounts,
   type WorkCommandKpiFilter,
@@ -38,6 +39,7 @@ import {
   DEMAND_ORIGIN_META,
   type DemandOriginKind,
 } from '../components/shell/InspectorPanel';
+import { callWorkBridge } from '../components/shell/WorkSovereignActionCard';
 import type { WorkItem } from '../types/controlCenter';
 
 function shortWorkId(id: string): string {
@@ -122,11 +124,13 @@ export const M03WorkControl: React.FC = () => {
   const [hideAutoBind, setHideAutoBind] = useState<boolean>(false);
   const [copiedWorkId, setCopiedWorkId] = useState<string | null>(null);
   const [hideCancelled, setHideCancelled] = useState<boolean>(settings.defaultHideCancelled);
+  const [dedupGp07, setDedupGp07] = useState<boolean>(true);
   const [vizMode, setVizMode] = useState<'LIFECYCLE' | 'PRIORITY' | 'OWNER' | 'TREND_AGING'>(
     settings.defaultVizMode
   );
   const [actionTab, setActionTab] = useState<'APPROVAL' | 'BOTTLENECK'>('APPROVAL');
   const [detailTab, setDetailTab] = useState<'COMMAND_5TABS' | 'GP07'>('COMMAND_5TABS');
+  const [unifiedTab, setUnifiedTab] = useState<'APPROVAL' | 'GP07'>('APPROVAL');
   const [shiftSummary, setShiftSummary] = useState<ShiftBoardSummaryCounts | null>(null);
   const [shiftKpiFilter, setShiftKpiFilter] = useState<WorkCommandKpiFilter | null>(null);
   const [shiftRefreshNonce, setShiftRefreshNonce] = useState<number>(0);
@@ -250,20 +254,39 @@ export const M03WorkControl: React.FC = () => {
     [works, hideCancelled, priorityFilter]
   );
 
-  // Always show all 8 lifecycle stages (or 7 operational stages when hideCancelled is active), truthfully filtered by priorityFilter
+  const hasFullDbLifecycle =
+    priorityFilter === 'ALL' &&
+    snapshot.counts.inProcess !== undefined &&
+    snapshot.counts.hold !== undefined &&
+    snapshot.counts.blocked !== undefined;
+
+  // Always show all 8 lifecycle stages (or 7 operational stages when hideCancelled is active), using full-DB SQL counts when unfiltered
   const barChartData = useMemo(() => {
-    const filteredCounts: Record<WorkLifecycleStage, number> = {
-      PENDING: 0,
-      IN_PROCESS: 0,
-      HOLD: 0,
-      BLOCKED: 0,
-      DONE: 0,
-      VERIFIED: 0,
-      ACCEPTED: 0,
-      OTHER: 0,
-    };
-    for (const w of activeVizWorks) {
-      filteredCounts[resolveWorkStage(w)] += 1;
+    const filteredCounts: Record<WorkLifecycleStage, number> = hasFullDbLifecycle
+      ? {
+          PENDING: snapshot.counts.pending ?? 0,
+          IN_PROCESS: snapshot.counts.inProcess ?? 0,
+          HOLD: snapshot.counts.hold ?? 0,
+          BLOCKED: snapshot.counts.blocked ?? 0,
+          DONE: snapshot.counts.done ?? 0,
+          VERIFIED: snapshot.counts.verified ?? 0,
+          ACCEPTED: snapshot.counts.accepted ?? 0,
+          OTHER: snapshot.counts.cancelled ?? 0,
+        }
+      : {
+          PENDING: 0,
+          IN_PROCESS: 0,
+          HOLD: 0,
+          BLOCKED: 0,
+          DONE: 0,
+          VERIFIED: 0,
+          ACCEPTED: 0,
+          OTHER: 0,
+        };
+    if (!hasFullDbLifecycle) {
+      for (const w of activeVizWorks) {
+        filteredCounts[resolveWorkStage(w)] += 1;
+      }
     }
     return WORK_STAGES.filter((stage) => !hideCancelled || stage.key !== 'OTHER').map((stage) => ({
       key: stage.key,
@@ -272,7 +295,7 @@ export const M03WorkControl: React.FC = () => {
       count: filteredCounts[stage.key],
       color: stage.color,
     }));
-  }, [activeVizWorks, hideCancelled]);
+  }, [activeVizWorks, hideCancelled, hasFullDbLifecycle, snapshot.counts]);
 
   const totalObservedWorks = useMemo(
     () => barChartData.reduce((acc, item) => acc + item.count, 0),
@@ -487,6 +510,27 @@ export const M03WorkControl: React.FC = () => {
     return works.filter((w) => resolveWorkStage(w) === 'VERIFIED' && !receiptWorkIds.has(w.id));
   }, [works, verifications]);
 
+  const verifiedWorksPendingAccept = useMemo(
+    () => works.filter((w) => resolveWorkStage(w) === 'VERIFIED'),
+    [works]
+  );
+
+  const displayedVerifications = useMemo(() => {
+    if (!dedupGp07) return verifications.map((v) => ({ item: v, dupCount: 1 }));
+    const countByWork = new Map<string, number>();
+    for (const v of verifications) {
+      countByWork.set(v.workId, (countByWork.get(v.workId) ?? 0) + 1);
+    }
+    const seen = new Set<string>();
+    const out: Array<{ item: (typeof verifications)[number]; dupCount: number }> = [];
+    for (const v of verifications) {
+      if (seen.has(v.workId)) continue;
+      seen.add(v.workId);
+      out.push({ item: v, dupCount: countByWork.get(v.workId) ?? 1 });
+    }
+    return out;
+  }, [verifications, dedupGp07]);
+
   const copyWorkUuid = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -566,6 +610,15 @@ export const M03WorkControl: React.FC = () => {
     }
   };
 
+  const executeWorkDirectStatus = async (workId: string, target: 'ACCEPTED' | 'HOLD', label: string) => {
+    setBusyId(workId); setActionFeedback(null);
+    try {
+      const res = await callWorkBridge(`/works/${encodeURIComponent(workId)}/status`, 'PATCH', { target_status: target, sovereign_confirmed: true, note: `Ron ${label} trực tiếp tại SYS-02` });
+      if (res.ok) { setActionFeedback({ ok: true, text: `Đã ${label} cho ${shortWorkId(workId)} (${target}).` }); void refreshSnapshot(); }
+      else { setActionFeedback({ ok: false, text: res.error || `Không thể cập nhật ${shortWorkId(workId)}.` }); }
+    } finally { setBusyId(null); }
+  };
+
   const requestDecision = (id: string, verdict: 'ACCEPTED' | 'REJECTED') => {
     const needsConfirm =
       verdict === 'REJECTED' &&
@@ -577,21 +630,25 @@ export const M03WorkControl: React.FC = () => {
     }
   };
 
-  const pendingApprovalTotal = pendingApprovalDecisions.length;
+  const dbTotal = snapshot.counts.totalWorks ?? works.length;
+  const dbInProcess = snapshot.counts.inProcess ?? stats.counts.IN_PROCESS;
+  const dbDone = snapshot.counts.done ?? stats.counts.DONE;
+  const dbAccepted = snapshot.counts.accepted ?? stats.counts.ACCEPTED;
+  const dbHold = snapshot.counts.hold ?? snapshot.counts.holdPending ?? stats.counts.HOLD;
+  const dbBlocked = snapshot.counts.blocked ?? stats.counts.BLOCKED;
+  const dbVerified = snapshot.counts.verified ?? stats.counts.VERIFIED;
+  const dbStaleOver24h = snapshot.counts.staleOver24h ?? 0;
+
+  const pendingApprovalTotal = pendingApprovalDecisions.length + dbVerified;
   const bottleneckTotal = bottleneckDecisions.length + bottleneckWorks.length;
   const reviewTotal = pendingApprovalTotal + bottleneckTotal;
 
-  const dbTotal = snapshot.counts.totalWorks ?? works.length;
-  const dbAccepted = snapshot.counts.accepted ?? stats.counts.ACCEPTED;
-  const dbHold = snapshot.counts.holdPending ?? stats.counts.HOLD;
-  const dbVerified = snapshot.counts.verified ?? stats.counts.VERIFIED;
-
-  const cmdRunning = shiftSummary ? shiftSummary.inProcess : stats.counts.IN_PROCESS;
-  const cmdNeedsRon = shiftSummary ? shiftSummary.needsRon : pendingApprovalTotal;
-  const cmdWaitingVerify = shiftSummary ? shiftSummary.verify : stats.counts.DONE + dbVerified;
-  const cmdBlockedHold = shiftSummary ? shiftSummary.blockedHold : dbHold + stats.counts.BLOCKED;
-  const cmdStaleUnbound = shiftSummary ? shiftSummary.stale : 0;
-  const cmdTotal = shiftSummary ? shiftSummary.total : works.length;
+  const cmdRunning = dbInProcess;
+  const cmdNeedsRon = pendingApprovalTotal;
+  const cmdWaitingVerify = dbDone;
+  const cmdBlockedHold = dbHold + dbBlocked;
+  const cmdStaleUnbound = dbStaleOver24h > 0 ? dbStaleOver24h : (shiftSummary ? shiftSummary.stale : 0);
+  const cmdTotal = dbTotal;
 
   const handleSelectCommandKpi = (key: WorkCommandKpiFilter) => {
     setDetailTab('COMMAND_5TABS');
@@ -607,6 +664,9 @@ export const M03WorkControl: React.FC = () => {
     const text = isLight ? '#0f172a' : '#f4f4f5';
     const muted = isLight ? '#64748b' : '#a1a1aa';
     const accent = isLight ? '#2563eb' : '#f97316';
+    const esc = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const detailWorks = works.filter((w) => { const st = resolveWorkStage(w); return st === 'BLOCKED' || st === 'HOLD' || st === 'IN_PROCESS' || st === 'DONE' || st === 'VERIFIED'; }).slice(0, 25);
+    const detailWorkRows = detailWorks.map((w) => `<tr><td style="font-family:monospace;font-size:12px;">${esc(w.id.slice(0, 16))}</td><td>${esc(w.title)}</td><td><strong>${esc(w.rawState ?? w.state)}</strong></td><td>${esc(w.priority)}</td><td>${esc(w.ownerActorId)}</td><td>${esc(w.blocker ?? '—')}</td></tr>`).join('');
     const html = `<!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -663,6 +723,13 @@ export const M03WorkControl: React.FC = () => {
       </tbody>
     </table>
   </div>
+  <div class="section">
+    <h2>Chi Tiết Công Việc Trọng Tâm (Bị chặn / Tạm dừng / Đang chạy / Chờ kiểm định — ${detailWorks.length} mục)</h2>
+    <table>
+      <thead><tr><th>Work ID</th><th>Tiêu đề</th><th>Trạng thái</th><th>Ưu tiên</th><th>Phụ trách</th><th>Điểm nghẽn</th></tr></thead>
+      <tbody>${detailWorkRows || '<tr><td colspan=6>Không có công việc mở hoặc bị chặn.</td></tr>'}</tbody>
+    </table>
+  </div>
 </div>
 </body>
 </html>`;
@@ -689,160 +756,33 @@ export const M03WorkControl: React.FC = () => {
       title="Tổng quan Công việc"
       subtitle="Biểu đồ phân tích vòng đời công việc, hàng đợi phê duyệt ưu tiên và sổ kiểm định độc lập GP-07."
       headerActions={
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleExportCombinedReport}
-            className="h-8 px-2.5 sm:px-3 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 text-[var(--accent-primary)] hover:bg-[var(--accent-primary)]/20 text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Xuất báo cáo</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              void refreshSnapshot();
-              setShiftRefreshNonce((n) => n + 1);
-            }}
-            disabled={isRefreshing}
-            className="h-8 px-2.5 sm:px-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[12px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-            <span>Làm mới</span>
-          </button>
+        <div className="grid grid-cols-2 sm:flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+          <button type="button" data-compact-touch="true" onClick={handleExportCombinedReport} className="h-7 sm:h-8 px-2.5 sm:px-3 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 text-[var(--accent-primary)] hover:bg-[var(--accent-primary)]/20 text-[11.5px] sm:text-[12px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"><Download className="w-3.5 h-3.5" /><span>Xuất báo cáo</span></button>
+          <button type="button" data-compact-touch="true" onClick={() => { void refreshSnapshot(); setShiftRefreshNonce((n) => n + 1); }} disabled={isRefreshing} className="h-7 sm:h-8 px-2.5 sm:px-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[11.5px] sm:text-[12px] inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"><RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} /><span>Làm mới</span></button>
         </div>
       }
       kpis={[
-        {
-          label: 'Đang thực thi',
-          value: cmdRunning,
-          hint: `Tổng hệ thống: ${dbTotal} việc`,
-          active: shiftKpiFilter === 'IN_PROCESS',
-          onClick: () => handleSelectCommandKpi('IN_PROCESS'),
-        },
-        {
-          label: 'Chờ phê duyệt',
-          value: cmdNeedsRon,
-          tone: cmdNeedsRon > 0 || pendingApprovalTotal > 0 ? 'critical' : 'nominal',
-          hint: `${pendingApprovalTotal} chờ duyệt · Cần xử lý`,
-          active: shiftKpiFilter === 'NEEDS_RON',
-          onClick: () => {
-            setActionTab('APPROVAL');
-            handleSelectCommandKpi('NEEDS_RON');
-          },
-        },
-        {
-          label: 'Chờ kiểm định',
-          value: cmdWaitingVerify,
-          tone: 'warning',
-          hint: `${dbVerified} đã kiểm định GP-07`,
-          active: shiftKpiFilter === 'VERIFY',
-          onClick: () => handleSelectCommandKpi('VERIFY'),
-        },
-        {
-          label: 'Tạm dừng / Nghẽn',
-          value: cmdBlockedHold,
-          tone: cmdBlockedHold > 0 ? 'warning' : 'nominal',
-          hint: `${dbHold} tạm dừng · ${bottleneckTotal} điểm nghẽn`,
-          active: shiftKpiFilter === 'BLOCKED_HOLD',
-          onClick: () => {
-            setActionTab('BOTTLENECK');
-            handleSelectCommandKpi('BLOCKED_HOLD');
-          },
-        },
-        {
-          label: 'Quá hạn / Chưa giao',
-          value: cmdStaleUnbound,
-          tone: cmdStaleUnbound > 0 ? 'critical' : 'nominal',
-          hint: 'Quá 24 giờ · Chưa gán phiên',
-          active: shiftKpiFilter === 'STALE',
-          onClick: () => handleSelectCommandKpi('STALE'),
-        },
-        {
-          label: 'Đã hoàn thành',
-          value: dbAccepted,
-          tone: 'nominal',
-          hint: 'Đã nghiệm thu & xuất xưởng',
-          onClick: () => navigate('CMD_WORK'),
-        },
+        { label: 'Đang chạy', value: cmdRunning, tone: 'info', hint: `Toàn sổ: ${dbTotal} việc`, active: shiftKpiFilter === 'IN_PROCESS', onClick: () => handleSelectCommandKpi('IN_PROCESS') },
+        { label: 'Chờ duyệt', value: cmdNeedsRon, tone: cmdNeedsRon > 0 ? 'critical' : 'success', hint: `${pendingApprovalDecisions.length} yêu cầu · ${dbVerified} chờ chốt`, active: shiftKpiFilter === 'NEEDS_RON', onClick: () => { setActionTab('APPROVAL'); setUnifiedTab('APPROVAL'); handleSelectCommandKpi('NEEDS_RON'); } },
+        { label: 'Chờ kiểm định', value: cmdWaitingVerify, tone: cmdWaitingVerify > 0 ? 'warning' : 'success', hint: `${dbDone} đã làm · ${dbVerified} đã đạt`, active: shiftKpiFilter === 'VERIFY', onClick: () => handleSelectCommandKpi('VERIFY') },
+        { label: 'Tạm dừng', value: cmdBlockedHold, tone: cmdBlockedHold > 0 ? 'warning' : 'success', hint: `${dbHold} tạm hoãn · ${dbBlocked} bị chặn`, active: shiftKpiFilter === 'BLOCKED_HOLD', onClick: () => { setActionTab('BOTTLENECK'); handleSelectCommandKpi('BLOCKED_HOLD'); } },
+        { label: 'Quá hạn >24h', value: cmdStaleUnbound, tone: cmdStaleUnbound > 0 ? 'critical' : 'success', hint: 'Việc mở quá 24 giờ', active: shiftKpiFilter === 'STALE', onClick: () => handleSelectCommandKpi('STALE') },
+        { label: 'Nghiệm thu', value: dbAccepted, tone: 'success', hint: 'Đã chốt & hoàn tất', onClick: () => navigate('CMD_WORK') },
       ]}
       radarChart={
         <div className="space-y-2.5">
-          {/* Compact 1-row Fixed Toolbar — Single-Responsibility Controls & Reserved Reset Slot (Zero Layout Shift) */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--text-muted)]">
-                <span className="hidden sm:inline">Biểu đồ:</span>
-                <select
-                  aria-label="Chọn chế độ biểu đồ"
-                  value={vizMode}
-                  onChange={(e) =>
-                    setVizMode(e.target.value as 'LIFECYCLE' | 'PRIORITY' | 'OWNER' | 'TREND_AGING')
-                  }
-                  className="h-7 px-2.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[12px] font-medium text-[var(--text-primary)] cursor-pointer focus:outline-none focus:border-[var(--accent-primary)]"
-                >
-                  <option value="LIFECYCLE">Chặng (Lifecycle)</option>
-                  <option value="PRIORITY">Ưu tiên (P0/P1/P2)</option>
-                  <option value="OWNER">Tác nhân AI (Owner)</option>
-                  <option value="TREND_AGING">Xu hướng & Tuổi kẹt</option>
-                </select>
-              </label>
-
-              <label className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--text-muted)]">
-                <span className="hidden sm:inline">Ưu tiên:</span>
-                <select
-                  aria-label="Lọc theo mức ưu tiên"
-                  value={priorityFilter}
-                  onChange={(e) =>
-                    setPriorityFilter(e.target.value as 'ALL' | 'P0' | 'P1' | 'P2')
-                  }
-                  className={`h-7 px-2.5 rounded-md border text-[12px] font-medium cursor-pointer focus:outline-none focus:border-[var(--accent-primary)] ${
-                    priorityFilter !== 'ALL'
-                      ? 'border-[var(--accent-primary)]/60 bg-[var(--accent-primary)]/10 text-[var(--accent-kicker)]'
-                      : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]'
-                  }`}
-                >
-                  <option value="ALL">Tất cả mức</option>
-                  <option value="P0">Chỉ P0</option>
-                  <option value="P1">Chỉ P1</option>
-                  <option value="P2">Chỉ P2</option>
-                </select>
-              </label>
+          {(() => { const activeFilterCnt = (stageFilter !== 'ALL' ? 1 : 0) + (priorityFilter !== 'ALL' ? 1 : 0) + (ownerFilter !== 'ALL' ? 1 : 0); return (
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2">
+            <div className="grid grid-cols-2 sm:flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+              <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] w-full sm:w-auto"><span className="hidden sm:inline">Biểu đồ:</span><select data-compact-touch="true" aria-label="Chọn chế độ biểu đồ" value={vizMode} onChange={(e) => setVizMode(e.target.value as 'LIFECYCLE' | 'PRIORITY' | 'OWNER' | 'TREND_AGING')} className="w-full sm:w-auto h-7 px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11px] sm:text-[12px] font-medium text-[var(--text-primary)] cursor-pointer"><option value="LIFECYCLE">Theo tiến độ</option><option value="PRIORITY">Theo ưu tiên</option><option value="OWNER">Theo nhân sự AI</option><option value="TREND_AGING">Xu hướng &amp; thời hạn</option></select></label>
+              <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] w-full sm:w-auto"><span className="hidden sm:inline">Ưu tiên:</span><select data-compact-touch="true" aria-label="Lọc theo mức ưu tiên" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value as 'ALL' | 'P0' | 'P1' | 'P2')} className={`w-full sm:w-auto h-7 px-2 rounded-md border text-[11px] sm:text-[12px] font-medium cursor-pointer ${priorityFilter !== 'ALL' ? 'border-[var(--accent-primary)]/60 bg-[var(--accent-primary)]/10 text-[var(--accent-kicker)]' : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]'}`}><option value="ALL">Ưu tiên: Tất cả</option><option value="P0">Ưu tiên: P0</option><option value="P1">Ưu tiên: P1</option><option value="P2">Ưu tiên: P2</option></select></label>
             </div>
-
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setHideCancelled((prev) => {
-                    const next = !prev;
-                    if (next && stageFilter === 'OTHER') setStageFilter('ALL');
-                    return next;
-                  });
-                }}
-                className={`h-7 px-2.5 rounded-md border text-[11.5px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
-                  hideCancelled
-                    ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/10 text-[var(--accent-kicker)]'
-                    : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {hideCancelled ? 'Đang ẩn Cancelled' : 'Ẩn Cancelled'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => resetAllFilters()}
-                disabled={stageFilter === 'ALL' && priorityFilter === 'ALL' && ownerFilter === 'ALL'}
-                className={`h-7 px-2.5 rounded-md border text-[11.5px] font-medium whitespace-nowrap transition-colors ${
-                  stageFilter !== 'ALL' || priorityFilter !== 'ALL' || ownerFilter !== 'ALL'
-                    ? 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]/60 cursor-pointer'
-                    : 'border-[var(--border-hairline)]/50 bg-[var(--bg-canvas)]/40 text-[var(--text-muted)] opacity-45 cursor-default'
-                }`}
-              >
-                Đặt lại
-              </button>
+            <div className="grid grid-cols-2 sm:flex items-center gap-1.5 w-full sm:w-auto">
+              <button type="button" data-compact-touch="true" onClick={() => { setHideCancelled((prev) => { const next = !prev; if (next && stageFilter === 'OTHER') setStageFilter('ALL'); return next; }); }} className={`h-7 px-2 rounded-md border text-[11px] font-medium whitespace-nowrap cursor-pointer text-center ${hideCancelled ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/10 text-[var(--accent-kicker)]' : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'}`}>{hideCancelled ? 'Đã hủy: Đang ẩn' : 'Đã hủy: Đang hiện'}</button>
+              <button type="button" data-compact-touch="true" onClick={() => resetAllFilters()} disabled={activeFilterCnt === 0} className={`h-7 px-2 rounded-md border text-[11px] font-medium whitespace-nowrap text-center transition-colors ${activeFilterCnt > 0 ? 'border-[var(--accent-primary)]/60 bg-[var(--accent-primary)]/15 text-[var(--accent-kicker)] cursor-pointer' : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-muted)] opacity-55 cursor-default'}`}>{activeFilterCnt > 0 ? `Xóa bộ lọc (${activeFilterCnt})` : 'Xóa bộ lọc'}</button>
             </div>
           </div>
+          ); })()}
 
           {/* MODE 1: LIFECYCLE (Bar with LabelList + Donut with Center Metric) */}
           {vizMode === 'LIFECYCLE' && (
@@ -964,7 +904,7 @@ export const M03WorkControl: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="w-full sm:flex-1 grid grid-cols-2 sm:grid-cols-1 gap-1">
+                  <div className="w-full sm:flex-1 grid grid-cols-2 sm:grid-cols-1 gap-x-2 gap-y-0.5">
                     {barChartData.map((item) => {
                       const pct =
                         totalObservedWorks > 0
@@ -976,10 +916,11 @@ export const M03WorkControl: React.FC = () => {
                         <button
                           key={item.key}
                           type="button"
+                          data-compact-touch="true"
                           onClick={() =>
                             setStageFilter((prev) => (prev === item.key ? 'ALL' : item.key))
                           }
-                          className={`w-full flex items-center justify-between gap-1.5 text-[11px] leading-tight px-2 py-1 sm:px-1.5 sm:py-0.5 rounded hover:bg-[var(--bg-hover)] cursor-pointer transition-all ${
+                          className={`w-full flex items-center justify-between gap-1 text-[10.5px] sm:text-[11px] leading-tight px-1.5 py-0.5 rounded hover:bg-[var(--bg-hover)] cursor-pointer transition-all ${
                             isSelected
                               ? 'bg-[var(--bg-hover)] ring-1 ring-[var(--accent-primary)]/60 font-semibold'
                               : isDimmed
@@ -994,7 +935,7 @@ export const M03WorkControl: React.FC = () => {
                             />
                             <span className="truncate text-[var(--text-primary)]">{item.name}</span>
                           </span>
-                          <span className="font-mono-tech tabular-nums text-[var(--text-secondary)] shrink-0">
+                          <span className="font-mono-tech tabular-nums text-[10px] sm:text-[11px] text-[var(--text-secondary)] shrink-0 whitespace-nowrap">
                             {item.count} ({pct}%)
                           </span>
                         </button>
@@ -1397,7 +1338,7 @@ export const M03WorkControl: React.FC = () => {
       belowRadarContent={<WorkIssuanceHandoffLedger />}
       reviewTitle="Action Required · Chờ Ron phê duyệt chủ quyền (P0)"
       reviewCount={pendingApprovalTotal}
-      hideReviewBand={pendingApprovalTotal === 0}
+      hideReviewBand={true}
       reviewEmptyText="Không có yêu cầu P0 nào đang chờ phê duyệt chủ quyền."
       reviewContent={
         <div className="space-y-3">
@@ -1518,9 +1459,9 @@ export const M03WorkControl: React.FC = () => {
           )}
 
           {actionTab === 'APPROVAL' ? (
-            pendingApprovalDecisions.length === 0 ? (
+            pendingApprovalDecisions.length === 0 && verifiedWorksPendingAccept.length === 0 ? (
               <div className="py-4 px-3 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[12.5px] text-[var(--text-secondary)]">
-                Không có mục P0 nào đang chờ phê duyệt chủ quyền.
+                Không có mục P0 hoặc việc VERIFIED nào đang chờ phê duyệt chủ quyền.
               </div>
             ) : (
               <div className="space-y-2">
@@ -1623,6 +1564,37 @@ export const M03WorkControl: React.FC = () => {
                     </div>
                   );
                 })}
+                {verifiedWorksPendingAccept.map((w) => (
+                  <div
+                    key={`vrf-acc-${w.id}`}
+                    className="rounded-lg border border-sky-500/35 bg-[var(--bg-canvas)] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono-tech text-[10.5px] font-bold text-sky-400">
+                          VERIFIED · CHỜ RON NGHIỆM THU
+                        </span>
+                        <span className="font-mono-tech text-[11px] text-[var(--text-muted)] truncate">
+                          {w.id}
+                        </span>
+                      </div>
+                      <div className="text-[13px] font-semibold text-[var(--text-primary)] truncate">
+                        {w.title}
+                      </div>
+                      <div className="text-[12px] text-[var(--text-secondary)] truncate">
+                        Builder: {w.ownerActorId} · Verifier: {w.verifierId || 'GP-07 PASS'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => selectEntity({ type: 'WORK', id: w.id }, true)}
+                      className="h-7 px-2.5 rounded-md border border-sky-500/40 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20 text-[11.5px] font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>Xem &amp; Chốt</span>
+                    </button>
+                  </div>
+                ))}
               </div>
             )
           ) : (
@@ -1762,23 +1734,21 @@ export const M03WorkControl: React.FC = () => {
           )}
         </div>
       }
-      detailTitle="Sổ Kiểm định Độc lập (GP-07)"
+      detailTitle="Phê duyệt Chủ quyền & Lịch sử Kiểm định (GP-07)"
       detailActions={
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => navigate('CMD_WORK')}
-            className="h-7 px-3 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] text-[11.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90 transition-opacity"
-          >
-            <span>Mở Điều độ 8 trạm (Chi tiết · {cmdTotal}) ↗</span>
-          </button>
-          <span className="px-2.5 py-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11.5px] font-semibold text-[var(--text-primary)]">
-            Sổ GP-07 ({verifications.length + verifiedWorksWithoutReceipt.length})
-          </span>
+          <div className="inline-flex rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5 text-[11.5px]">
+            <button type="button" data-compact-touch="true" onClick={() => setUnifiedTab('APPROVAL')} className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer ${unifiedTab === 'APPROVAL' ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}>Chờ Ron duyệt ({pendingApprovalTotal})</button>
+            <button type="button" data-compact-touch="true" onClick={() => setUnifiedTab('GP07')} className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer ${unifiedTab === 'GP07' ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-hairline)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}>Lịch sử GP-07 ({displayedVerifications.length + verifiedWorksWithoutReceipt.length})</button>
+          </div>
+          {unifiedTab === 'GP07' && (<button type="button" data-compact-touch="true" onClick={() => setDedupGp07((v) => !v)} className={`h-7 px-2.5 rounded-md border text-[11.5px] font-semibold cursor-pointer ${dedupGp07 ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/10 text-[var(--accent-kicker)]' : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'}`}>{dedupGp07 ? 'Gom theo Work' : 'Hiện tất cả'}</button>)}
+          <button type="button" data-compact-touch="true" onClick={() => navigate('CMD_WORK')} className="h-7 px-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-hover)] text-[11.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer"><span>Điều độ 8 trạm ↗</span></button>
         </div>
       }
       detailContent={
         <div className="flex-1 min-h-[360px] flex flex-col">
+          {actionFeedback && (<div className={`mb-2.5 rounded-lg px-3 py-2 text-[12px] border transition-opacity duration-1000 ${feedbackFading ? 'opacity-0' : 'opacity-100'} ${actionFeedback.ok ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300' : 'border-[var(--data-coral)]/40 bg-[var(--data-coral)]/10 text-[var(--data-coral)]'}`}>{actionFeedback.text}</div>)}
+          {unifiedTab === 'APPROVAL' ? (<WorkApprovalQueueTab pendingDecisions={pendingApprovalDecisions} verifiedWorks={verifiedWorksPendingAccept} busyId={busyId} onApproveDecision={(id) => void executeDecision(id, 'ACCEPTED')} onRejectDecision={(id) => requestDecision(id, 'REJECTED')} onWorkStatus={(wid, tg, lbl) => void executeWorkDirectStatus(wid, tg, lbl)} onInspect={(sel) => selectEntity(sel, true)} />) : (
           <div className="space-y-3 min-h-[320px]">
             {/* Reconcile Verified KPI vs Missing Independent GP-07 Receipts */}
             {verifications.length === 0 && verifiedWorksWithoutReceipt.length > 0 && (
@@ -1795,12 +1765,13 @@ export const M03WorkControl: React.FC = () => {
 
             {/* Mobile GP-07 Cards */}
             <div className="sm:hidden space-y-2 max-h-[480px] overflow-y-auto">
-              {verifications.map((v) => (
+              {displayedVerifications.map(({ item: v }) => (
                 <button
                   key={v.id}
                   type="button"
+                  data-compact-touch="true"
                   onClick={() => selectEntity({ type: 'WORK', id: v.workId }, true)}
-                  className="interactive-surface relative overflow-hidden w-full text-left rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 space-y-1.5 cursor-pointer"
+                  className="interactive-surface relative overflow-hidden w-full text-left rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 space-y-1 cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
@@ -1816,7 +1787,7 @@ export const M03WorkControl: React.FC = () => {
                     </span>
                   </div>
                   <div className="text-[11px] font-mono-tech text-[var(--text-secondary)]">
-                    Builder: {v.builderActor} → Verifier: {v.verifierActor}
+                    Phụ trách: {v.builderActor} · Trọng tài: {v.verifierActor}
                   </div>
                 </button>
               ))}
@@ -1842,8 +1813,8 @@ export const M03WorkControl: React.FC = () => {
               ))}
             </div>
 
-            {/* Desktop GP-07 Table: Exact Fixed Height & Sticky Header (Zero Jump!) */}
-            <div className="hidden sm:block h-[420px] overflow-y-auto overflow-x-auto rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/40">
+            {/* Desktop GP-07 Table: Exact Fixed Height & Sticky Header + Bottom FAB Clearance */}
+            <div className="hidden sm:block h-[420px] overflow-y-auto overflow-x-auto pb-20 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/40">
               <table className="w-full text-left border-collapse text-[12.5px]">
                 <thead className="sticky top-0 z-10 bg-[var(--bg-surface)] shadow-[0_1px_0_0_var(--border-hairline)]">
                   <tr className="text-[10.5px] font-mono-tech text-[var(--text-muted)] uppercase tracking-wider">
@@ -1852,6 +1823,7 @@ export const M03WorkControl: React.FC = () => {
                     <th className="py-2.5 pr-3 whitespace-nowrap">Verifier</th>
                     <th className="py-2.5 pr-3 whitespace-nowrap">Kiểm định chéo</th>
                     <th className="py-2.5 pr-3 whitespace-nowrap">Kết luận GP-07</th>
+                    <th className="py-2.5 pr-3 text-right whitespace-nowrap">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-hairline)]/70">
@@ -1863,14 +1835,21 @@ export const M03WorkControl: React.FC = () => {
                     </tr>
                   ) : (
                     <>
-                      {verifications.map((v) => (
+                      {displayedVerifications.map(({ item: v, dupCount }) => (
                         <tr
                           key={v.id}
                           onClick={() => selectEntity({ type: 'WORK', id: v.workId }, true)}
                           className="hover:bg-[var(--bg-hover)]/80 cursor-pointer transition-colors"
                         >
                           <td className="py-2 pl-3 pr-3 font-mono-tech text-[11px] text-[var(--accent-kicker)] whitespace-nowrap">
-                            <div>{shortWorkId(v.workId)}</div>
+                            <div className="flex items-center gap-1.5">
+                              <span>{shortWorkId(v.workId)}</span>
+                              {dupCount > 1 && (
+                                <span className="px-1 py-0.2 rounded bg-sky-500/15 text-sky-300 text-[9.5px] font-bold">
+                                  +{dupCount - 1}
+                                </span>
+                              )}
+                            </div>
                             <div className="text-[10px] text-[var(--text-muted)]">{v.id}</div>
                           </td>
                           <td className="py-2 pr-3 font-mono-tech text-[11px]">{v.builderActor}</td>
@@ -1881,6 +1860,7 @@ export const M03WorkControl: React.FC = () => {
                           <td className="py-2 pr-3 font-mono-tech text-[11px] font-semibold text-emerald-400">
                             {v.verdict}
                           </td>
+                          <td className="py-2 pr-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>{v.workState === 'ACCEPTED' ? (<span className="font-mono-tech text-[10px] text-emerald-400/80">Đã chốt</span>) : (<button type="button" disabled={busyId === v.workId} onClick={() => void executeWorkDirectStatus(v.workId, 'ACCEPTED', 'nghiệm thu chốt sổ')} className="h-6 px-2 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-semibold cursor-pointer disabled:opacity-50">Phê duyệt</button>)}</td>
                         </tr>
                       ))}
                       {verifiedWorksWithoutReceipt.map((w) => (
@@ -1906,6 +1886,7 @@ export const M03WorkControl: React.FC = () => {
                               VERIFIED · Chưa có biên lai
                             </span>
                           </td>
+                          <td className="py-2 pr-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}><button type="button" disabled={busyId === w.id} onClick={() => void executeWorkDirectStatus(w.id, 'ACCEPTED', 'nghiệm thu chốt sổ')} className="h-6 px-2 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-semibold cursor-pointer disabled:opacity-50">Phê duyệt</button></td>
                         </tr>
                       ))}
                     </>
@@ -1914,6 +1895,7 @@ export const M03WorkControl: React.FC = () => {
               </table>
             </div>
           </div>
+          )}
         </div>
       }
     />

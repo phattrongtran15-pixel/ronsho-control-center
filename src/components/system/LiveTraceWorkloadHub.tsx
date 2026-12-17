@@ -58,6 +58,7 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
   const [activeShiftFilter, setActiveShiftFilter] = useState<string>('ALL');
   const [audienceMode, setAudienceMode] = useState<'EXEC' | 'TECH'>('EXEC');
   const [seqMode, setSeqMode] = useState<'COMPRESSED' | 'FULL'>('COMPRESSED');
+  const [mobilePane, setMobilePane] = useState<'LIST' | 'DETAIL'>('LIST');
 
   const { bundles, globalTimeSpan } = useMemo(
     () => aggregateWorkBundles(items, workLookup),
@@ -95,18 +96,28 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
   }, [effectiveBundle, activeShiftFilter]);
 
   return (
-    <div data-testid="sys06-control-workload-hub" className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+    <div data-testid="sys06-control-workload-hub" className="flex-1 min-h-0 flex flex-col gap-2 lg:overflow-hidden">
       {reviewMode === 'WORK_SPLIT' && (
-        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5 overflow-hidden">
+        <>
+        <div className="lg:hidden grid grid-cols-2 gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 font-mono-tech text-[11px] font-bold">
+          <button type="button" data-compact-touch="true" onClick={() => setMobilePane('LIST')} className={`h-7 rounded-md cursor-pointer transition-colors ${mobilePane === 'LIST' ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]' : 'text-[var(--text-secondary)]'}`}>Danh sách Job ({bundles.length})</button>
+          <button type="button" data-compact-touch="true" onClick={() => setMobilePane('DETAIL')} className={`h-7 rounded-md cursor-pointer transition-colors ${mobilePane === 'DETAIL' ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]' : 'text-[var(--text-secondary)]'}`}>Chi tiết Job</button>
+        </div>
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5 lg:overflow-hidden">
+          <div className={`${mobilePane === 'LIST' ? 'flex' : 'hidden'} lg:flex lg:col-span-4 min-h-0 flex-col`}>
           <WorkloadMasterList
             bundles={bundles}
             selectedWorkId={effectiveBundle?.workId ?? null}
             onSelectWork={(wid) => {
               setActiveWorkKey(wid);
               setActiveShiftFilter('ALL');
+              setMobilePane('DETAIL');
             }}
           />
+          </div>
+          <div className={`${mobilePane === 'DETAIL' ? 'flex' : 'hidden'} lg:flex lg:col-span-8 min-h-0 flex-col`}>
           <WorkloadDetailPane
+            onBackToList={() => setMobilePane('LIST')}
             bundle={effectiveBundle}
             activeShiftFilter={activeShiftFilter}
             onChangeShiftFilter={setActiveShiftFilter}
@@ -121,7 +132,9 @@ export const LiveTraceWorkloadHub: React.FC<LiveTraceWorkloadHubProps> = ({
             onExportMd={(b) => exportWorkBlueprintMd(b, onFlash)}
             onExportJson={(b) => exportWorkJson(b, onFlash)}
           />
+          </div>
         </div>
+        </>
       )}
 
       {reviewMode === 'WORK_GANTT' && (

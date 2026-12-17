@@ -1,66 +1,30 @@
-# RON-SHO System Control Center — Verification & QA Evidence (`v0.1-candidate`)
+# EVIDENCE.md — RON AIOS 1-App 3-Domain Verification Ledger (v3.0)
 
-- **Artifact Role**: Candidate Verification Ledger (Frontend Redesign + Implementation)
-- **Version**: `0.1-candidate`
-- **Human Acceptance**: `PENDING (Ron — T4 Human Sovereign)`
-- **Verification Environment**: Google AI Studio Build Sandbox (Linux x64, Node.js, Vite 8, React 19, TypeScript, Headless Chromium via `playwright-cli`)
-- **Audit Reference Anchors**: `PHYSICAL_AUDIT.json`, `WORKFLOW_CONTRACTS.json`, `MASTER_CAPABILITY_FUNCTIONAL_BLUEPRINT.md` (Git HEAD `60225319440cd734d618d390b85dcdd747f61791`, Window `2026-11-28T12:31Z–12:34Z`)
+- **Work ID:** `WRK-01a2834e-0831-704a-84dd-225bf5a1e39d` (tiếp nối Chặng 1 `WRK-01a2801e-db23-7fda-a288-4926422fbf94` · `VRF-4E3F1067C7ED`)
+- **Version:** `3.0.0` (`RON AIOS · MISSION-GOVERNED CAPABILITY OPERATING SYSTEM`)
+- **Trạng thái Thẩm quyền:** AI Builder dừng ở `DONE` -> Kiểm định độc lập `CODEX_EXEC` (họ `OPENAI`, chế độ chỉ đọc) ghi biên lai `work_verifications` -> Chờ quyết định `ACCEPTED` duy nhất từ anh Ron (T4 Human Sovereign).
 
----
+## 1. Cổng Kỹ thuật & Ranh giới Cứng (Fail-Closed)
+- **Red-Zone Integrity:** `0` thay đổi trên `core/b01..b10`, `0` thay đổi trên `.agents/hooks.json`, giữ nguyên `products/ronsho_workspace/`.
+- **TypeScript & Build:** `tsc --noEmit` (`exit 0`), `vite build` (`exit 0`), `egm_a2a_bridge.py engineer-audit --target products/ronsho-control-center/src` (`PASS`).
+- **POL-SLOC-01 & Design Gate:** Toàn bộ các tệp tạo mới / tách mới đều `<= 300 SLOC`, `0% iframe`, `100%` CSS variables, `0` tham chiếu cổng sandbox cũ.
 
-## 1. Automated Pure-Logic Unit Tests (`node:test`)
+## 2. 13 Ca Hợp đồng Kiểm thử (`FEATURE_TEST_CONTRACT.json` · GP-04 Temp DB)
+- Báo cáo máy đọc: `runtime/tmp/qa_wave4_full_contract_report.json` (`13/13 PASS` trên Temp DB độc lập, không chạm `AIOS.db` thật khi test):
+  - `TC-01` Nguồn mô phỏng (`MOCK_SIMULATED` tách riêng, `healthy_count = 0`, `NO_DATA · —`)
+  - `TC-02` Mất nguồn Arsenal (`STALE` kèm mốc đọc tốt cuối / `QUERY_ERROR` + khóa nút chạy thử)
+  - `TC-03` Bridge còn công cụ lỗi (cô lập `TOOL_EXEC_ERROR` tại thẻ công cụ)
+  - `TC-04` Không AI (`NO_AI_AVAILABLE` trung thực)
+  - `TC-05` Cô lập lỗi (`ErrorBoundary` từng miền)
+  - `TC-06` Khóa ghi (`HTTP 423` Kill-Switch & `READ_ONLY_FALLBACK`)
+  - `TC-07` Giao lại (Cancel `run_id`/`client_run_id` & Retry)
+  - `TC-08` Hàng đợi (tách Verifier Queue, Deferred Queue, DLQ)
+  - `TC-09` Đổi phiên (chuyển phiên/nhánh không rò lịch sử, mở lại từ Miền 3 sang Miền 2)
+  - `TC-10` Thêm và gỡ module (Pin/Unpin từ `More` lên Sidebar Miền 2, bền vững sau reload)
+  - `TC-11` Settings và phục hồi (`Policy > Session > Project > User > Default` trên đủ 22 mục)
+  - `TC-12` Quyền nghiệm thu (`Executed` ≠ `Readback` ≠ `GP-07 VERIFIED` ≠ `Ron ACCEPTED`)
+  - `TC-13` Dấu vết xuyên miền (`WRK-*` ↔ `session_id` ↔ `VRF-*`)
 
-- **Command**: `npx --yes tsx --test src/data/adapter.test.ts`
-- **Result**: **PASS (7/7 tests)**
-- **Covered Invariants**:
-  1. `formatNullableMetric` preserves `null` / `undefined` / `""` as `"UNKNOWN"` (never silently coerces to `0`).
-  2. `computeWorkStateMatrix` maintains canonical sum `170` (`93 ACCEPTED + 54 DONE + 2 VERIFIED + 21 HOLD/PENDING`), keeps `50` Verifier Queue strictly separated, and never conflates `DONE`, `VERIFIED`, and `ACCEPTED`.
-  3. Core Block facade integrity distinguishes `MATCH_PREFIX` (4), `DRIFT` (4: `B03/B04/B07/B08`), and `NO_EXPLICIT_PREFIX_FOUND` (2: `B09/B10` — never labeled mismatch).
-  4. `normalizeExternalSnapshot` safely ingests partial external JSON snapshots without fabricating missing counters or overwriting provenance.
-  5. `searchSnapshot` resolves cross-domain queries across Works, Decisions, Blocks, Gaps, AI Sessions, Assets, and 24 Operational Workflows.
-  6. `resolveInspectorDetail` constructs `Expected vs Actual`, `Owner`, `Authority`, `Blocker`, `Evidence`, and cross-module navigation links.
-  7. `buildReportCsv`, `buildReportJson`, and `buildReportHtml` generate valid downloadable exports carrying provenance and candidate disclaimers.
-
----
-
-## 2. Static Type Check, Lint & Production Build
-
-- **TypeScript / ESLint (`lint_applet`)**: Executed after final code edits — **PASS (0 errors)**.
-- **Production Bundle (`compile_applet` / `vite build`)**: Executed after final code edits — **PASS (0 errors)**.
-
----
-
-## 3. Real Browser QA (Headless Chromium via `playwright-cli`)
-
-### Round 1 — Initial Layout & Interactive Audit (`1440x900`)
-- Verified initial render of `M01 Executive Command Overview` in Dark Mode (Obsidian `#080A09`) with zero console errors and zero horizontal overflow (`scrollWidth: 1440, innerWidth: 1440`).
-- **Defects Identified & Fixed in Round 1**:
-  1. **Duplicate Inspector DOM Mount**: `InspectorPanel.tsx` rendered both docked (`2xl:block`) and overlay (`2xl:hidden`) containers simultaneously, causing duplicate accessible nodes. Fixed via `window.matchMedia('(min-width: 1536px)')` so strictly one container renders per viewport class.
-  2. **Mother Flow Ribbon Clipping**: Stage `07 Execution` clipped on the right edge of the hero panel at `1440x900`. Fixed by switching the 12-stage ribbon to clean `flex-wrap` rows in `M01ExecutiveOverview.tsx`.
-  3. **Sidebar Vertical Density**: Modules `10` & `11` sat slightly below the `900px` viewport fold. Fixed by converting pinned favorites into a compact horizontal `GHIM NHANH` strip and tightening nav item padding in `SidebarNav.tsx`.
-  4. **One Next Action CTA Balance**: Aligned primary and secondary action buttons cleanly in `M01ExecutiveOverview.tsx`.
-
-### Round 2 — Cross-Module, Theme, Responsive & Defect Verification
-- **Viewports Verified**:
-  - Desktop `1440x900`: `scrollWidth === 1440` across all 11 modules (`M01`–`M11`).
-  - Wide Desktop `1920x1080`: `scrollWidth === 1920`; docked Inspector renders strictly `1` `CONTEXTUAL INSPECTOR` node.
-  - Mobile `390x844`: `scrollWidth === 390` (zero horizontal overflow).
-- **Functional Journeys Verified**:
-  - **Sovereign Thread (`M01` → `M02` → Inspector → Cross-link → History Back)**: Opening `DEC-001` rendered strictly `1` `CONTEXTUAL INSPECTOR` overlay drawer with `EXPECTED VS ACTUAL`, `AUTHORITY`, and evidence paths; clicking Inspector cross-link jumped modules while preserving history Back navigation.
-  - **Keyboard & Command Palette**: `Ctrl+K` opened global search modal; searching `B03` jumped cleanly to the matching entity; `Escape` closed Command Palette and overlay Inspector Drawer (defect found and fixed during Round 2: added `inspectorOpen` dismissal to global `Escape` listener in `ControlCenterContext.tsx`).
-  - **Theme Fidelity**: Toggled Dark Mode (Obsidian `#080A09`) ↔ Light Mode (Ivory Paper `#F3EEDF`) and verified contrast, typography, and zero `dark` class leakage.
-  - **All 11 Modules Sweep**: Mounted `M01` through `M11` sequentially; verified `M03` view switching (`Register` → `Kanban` → `Dependency`) and verified `M11 Reports Studio` honestly labels unimplemented binary/voice exports as `NOT_IMPLEMENTED`.
-  - **Mobile Header Polish**: Detected slight right-edge crowding of the theme icon on `390x844` in `r2-mobile.png`; fixed by hiding the redundant subtitle in `BrandLogo.tsx` and moving the Refresh button to `sm:`+ in `CommandBar.tsx`.
-- **Browser Console Errors**: `0` errors, `0` warnings.
-
----
-
-## 4. Explicit Limitations & Non-Verified Boundaries (Fail-Closed Honesty)
-
-The following items were **NOT** executed or verified inside the Google AI Studio sandbox and MUST NOT be claimed as verified:
-
-1. **Localhost Runtime Connectivity**: `http://127.0.0.1:8001` (Work Command Center), `5174` (Master Artifact Hub), `8814` (Control Center Sandbox), `8798` (Visual Lego Studio), and `8788` (Skill Gateway) are unreachable from the cloud sandbox. `CONNECTED` mode (`GET /report.json` + `STALE` fallback) is implemented in `src/data/adapter.ts` & `src/state/ControlCenterContext.tsx`, and must be tested locally by Ron against a running `:8814` service.
-2. **Frozen Design Baseline Drive Access**: Private Google Drive folders (`RS-DESIGN-0.4.1`, Design Office) could not be read from this environment. Visual design follows the prompt specification verbatim and is flagged `Baseline: RS-DESIGN-0.4.1 (Unverified in Sandbox)`.
-3. **Zero Backend Mutation / Zero Authority Bypass**: No `POST`/`PUT`/`DELETE` requests are issued anywhere in the UI. All governance actions (`ACCEPT`, `KILL_SWITCH`, `LOCK_RELEASE`, `Q0_UNLOCK`) remain read-only with explicit fail-closed authority gates.
-4. **No Live E2E Coverage Score**: `Global E2E Coverage` remains `NOT_SCORABLE` until Q0 is closed and isolated OW slices execute with real Work IDs and Actor Receipts.
-5. **Human Acceptance**: This build is strictly `v0.1-candidate`. It does **not** overwrite `RS-DESIGN-0.4.1` and awaits formal review and acceptance by Ron (`T4 Human Sovereign`).
+## 3. Smoke HTTP 5 Đầu mối & Playwright E2E Thật (`1440x900` & `390x844`)
+- Báo cáo E2E: `runtime/tmp/qa_wave4_full_playwright_report.json`.
+- Xác nhận Desktop (`1440x900`) và Mobile (`390x844`): đủ 3 Miền, `SYS-08` tiếng Việt có dấu chuẩn, `M16` tách mẫu thật/mô phỏng, `SC-03B` System Arsenal, Miền 2 đủ 3 Tab + Ghim từ `More` lên Sidebar bền vững sau `reload()`, Miền 3 Project & Assets + Hộp Chưa phân loại + biên lai GP-07, Settings `appearance` hiển thị `settings-panel-design-contract` + `settings-panel-design-gate` cùng `git`, `tailscale` QR, `ollama`, `0` console error, `0` page error, `0` tràn ngang.

@@ -25,7 +25,7 @@ export const TRANSLATIONS: Record<Locale, Record<string, string>> = {
     // Shell Breadcrumb & Mode Status
     'shell.demoBreadcrumb': 'Mẫu kiểm định · Không phải Local',
     'shell.importedBreadcrumb': 'Snapshot nhập thủ công',
-    'shell.connectedBreadcrumb': 'Đã nối Sandbox :8814',
+    'shell.connectedBreadcrumb': 'Đã nối Live Bridge :8001',
     'shell.readOnlyKillSwitch': 'Chỉ đọc · Khóa khẩn: Tắt',
     'shell.killSwitchOn': 'Khóa khẩn: Bật',
 
@@ -63,6 +63,10 @@ export const TRANSLATIONS: Record<Locale, Record<string, string>> = {
     'mod.M07_VERIFICATION.title': 'Tổng quan Công việc · Kiểm định GP-07',
     'mod.M08_ARCHITECTURE.short': 'Kiến trúc Hệ thống',
     'mod.M08_ARCHITECTURE.title': 'Kiến trúc Hệ thống · Khối lõi & Công cụ AI',
+    'mod.M20_AUTOMATION_CONTROL.short': 'Điều khiển Automation',
+    'mod.M20_AUTOMATION_CONTROL.title': 'Điều khiển Automation · 5 Lớp Kích Hoạt Sống',
+    'mod.M21_SYSTEM_ARSENAL.short': 'System Arsenal',
+    'mod.M21_SYSTEM_ARSENAL.title': 'System Arsenal · Công cụ, Kỹ năng & Vault',
     'mod.M09_ASSETS.short': 'Quản trị Tài sản',
     'mod.M09_ASSETS.title': 'Quản trị Tài sản · Danh mục Vận hành',
     'mod.M10_KNOWLEDGE.short': 'Quy trình & SOP',
@@ -242,7 +246,7 @@ export const TRANSLATIONS: Record<Locale, Record<string, string>> = {
     // Shell Breadcrumb & Mode Status
     'shell.demoBreadcrumb': 'Demo Fixture · Offline',
     'shell.importedBreadcrumb': 'Imported JSON Snapshot',
-    'shell.connectedBreadcrumb': 'Connected :8814',
+    'shell.connectedBreadcrumb': 'Connected Bridge :8001',
     'shell.readOnlyKillSwitch': 'Read-Only · Kill-Switch: Off',
     'shell.killSwitchOn': 'Kill-Switch: On',
 
@@ -280,6 +284,10 @@ export const TRANSLATIONS: Record<Locale, Record<string, string>> = {
     'mod.M07_VERIFICATION.title': 'Work Control · Command & Decisions',
     'mod.M08_ARCHITECTURE.short': 'Master Architecture',
     'mod.M08_ARCHITECTURE.title': 'Master Architecture · Gen-2',
+    'mod.M20_AUTOMATION_CONTROL.short': 'Automation Control',
+    'mod.M20_AUTOMATION_CONTROL.title': 'Automation Control · 5 Live Activation Layers',
+    'mod.M21_SYSTEM_ARSENAL.short': 'System Arsenal',
+    'mod.M21_SYSTEM_ARSENAL.title': 'System Arsenal · AI Tools, Skills & Vault',
     'mod.M09_ASSETS.short': 'Asset Control',
     'mod.M09_ASSETS.title': 'Asset Control · Runtime & Assets',
     'mod.M10_KNOWLEDGE.short': 'Workflows & SOPs',

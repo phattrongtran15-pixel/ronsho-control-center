@@ -288,9 +288,9 @@ export const LiveTraceDetailDrawer: React.FC<LiveTraceDetailDrawerProps> = ({
   const visibleCards = [zones.z1, zones.z2, zones.z3].filter(Boolean).length;
   const gridCols =
     visibleCards === 3
-      ? 'grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,1.55fr)]'
+      ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,1.55fr)]'
       : visibleCards === 2
-        ? 'grid-cols-1 lg:grid-cols-2'
+        ? 'grid-cols-1 md:grid-cols-2'
         : 'grid-cols-1';
 
   return (
@@ -497,7 +497,7 @@ export const LiveTraceDetailDrawer: React.FC<LiveTraceDetailDrawerProps> = ({
 
       {/* CARD 3: THÔNG TIN VẬN HÀNH & BẰNG CHỨNG */}
       {zones.z3 && (
-        <div className="rounded-lg border border-[var(--border-hairline)] border-t-2 border-t-emerald-500 bg-[var(--bg-surface)] p-3 flex flex-col gap-2 text-[11px] min-w-0">
+        <div className={`rounded-lg border border-[var(--border-hairline)] border-t-2 border-t-emerald-500 bg-[var(--bg-surface)] p-3 flex flex-col gap-2 text-[11px] min-w-0 ${visibleCards === 3 ? 'md:col-span-2 xl:col-span-1' : ''}`}>
           <div className="flex flex-wrap items-center justify-between gap-1.5 pb-1.5 border-b border-[var(--border-hairline)]">
             <span className="text-[10px] font-mono-tech font-bold uppercase tracking-wider text-emerald-400">
               3. Vận hành &amp; Bằng chứng

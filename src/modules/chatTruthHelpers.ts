@@ -3,10 +3,30 @@ export type SubTab = 'chessboard' | 'llm' | 'sessions' | 'truth' | 'dictionary' 
 export const fmtNum = (n: unknown) => Number(n || 0).toLocaleString('vi-VN');
 
 export function platformLabel(p: string): string {
-  if (p === 'gemini') return 'Gemini Web';
-  if (p === 'chatgpt') return 'ChatGPT';
-  if (p === 'ai_studio') return 'AI Studio';
-  return p || 'Khác';
+  const key = (p || '').trim().toLowerCase();
+  const labels: Record<string, string> = {
+    chatgpt: 'ChatGPT Web',
+    chatgpt_web: 'ChatGPT Web',
+    gemini: 'Gemini Web',
+    gemini_web: 'Gemini Web',
+    ai_studio: 'AI Studio',
+    antigravity: 'Antigravity IDE',
+    antigravity_exec: 'Antigravity IDE',
+    kilo_cli: 'Kilo CLI',
+    kilo: 'Kilo CLI',
+    goose_cli: 'Goose CLI',
+    goose: 'Goose CLI',
+    codex_cli: 'Codex CLI',
+    codex: 'Codex CLI',
+    claude_code: 'Claude Code',
+    claude: 'Claude Code',
+    opencode_cli: 'OpenCode CLI',
+    opencode: 'OpenCode CLI',
+    gemini_cli: 'Gemini CLI',
+    notion: 'Notion',
+    head_of_matrix: 'Head of Matrix',
+  };
+  return labels[key] || p || 'Khác';
 }
 
 export function parseModelMeta(rawModel: string): { known: boolean; name: string; reasoning: string | null } {
@@ -65,8 +85,8 @@ export function dominoBadge(kind: string): { cls: string; label: string; short: 
 }
 
 export const TAB_GUIDE: Record<SubTab, string> = {
-  chessboard: 'Bàn cờ Sự thật (Gen-4.0): 10 Core Blocks (B01-B10) + 6 Trụ cột, Kho Ý tưởng 4 cột và Sổ Phát ngôn & Mâu thuẫn.',
-  llm: 'Gen-3 LLM Semantic Interpreter: Doc va dien giai tung phien chat qua Tram Phu Free-Tier (0 quota chinh), trich xuat chu the ngu nghia va su co mo thuc te.',
+  chessboard: 'Bàn cờ Tri thức Chat: 10 Khối lõi + 6 Trụ cột, Kho Ý tưởng 4 cột (lọc nhiễu công cụ) và Sổ Phát ngôn & Mâu thuẫn. Mạch Source Code đã chuyển sang SYS-07; Bơm xung Mạch sống đã chuyển sang SYS-05.',
+  llm: 'Diễn giải Ngữ nghĩa LLM (Trạm Phụ Free-Tier · 0 quota chính): Đọc toàn bộ kho chat, tự gộp chủ thể trùng và tự khép sự cố đã hoàn tất.',
   sessions: 'Danh sách phiên chat gắn kèm ngày trao đổi, số ngày cách hiện tại, tin/lượt qua lại, model thực & Work ID liên kết từ SYS-02. Bấm vào dòng để mở cột chi tiết bên phải mà không mất nhịp trang chính.',
   truth: 'Hiện trạng Sự thật (Current State): Mỗi đối tượng chuẩn AAAA-NNNN chỉ hiện 1 dòng đại diện trạng thái đang hiệu lực hiện tại, độ hội tụ lưới, Work ID xử lý và số lần biến đổi. Bấm vào dòng để xem toàn bộ tiến hóa ở cột phải.',
   stream: 'Dòng sự kiện liên hoàn & Tương tác Domino: Gộp chuỗi Supply–Demand (Ai → Làm gì → Đối tượng → Trạng thái sau) và Ma trận Domino / Cánh bướm vào 1 không gian chung. Hỗ trợ chuyển đổi Bảng ↔ Thẻ bài ↔ Đồ thị Hội tụ Lưới.',

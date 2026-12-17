@@ -18,6 +18,8 @@ export type ModuleId =
   | 'M17_AI_STEWARD'
   | 'M18_AI_NOTES'
   | 'M19_CHAT_TRUTH'
+  | 'M20_AUTOMATION_CONTROL'
+  | 'M21_SYSTEM_ARSENAL'
   | 'CMD_WORK'
   | 'CMD_SESSIONS'
   | 'CMD_HEALTH'
@@ -96,9 +98,34 @@ export interface GapRecord {
   sourceRef: string;
 }
 
+export interface WorkExecutiveBrief {
+  workId: string;
+  problemTitle: string;
+  categoryCode: string;
+  categoryLabel: string;
+  importance: string;
+  urgency: string;
+  quadrant: string;
+  quadrantLabel: string;
+  quadrantDesc: string;
+  statusHuman: string;
+  phenomenon: string;
+  keyPoint: string;
+  deliveredSummary: string;
+  recommendedAction: string;
+  evidenceFiles: string[];
+  traceStats?: { totalSteps: number; okSteps: number; errSteps: number; cleanPct: number; touchedFilesCount: number };
+  handoffId?: string | null;
+  verificationId?: string | null;
+  verifierId?: string | null;
+  ageHours?: number;
+  isCustomized?: boolean;
+}
+
 export interface WorkItem {
   id: string;
   title: string;
+  executiveBrief?: WorkExecutiveBrief | null;
   mission: string;
   domain: string;
   state: CanonicalWorkState;
@@ -317,9 +344,16 @@ export interface KnowledgeDoc {
 
 export interface ControlCenterCounts {
   totalWorks: number;
+  pending?: number;
+  inProcess?: number;
+  hold?: number;
+  blocked?: number;
   done: number;
   verified: number;
   accepted: number;
+  cancelled?: number;
+  staleOver24h?: number;
+  autoBindCount?: number;
   holdPending: number;
   needsRon: number;
   openVerifierQueue: number;

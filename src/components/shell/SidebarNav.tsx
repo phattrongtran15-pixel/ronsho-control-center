@@ -251,6 +251,8 @@ export const SidebarNav: React.FC = () => {
         return hasDegradedService ? { text: 'DEG', critical: true } : { text: 'OK' };
       case 'M08_ARCHITECTURE':
         return { text: `${snapshot.blocks.length} Blk` };
+      case 'M20_AUTOMATION_CONTROL':
+        return { text: '5L' };
       case 'M10_KNOWLEDGE':
         return { text: `${snapshot.workflows.length} OW` };
       case 'M12_A2A_INSPECTOR':

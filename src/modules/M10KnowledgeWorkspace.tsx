@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { BarChart3, BookOpen, CheckCircle2, Download, FileCheck2, FolderPlus, Layers, Play, Workflow } from 'lucide-react';
+import { ArrowUpRight, BarChart3, BookOpen, CheckCircle2, Database, Download, FileCheck2, FolderPlus, Layers, Play, Workflow } from 'lucide-react';
 import { useControlCenter } from '../state/ControlCenterContext';
 import { useI18n } from '../i18n/I18nContext';
 import {
@@ -19,7 +19,6 @@ import {
   WorkspaceTabBar,
 } from '../components/editorial/EditorialKit';
 import { HashChip, StatusIndicator } from '../components/ui/Primitives';
-import { ExplorerReportsTab } from '../components/explorer/ExplorerReportsTab';
 
 const HANDOVER_FILES = [
   { file: 'docs/README.md', purposeVi: 'Tổng quan sản phẩm, phạm vi và hướng dẫn khởi động nhanh.', purposeEn: 'Product overview, scope, and quick-start guide.' },
@@ -30,12 +29,13 @@ const HANDOVER_FILES = [
   { file: 'docs/DATA_CONTRACT.json', purposeVi: 'Hợp đồng nguồn /report.json, /health, PHYSICAL_AUDIT và quy tắc UNKNOWN.', purposeEn: 'Data contracts for /report.json, /health, PHYSICAL_AUDIT, and UNKNOWN rules.' },
   { file: 'docs/RESPONSIVE_SPEC.json', purposeVi: 'Quy chuẩn kích thước 390–2560px, thu phóng 100–150% và tối ưu di động.', purposeEn: 'Responsive matrix from 390px mobile to 2560px ultrawide.' },
   { file: 'docs/EVIDENCE.md', purposeVi: 'Kết quả chạy unit test, biên dịch và kiểm chứng trình duyệt thực tế.', purposeEn: 'Unit test, build, and real-browser verification evidence.' },
-  { file: 'docs/RUNBOOK.md', purposeVi: 'Hướng dẫn chạy cục bộ, kết nối sandbox 8814, nâng cấp và rollback.', purposeEn: 'Local runbook, sandbox 8814 connection, upgrade, and rollback.' },
-  { file: 'docs/MANIFEST.json', purposeVi: 'Bảng kê phiên bản v0.1-candidate, đường dẫn tệp và SHA-256 thực đo.', purposeEn: 'v0.1-candidate artifact manifest with verified SHA-256 checksums.' },
+  { file: 'docs/RUNBOOK.md', purposeVi: 'Hướng dẫn chạy cục bộ, kết nối Bridge :8001, nâng cấp và rollback.', purposeEn: 'Local runbook, Bridge :8001 connection, upgrade, and rollback.' },
+  { file: 'docs/MANIFEST.json', purposeVi: 'Bảng kê phiên bản Gen-2, đường dẫn tệp và SHA-256 thực đo.', purposeEn: 'Gen-2 artifact manifest with verified SHA-256 checksums.' },
   { file: 'docs/CHANGELOG.md', purposeVi: 'Lịch sử thay đổi và danh mục sai lệch so với baseline tham chiếu.', purposeEn: 'Change log and deviation ledger vs reference baseline.' },
 ];
 
-type M10Tab = 'WORKFLOWS' | 'REPORTS_AUDIT' | 'DOCS' | 'HANDOVER' | 'ANALYTICS';
+type M10Tab = 'WORKFLOWS' | 'DOCS' | 'HANDOVER' | 'ANALYTICS';
+const isPrunedStubFlow = (w: { workflowState?: string; e2eThisAudit?: string; gap?: string }) => `${w.workflowState || ''} ${w.e2eThisAudit || ''} ${w.gap || ''}`.toUpperCase().includes('PRUNED');
 
 export const M10KnowledgeWorkspace: React.FC = () => {
   const { locale, t, bi } = useI18n();
@@ -44,7 +44,7 @@ export const M10KnowledgeWorkspace: React.FC = () => {
   const [selectedDocId, setSelectedDocId] = useState(snapshot.knowledgeDocs[0]?.id || '');
   const [docSearch, setDocSearch] = useState('');
   const [cycleFilter, setCycleFilter] = useState('ALL');
-  const [firstSliceOnly, setFirstSliceOnly] = useState(false);
+  const [showPrunedStubs, setShowPrunedStubs] = useState(false);
   const [sopRuns, setSopRuns] = useState<Record<string, { checkedAt: string; status: 'READY' | 'GATE_BLOCKED'; note: string }>>({});
 
   const handleRunSopCheck = (ow: (typeof snapshot.workflows)[number]) => {
@@ -96,8 +96,10 @@ export const M10KnowledgeWorkspace: React.FC = () => {
     [snapshot.workflows]
   );
 
-  const firstSliceCount = snapshot.workflows.filter((w) => w.inFirstSlice).length;
-  const p0OwCount = snapshot.workflows.filter((w) => w.priority === 'P0').length;
+  const activeWorkflows = useMemo(() => snapshot.workflows.filter((w) => !isPrunedStubFlow(w)), [snapshot.workflows]);
+  const prunedStubsCount = snapshot.workflows.length - activeWorkflows.length;
+  const firstSliceCount = activeWorkflows.filter((w) => w.inFirstSlice).length;
+  const p0OwCount = activeWorkflows.filter((w) => w.priority === 'P0').length;
 
   const filteredDocs = useMemo(() => {
     const q = docSearch.trim().toLowerCase();
@@ -112,15 +114,15 @@ export const M10KnowledgeWorkspace: React.FC = () => {
 
   const filteredWorkflows = useMemo(() => {
     const q = docSearch.trim().toLowerCase();
-    return snapshot.workflows.filter((ow) => {
+    const pool = showPrunedStubs ? snapshot.workflows : activeWorkflows;
+    return pool.filter((ow) => {
       if (cycleFilter !== 'ALL' && ow.macroCycle !== cycleFilter) return false;
-      if (firstSliceOnly && !ow.inFirstSlice) return false;
       if (q && !`${ow.workflowId} ${ow.name} ${ow.macroCycle} ${ow.gap} ${ow.responsibleRole}`.toLowerCase().includes(q)) {
         return false;
       }
       return true;
     });
-  }, [snapshot.workflows, cycleFilter, firstSliceOnly, docSearch]);
+  }, [snapshot.workflows, activeWorkflows, showPrunedStubs, cycleFilter, docSearch]);
 
   const handleExportCsv = () => {
     const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -160,58 +162,22 @@ export const M10KnowledgeWorkspace: React.FC = () => {
       <ReportMasthead
         title={t('mod.M10_KNOWLEDGE.title')}
         scope={bi(
-          '24 quy trình OW01–OW24 · Hiến chương · SOP & 11 hồ sơ bàn giao.',
-          '24 workflows OW01–OW24 · Charter · SOPs & 11 freeze docs.'
+          `${snapshot.workflows.length} quy trình sống · Hiến chương · SOP & ${HANDOVER_FILES.length} hồ sơ bàn giao.`,
+          `${snapshot.workflows.length} live workflows · Charter · SOPs & ${HANDOVER_FILES.length} handover docs.`
         )}
-        summaryText={`RON-SHO Knowledge & OW · 24 OWs (PROPOSED_24_NOT_ACCEPTED) · First Slice: ${firstSliceCount} OWs · P0 OWs: ${p0OwCount} · Freeze Docs: ${HANDOVER_FILES.length}`}
+        summaryText={`RON-SHO Knowledge & OW · ${snapshot.workflows.length} workflows (${snapshot.meta.dataMode}) · First Slice: ${firstSliceCount} OWs · P0 OWs: ${p0OwCount} · Freeze Docs: ${HANDOVER_FILES.length}`}
         primaryCta={{
           label: bi('Xuất báo cáo', 'Publish Report'),
           onClick: () => navigate('M11_REPORTS'),
         }}
       />
 
-      <CompactKpiStrip
-        items={[
-          {
-            id: 'total-ow',
-            label: bi('Quy trình OW', 'Workflows (OW)'),
-            value: snapshot.workflows.length,
-            sublabel: bi(`${cycles.length} chu kỳ · PROPOSED_24`, `${cycles.length} cycles · PROPOSED_24`),
-            tone: 'neutral',
-            onClick: () => {
-              setActiveTab('WORKFLOWS');
-              setCycleFilter('ALL');
-              setFirstSliceOnly(false);
-            },
-          },
-          {
-            id: 'first-slice',
-            label: 'First Slice E2E',
-            value: `${firstSliceCount} OW`,
-            sublabel: bi('8 OW lõi sau cổng Q0', '8 core OWs post-Q0'),
-            tone: 'accent',
-            onClick: () => {
-              setActiveTab('WORKFLOWS');
-              setFirstSliceOnly(true);
-            },
-          },
-          {
-            id: 'p0-ow',
-            label: bi('Hợp đồng P0', 'P0 Contracts'),
-            value: p0OwCount,
-            sublabel: bi('0 lượt E2E cô lập', '0 isolated E2E runs'),
-            tone: 'warn',
-          },
-          {
-            id: 'freeze-docs',
-            label: bi('Hồ sơ /docs', 'Freeze Docs'),
-            value: HANDOVER_FILES.length,
-            sublabel: bi('v0.1-candidate · Chờ T4', 'v0.1-candidate · Pending T4'),
-            tone: 'neutral',
-            onClick: () => setActiveTab('HANDOVER'),
-          },
-        ]}
-      />
+      <CompactKpiStrip items={[
+        { id: 'active-ow', label: bi('Quy trình hoạt động', 'Active Workflows'), value: activeWorkflows.length, sublabel: bi(`Ẩn ${prunedStubsCount} stub cũ · ${snapshot.meta.dataMode}`, `${prunedStubsCount} pruned stubs hidden`), tone: 'ok', onClick: () => { setActiveTab('WORKFLOWS'); setCycleFilter('ALL'); setShowPrunedStubs(false); } },
+        { id: 'charter-sops', label: bi('Hiến chương & SOP', 'Charter & SOPs'), value: snapshot.knowledgeDocs.length, sublabel: bi('Kho quy chuẩn đã lập chỉ mục', 'Indexed SOP & Charter docs'), tone: 'accent', onClick: () => setActiveTab('DOCS') },
+        { id: 'gp07-verified', label: bi('Kiểm định GP-07', 'GP-07 Verified'), value: snapshot.counts.verified, sublabel: bi(`${snapshot.counts.accepted} đã nghiệm thu T4`, `${snapshot.counts.accepted} T4 accepted`), tone: 'neutral', onClick: () => setActiveTab('ANALYTICS') },
+        { id: 'freeze-docs', label: bi('Hồ sơ Bàn giao (/docs)', 'Handover Docs'), value: HANDOVER_FILES.length, sublabel: bi('Bộ hồ sơ Gen-2 chuẩn hóa', 'Gen-2 standardized dossier'), tone: 'neutral', onClick: () => setActiveTab('HANDOVER') },
+      ]} />
 
       <section className="min-w-0">
         <WorkspaceTabBar
@@ -221,15 +187,9 @@ export const M10KnowledgeWorkspace: React.FC = () => {
           tabs={[
             {
               id: 'WORKFLOWS',
-              label: bi('24 Quy trình (OW01–24)', '24 Workflows (OW01–24)'),
+              label: bi(`Quy trình hoạt động (${activeWorkflows.length})`, `Active Workflows (${activeWorkflows.length})`),
               count: filteredWorkflows.length,
               icon: <Workflow className="w-3.5 h-3.5" />,
-            },
-            {
-              id: 'REPORTS_AUDIT',
-              label: bi('Kiểm kê Hồ sơ (1.006/1.008)', 'Reports Audit (1006/1008)'),
-              count: 1006,
-              icon: <FileCheck2 className="w-3.5 h-3.5" />,
             },
             {
               id: 'DOCS',
@@ -250,21 +210,21 @@ export const M10KnowledgeWorkspace: React.FC = () => {
             },
           ]}
           rightSlot={
-            <button
+            <div className="flex items-center gap-1.5">
+              <button type="button" onClick={() => navigate('M09_ASSETS')} className="h-8 px-2.5 rounded-[var(--ui-radius-xs)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--accent-primary)] text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer"><Database className="w-3.5 h-3.5 text-[var(--accent-kicker)]" /><span>{bi('Kho Tài sản → SYS-04', 'Assets → SYS-04')}</span><ArrowUpRight className="w-3 h-3" /></button>
+              <button
               type="button"
               onClick={handleExportCsv}
               className="h-8 px-2.5 rounded-[var(--ui-radius-xs)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>{bi('Xuất OW CSV', 'Export OW CSV')}</span>
+              <span>{bi('Xuất CSV', 'Export CSV')}</span>
             </button>
+            </div>
           }
         />
 
         <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-b-[var(--ui-radius)] overflow-hidden">
-          {/* TAB 0B: EXPLORER REPORTS AUDIT (1.006/1.008) */}
-          {activeTab === 'REPORTS_AUDIT' && <ExplorerReportsTab />}
-
           {/* TAB 1: 24 WORKFLOWS */}
           {activeTab === 'WORKFLOWS' && (
             <div>
@@ -280,7 +240,7 @@ export const M10KnowledgeWorkspace: React.FC = () => {
                         : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-hairline)]'
                     }`}
                   >
-                    {bi('6 chu kỳ (24)', 'All 6 cycles (24)')}
+                    {bi(`Tất cả (${showPrunedStubs ? snapshot.workflows.length : activeWorkflows.length})`, `All (${showPrunedStubs ? snapshot.workflows.length : activeWorkflows.length})`)}
                   </button>
                   {cycles.map((c) => (
                     <button
@@ -299,22 +259,12 @@ export const M10KnowledgeWorkspace: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setFirstSliceOnly((v) => !v)}
-                    className={`h-8 px-2.5 rounded-[var(--ui-radius-xs)] text-[12px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
-                      firstSliceOnly
-                        ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
-                        : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-hairline)]'
-                    }`}
-                  >
-                    {bi('Chỉ First Slice (8 OW)', 'First Slice only (8)')}
-                  </button>
+                  {prunedStubsCount > 0 && (<button type="button" onClick={() => setShowPrunedStubs((v) => !v)} className={`h-8 px-2.5 rounded-[var(--ui-radius-xs)] text-[12px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${showPrunedStubs ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]' : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-hairline)]'}`}>{showPrunedStubs ? bi(`Đang hiện +${prunedStubsCount} stub cũ`, `Showing +${prunedStubsCount} stubs`) : bi(`Hiện ${prunedStubsCount} stub cũ`, `Show ${prunedStubsCount} pruned`)}</button>)}
                   <input
                     type="text"
                     value={docSearch}
                     onChange={(e) => setDocSearch(e.target.value)}
-                    placeholder={bi('Tìm OW01–OW24, vai trò...', 'Search OW01–OW24, role...')}
+                    placeholder={bi('Tìm mã quy trình, vai trò...', 'Search OW01–OW24, role...')}
                     className="h-8 px-2.5 rounded-[var(--ui-radius-xs)] text-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-[var(--text-primary)] w-44 sm:w-52"
                   />
                 </div>
@@ -507,7 +457,7 @@ export const M10KnowledgeWorkspace: React.FC = () => {
           {activeTab === 'ANALYTICS' && (
             <div className="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
               <EditorialDonutCard
-                title={bi('Phân bổ 24 OW theo 6 chu kỳ vĩ mô', '24 OWs across 6 macro cycles')}
+                title={bi('Phân bổ quy trình sống theo chu kỳ', '24 OWs across 6 macro cycles')}
                 subtitle={bi('Phủ trọn vòng đời Mother Flow từ Nhu cầu đến Học hỏi & Tái sử dụng.', 'Spans the full Mother Flow lifecycle from Demand to Learning & Reuse.')}
                 centerValue={snapshot.workflows.length}
                 centerLabel="OWs"
@@ -523,7 +473,7 @@ export const M10KnowledgeWorkspace: React.FC = () => {
                 items={[
                   { id: 'ow-p0', label: bi('Hợp đồng mức P0 (Trọng yếu)', 'Priority P0 contracts'), value: p0OwCount, maxValue: snapshot.workflows.length, color: 'var(--data-coral)' },
                   { id: 'ow-slice1', label: bi('Thuộc First Slice E2E (8 OW)', 'First Slice E2E cohort (8 OWs)'), value: firstSliceCount, maxValue: snapshot.workflows.length, color: 'var(--accent-primary)' },
-                  { id: 'ow-e2e-done', label: bi('Đã chạy E2E cô lập trong kỳ', 'Isolated E2E runs this audit'), value: 0, maxValue: snapshot.workflows.length, color: 'var(--data-emerald)' },
+                  { id: 'ow-e2e-done', label: bi('Biên lai kiểm định GP-07', 'GP-07 verified receipts'), value: snapshot.counts.verified, maxValue: snapshot.workflows.length, color: 'var(--data-emerald)' },
                   { id: 'ow-docs', label: bi('Tài liệu SOP / Hiến chương lập chỉ mục', 'Indexed Charter / SOP documents'), value: snapshot.knowledgeDocs.length, maxValue: 10, color: 'var(--data-cyan)' },
                 ]}
               />
@@ -534,7 +484,7 @@ export const M10KnowledgeWorkspace: React.FC = () => {
 
       <OneNextActionStrip
         directive={bi(
-          'Phê duyệt danh mục 24 OW và kích hoạt bài chạy First Slice E2E (8 OW lõi) sau cổng Q0',
+          'Xuất báo cáo vận hành hoặc rà soát sổ 2,115 tài sản trên SYS-04',
           'Approve the 24-OW catalog and launch the First Slice E2E (8 core OWs) after Q0 clearance'
         )}
         detail={bi(
@@ -546,8 +496,8 @@ export const M10KnowledgeWorkspace: React.FC = () => {
           onClick: () => navigate('M11_REPORTS'),
         }}
         secondaryAction={{
-          label: bi('Xem Work First Slice (M03)', 'Inspect First Slice Work (M03)'),
-          onClick: () => navigate('M03_WORK', { type: 'WORK', id: 'WRK-SLICE1-E2E-005' }, true),
+          label: bi('Mở Kho Tài sản (SYS-04)', 'Inspect First Slice Work (M03)'),
+          onClick: () => navigate('M09_ASSETS'),
         }}
       />
     </div>

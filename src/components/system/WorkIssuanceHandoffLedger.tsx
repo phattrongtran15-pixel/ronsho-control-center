@@ -9,6 +9,7 @@ import {
 import { useControlCenter } from '../../state/ControlCenterContext';
 import { fetchShiftBoard, type ShiftBoardWorkItem } from '../../adapters/bridgeOpsClient';
 import { parseCompactJobTitle } from './workloadExecutiveMapper';
+import { WorkLedgerFilterMenu } from './WorkLedgerFilterMenu';
 
 export interface WorkIssuanceRow {
   system_seq: number;
@@ -38,6 +39,13 @@ export interface WorkIssuanceRow {
   remark: string;
   created_at: string;
   updated_at: string;
+  problem_title?: string;
+  category_label?: string;
+  quadrant?: string;
+  quadrant_label?: string;
+  importance?: string;
+  urgency?: string;
+  status_human?: string;
 }
 
 interface LedgerApiPayload {
@@ -160,28 +168,33 @@ export const WorkIssuanceHandoffLedger: React.FC = () => {
   const [query, setQuery] = useState<string>('');
   const [aiHomeFilter, setAiHomeFilter] = useState<string>('ALL');
   const [includeCancelled, setIncludeCancelled] = useState<boolean>(false);
+  const [excludeAutoBind, setExcludeAutoBind] = useState<boolean>(true);
+  const [excludeCompleted, setExcludeCompleted] = useState<boolean>(true);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const loadLedger = useCallback(async () => {
     setLoading(true);
-    try {
-      const res = await fetch(
-        `/api/v2/aios-adapter/work-issuance-ledger?limit=250&include_cancelled=${includeCancelled ? 'true' : 'false'}`,
-        { cache: 'no-store' }
-      );
-      if (res.ok) {
-        const json = (await res.json()) as LedgerApiPayload;
-        if (json?.ok && json.data && Array.isArray(json.data.items)) {
-          setRows(json.data.items);
-          setTotalSystemWorks(json.data.total_system_works || json.data.items.length);
-          setAiHomeTotals(json.data.ai_home_totals || {});
-          setSourceMode('LEDGER_API');
-          setLoading(false);
-          return;
+    const qs = `limit=250&include_cancelled=${includeCancelled ? 'true' : 'false'}&exclude_auto_bind=${excludeAutoBind ? 'true' : 'false'}&exclude_completed=${excludeCompleted ? 'true' : 'false'}`;
+    for (const url of [
+      `/api/aios-proxy/work-issuance-ledger?${qs}`,
+      `/api/v2/aios-adapter/work-issuance-ledger?${qs}`,
+    ]) {
+      try {
+        const res = await fetch(url, { cache: 'no-store' });
+        if (res.ok) {
+          const json = (await res.json()) as LedgerApiPayload;
+          if (json?.ok && json.data && Array.isArray(json.data.items)) {
+            setRows(json.data.items);
+            setTotalSystemWorks(json.data.total_system_works || json.data.items.length);
+            setAiHomeTotals(json.data.ai_home_totals || {});
+            setSourceMode('LEDGER_API');
+            setLoading(false);
+            return;
+          }
         }
+      } catch {
+        // try next endpoint
       }
-    } catch {
-      // Fall through to live snapshot + shift-board composition
     }
 
     // Graceful live fallback when :8001 hasn't reloaded the new route yet
@@ -210,7 +223,7 @@ export const WorkIssuanceHandoffLedger: React.FC = () => {
     const sortedAsc = [...(snapshot.works ?? [])].sort((a, b) =>
       String(a.updatedAt || '').localeCompare(String(b.updatedAt || '')) || a.id.localeCompare(b.id)
     );
-    const totalSys = Math.max(Number((snapshot as unknown as Record<string, Record<string, unknown>>).overview?.totalWorks ?? 0), sortedAsc.length);
+    const totalSys = Math.max(Number(snapshot.counts?.totalWorks ?? 0), sortedAsc.length);
     const offsetBase = Math.max(0, totalSys - sortedAsc.length);
     const homeCount: Record<string, number> = {};
 
@@ -257,16 +270,19 @@ export const WorkIssuanceHandoffLedger: React.FC = () => {
       item.ai_home_total = homeCount[item.ai_home] || 1;
     }
     built.reverse();
-    const filteredBuilt = includeCancelled
-      ? built
-      : built.filter((x) => x.current_status !== 'CANCELLED' && x.current_status !== 'SUPERSEDED');
+    const filteredBuilt = built.filter((x) => {
+      if (!includeCancelled && (x.current_status === 'CANCELLED' || x.current_status === 'SUPERSEDED')) return false;
+      if (excludeAutoBind && x.work_name.startsWith('MCP Auto-Bind')) return false;
+      if (excludeCompleted && ['DONE','COMPLETED','ACCEPTED','ACCEPTED_QUALIFIED','COMPLETED_ACCEPTED'].includes(x.current_status)) return false;
+      return true;
+    });
 
     setRows(filteredBuilt);
     setTotalSystemWorks(totalSys);
     setAiHomeTotals(homeCount);
     setSourceMode('SNAPSHOT_FALLBACK');
     setLoading(false);
-  }, [includeCancelled, snapshot.sessions, snapshot.works]);
+  }, [includeCancelled, excludeAutoBind, excludeCompleted, snapshot.counts?.totalWorks, snapshot.sessions, snapshot.works]);
 
   useEffect(() => {
     void loadLedger();
@@ -330,74 +346,30 @@ export const WorkIssuanceHandoffLedger: React.FC = () => {
       className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden flex flex-col"
     >
       {/* HEADER BAR */}
-      <div className="px-3.5 py-2 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2 bg-[var(--bg-elevated)]/40">
-        <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <span className="px-2 py-0.5 rounded bg-[var(--accent-primary)]/15 border border-[var(--accent-primary)]/40 font-mono-tech text-[10px] font-bold text-[var(--accent-kicker)] uppercase">
-            SỔ CẤP MÃ WORK &amp; TRUYỀN THỪA (13 CỘT)
-          </span>
-          <span className="font-mono-tech text-[11px] text-[var(--text-secondary)]">
-            Tổng hệ thống: <strong className="text-[var(--text-primary)]">#{totalSystemWorks}</strong> · Đang hiện:{' '}
-            <strong className="text-[var(--text-primary)]">{filteredRows.length}</strong>
-          </span>
-          {sourceMode === 'LEDGER_API' && (
-            <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/35 font-mono-tech text-[9.5px] font-bold text-emerald-400">
-              AIOS.db LIVE JOIN
-            </span>
-          )}
+      <div className="px-3 sm:px-3.5 py-2 border-b border-[var(--border-hairline)] flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 bg-[var(--bg-elevated)]/40">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+          <span className="px-2 py-0.5 rounded bg-[var(--accent-primary)]/15 border border-[var(--accent-primary)]/40 font-mono-tech text-[9.5px] sm:text-[10px] font-bold text-[var(--accent-kicker)] uppercase">SỔ CẤP MÃ WORK &amp; TRUYỀN THỪA</span>
+          <span className="font-mono-tech text-[10.5px] sm:text-[11px] text-[var(--text-secondary)]">Tổng: <strong className="text-[var(--text-primary)]">#{totalSystemWorks}</strong> · Đang hiện: <strong className="text-[var(--text-primary)]">{filteredRows.length}</strong></span>
+          {sourceMode === 'LEDGER_API' && (<span className="px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/35 font-mono-tech text-[9px] font-bold text-emerald-400">LIVE</span>)}
         </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="relative w-[200px]">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 w-full sm:w-auto">
+          <div className="relative w-full sm:w-[196px]">
             <Search className="w-3 h-3 text-[var(--text-muted)] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm #STT, WRK, AI, handoff..."
-              className="w-full h-6 pl-6 pr-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-            />
+            <input type="search" data-compact-touch="true" value={query} onChange={(ev) => setQuery(ev.target.value)} placeholder="Tìm #STT, mã Work, AI, nội dung..." className="w-full h-7 pl-6 pr-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]" />
           </div>
-
-          <select
-            aria-label="Lọc theo AI Home"
-            value={aiHomeFilter}
-            onChange={(e) => setAiHomeFilter(e.target.value)}
-            className="h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] font-mono-tech text-[10px] font-bold text-[var(--text-primary)] cursor-pointer"
-          >
-            <option value="ALL">AI Home: Tất cả ({totalSystemWorks})</option>
-            {aiHomeEntries.map(([home, cnt]) => (
-              <option key={home} value={home}>
-                {home} ({cnt} job)
-              </option>
-            ))}
-          </select>
-
-          <button
-            type="button"
-            onClick={() => setIncludeCancelled((v) => !v)}
-            className={`h-6 px-2 rounded border font-mono-tech text-[10px] font-bold cursor-pointer ${
-              includeCancelled
-                ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--accent-kicker)]'
-                : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
-            }`}
-          >
-            {includeCancelled ? 'Đang hiện Cancelled' : 'Ẩn Cancelled'}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void loadLedger()}
-            disabled={loading}
-            className="h-6 px-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-hover)] text-[10.5px] inline-flex items-center gap-1 cursor-pointer"
-            title="Làm mới sổ cấp mã"
-          >
-            <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
-          </button>
+          <div className="grid grid-cols-[1fr_1fr_auto] sm:flex items-center gap-1.5 w-full sm:w-auto">
+            <select aria-label="Lọc theo AI Home" data-compact-touch="true" value={aiHomeFilter} onChange={(ev) => setAiHomeFilter(ev.target.value)} className="w-full sm:w-auto h-7 px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] font-mono-tech text-[10.5px] font-semibold text-[var(--text-primary)] cursor-pointer truncate">
+              <option value="ALL">AI: Tất cả ({totalSystemWorks})</option>
+              {aiHomeEntries.map(([home, cnt]) => (<option key={home} value={home}>{home} ({cnt})</option>))}
+            </select>
+            <WorkLedgerFilterMenu excludeCompleted={excludeCompleted} includeCancelled={includeCancelled} excludeAutoBind={excludeAutoBind} onChangeExcludeCompleted={setExcludeCompleted} onChangeIncludeCancelled={setIncludeCancelled} onChangeExcludeAutoBind={setExcludeAutoBind} />
+            <button type="button" data-compact-touch="true" onClick={() => void loadLedger()} disabled={loading} className="h-7 w-7 sm:w-auto sm:px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-hover)] text-[10.5px] inline-flex items-center justify-center cursor-pointer shrink-0" title="Làm mới sổ cấp mã"><RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} /></button>
+          </div>
         </div>
       </div>
 
       {/* 13-COLUMN FIXED-HEADER SCROLLABLE TABLE */}
-      <div className="max-h-[380px] overflow-auto">
+      <div className="max-h-[380px] overflow-auto pb-12 pr-10">
         <table className="w-full min-w-[1680px] text-left border-collapse text-[11px]">
           <thead className="sticky top-0 z-10 bg-[var(--bg-elevated)] border-b border-[var(--border-strong)] font-mono-tech text-[9.5px] font-bold uppercase text-[var(--text-muted)]">
             <tr>
@@ -455,18 +427,19 @@ export const WorkIssuanceHandoffLedger: React.FC = () => {
                             handleCopyText(`id-${r.work_id}`, r.work_id);
                           }}
                           className="p-0.5 rounded hover:bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                          title="Copy Work ID đầy đủ"
+                          data-compact-touch="true" title="Copy Work ID đầy đủ"
                         >
                           {isCopiedId ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                         </button>
                       </div>
                     </td>
 
-                    {/* 2. Work name */}
-                    <td className="py-1.5 px-2.5 max-w-[210px]">
-                      <div className="font-semibold text-[var(--text-primary)] truncate" title={compact.fullTitle}>
-                        {compact.shortTitle}
+                    {/* 2. Work name + Category & Eisenhower Q1-Q4 */}
+                    <td className="py-1.5 px-2.5 max-w-[240px]">
+                      <div className="font-semibold text-[var(--text-primary)] truncate" title={r.problem_title || compact.fullTitle}>
+                        {r.problem_title || compact.shortTitle}
                       </div>
+                      {(r.quadrant_label || r.category_label) && (<div className="mt-0.5 flex items-center gap-1 flex-wrap">{r.quadrant_label && (<span className={`px-1 py-0.2 rounded text-[8.5px] font-mono-tech font-bold border ${r.quadrant === 'Q1_LAM_NGAY' ? 'border-red-500/40 bg-red-500/15 text-red-300' : r.quadrant === 'Q2_LEN_LICH' ? 'border-amber-500/40 bg-amber-500/15 text-amber-300' : 'border-sky-500/35 bg-sky-500/10 text-sky-300'}`}>{r.quadrant_label}</span>)}{r.category_label && (<span className="text-[9px] text-[var(--text-muted)] truncate">{r.category_label}</span>)}</div>)}
                     </td>
 
                     {/* 3. Description Work */}
@@ -562,7 +535,7 @@ export const WorkIssuanceHandoffLedger: React.FC = () => {
                             e.stopPropagation();
                             handleCopyHandoffPack(r);
                           }}
-                          title="Copy Gói Truyền thừa (Handoff Pack) để dán cho AI khác tiếp quản khi hết quota"
+                          data-compact-touch="true" title="Copy Gói Truyền thừa (Handoff Pack) để dán cho AI khác tiếp quản khi hết quota"
                           className={`shrink-0 h-5 px-1.5 rounded border font-mono-tech text-[8.5px] font-bold inline-flex items-center gap-1 cursor-pointer ${
                             isCopiedHnd
                               ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-300'

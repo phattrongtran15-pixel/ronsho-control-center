@@ -446,24 +446,25 @@ export function resolveInspectorDetail(
       if (w.blockIds[0]) {
         crossLinks.push({ label: `Kiến trúc ${w.blockIds[0]}`, moduleId: 'M08_ARCHITECTURE', selection: { type: 'BLOCK', id: w.blockIds[0] } });
       }
+      const br = w.executiveBrief;
       return {
         id: w.id,
         entityType: 'WORK',
-        title: w.title,
-        subtitle: `${w.domain} · ${w.workflowId} · ${w.evidenceLevel}`,
-        statusLabel: w.needsRon ? `${w.state} · NEEDS_RON` : w.state,
+        title: br?.problemTitle || w.title,
+        subtitle: br ? `${br.categoryLabel} · ${br.quadrantLabel} (${br.quadrantDesc})` : `${w.domain} · ${w.evidenceLevel}`,
+        statusLabel: br?.statusHuman || (w.needsRon ? `${w.state} · Chờ Ron` : w.state),
         statusLevel: w.state === 'ACCEPTED' ? 'nominal' : w.state === 'VERIFIED' ? 'accent' : w.needsRon ? 'warning' : 'unknown',
-        summary: w.mission,
-        expected: w.expected,
-        actual: w.actual,
+        summary: br?.phenomenon || w.mission,
+        expected: br?.phenomenon || w.expected,
+        actual: br?.deliveredSummary || w.actual,
         owner: w.ownerActorId,
         authority: w.authorityCeiling,
-        blocker: w.blocker || 'Không có blocker ghi nhận',
+        blocker: br?.keyPoint || w.blocker || 'Không có điểm nghẽn mở',
         dependencies: w.dependencies.length ? w.dependencies : ['Không có phụ thuộc trực tiếp'],
-        evidence: w.evidenceRefs,
-        history: `Checkpoint: ${w.checkpoint} · Cập nhật: ${w.updatedAt}`,
-        nextAction: w.nextAction,
-        provenance: `${w.provenance.sourceLabel} · ${w.provenance.capturedAt}`,
+        evidence: br?.evidenceFiles?.length ? [...br.evidenceFiles, ...w.evidenceRefs] : w.evidenceRefs,
+        history: `Cập nhật: ${formatVietnamTime(w.updatedAt)} · Trạng thái gốc: ${w.rawState || w.state}`,
+        nextAction: br?.recommendedAction || w.nextAction,
+        provenance: `${w.provenance.sourceLabel} · ${formatVietnamTime(w.provenance.capturedAt)}`,
         crossLinks,
       };
     }
@@ -778,187 +779,53 @@ export function resolveInspectorDetail(
   }
 }
 
-function escapeCsvCell(value: unknown): string {
-  const s = String(value ?? 'UNKNOWN');
-  if (/[",\n\r]/.test(s)) {
-    return `"${s.replace(/"/g, '""')}"`;
-  }
-  return s;
+import {
+  buildReportCsvV2,
+  buildReportHtmlV2,
+  buildReportJsonV2,
+  buildReportMarkdown,
+  computeReportHealthSummary,
+  computeWorkFunnel,
+  sortSessionsOnlineFirst,
+  type ReportAutomationSummary,
+  type ReportDomainScope,
+  type ReportExportOptions,
+  type ReportHealthSummary,
+  type ReportWorkFunnel,
+} from './reportExporters';
+
+export {
+  buildReportMarkdown,
+  computeReportHealthSummary,
+  computeWorkFunnel,
+  sortSessionsOnlineFirst,
+  type ReportAutomationSummary,
+  type ReportDomainScope,
+  type ReportExportOptions,
+  type ReportHealthSummary,
+  type ReportWorkFunnel,
+};
+
+export function buildReportCsv(
+  snapshot: ControlCenterSnapshot,
+  mode: ReportMode,
+  options?: ReportExportOptions
+): string {
+  return buildReportCsvV2(snapshot, mode, options);
 }
 
-export function buildReportCsv(snapshot: ControlCenterSnapshot, mode: ReportMode): string {
-  const bom = '\uFEFF';
-  const headerLines = [
-    ['REPORT_MODE', mode],
-    ['PRODUCT', 'RON-SHO System Control Center'],
-    ['DATA_MODE', snapshot.meta.dataMode],
-    ['FRESHNESS', snapshot.meta.freshness],
-    ['CAPTURE_AT', snapshot.meta.captureAt],
-    ['GIT_HEAD', snapshot.meta.gitHead],
-    ['GLOBAL_E2E_COVERAGE', snapshot.meta.globalE2ECoverage],
-    [],
-  ];
-
-  let rows: unknown[][] = [];
-  if (mode === 'ARCHITECTURE') {
-    rows = [
-      ['BLOCK_ID', 'NAME', 'LAYER', 'COMPARISON', 'PYTHON_FILES', 'EXPECTED_PREFIX', 'SHA256', 'TEST_THIS_AUDIT'],
-      ...snapshot.blocks.map((b) => [
-        b.id,
-        b.name,
-        b.layer,
-        b.comparison,
-        b.pythonFiles,
-        b.expectedPrefix ?? 'NO_EXPLICIT_PREFIX_FOUND',
-        b.sha256,
-        b.testThisAudit,
-      ]),
-    ];
-  } else if (mode === 'QUALITY_EVIDENCE') {
-    rows = [
-      ['VERIFICATION_ID', 'WORK_ID', 'BUILDER_FAMILY', 'VERIFIER_FAMILY', 'INDEPENDENT_CHECK', 'VERDICT', 'HUMAN_ACCEPTANCE', 'TEST_RESULT'],
-      ...snapshot.verifications.map((v) => [
-        v.id,
-        v.workId,
-        v.builderFamily,
-        v.verifierFamily,
-        v.independentFamilyCheck,
-        v.verdict,
-        v.humanAcceptance,
-        v.testResult,
-      ]),
-    ];
-  } else if (mode === 'WORK_AI') {
-    rows = [
-      ['SESSION_ID', 'AI_HOME', 'PLATFORM', 'ACTOR_ID', 'WORK_ID', 'STATUS', 'TURN', 'CONTEXT_PCT', 'CHECKPOINT'],
-      ...snapshot.sessions.map((s) => [
-        s.id,
-        s.aiHome,
-        s.platform,
-        s.actorId,
-        s.workId ?? 'UNKNOWN',
-        s.status,
-        s.turn ?? 'UNKNOWN',
-        s.contextPercent ?? 'UNKNOWN',
-        s.checkpoint,
-      ]),
-    ];
-  } else if (mode === 'EVOLUTION') {
-    rows = [
-      ['OW_ID', 'MACRO_CYCLE', 'PHASE', 'PRIORITY', 'NAME', 'AUDIT_LEVEL', 'E2E_THIS_AUDIT', 'ACCEPTANCE', 'GAP'],
-      ...snapshot.workflows.map((ow) => [
-        ow.workflowId,
-        ow.macroCycle,
-        ow.phase,
-        ow.priority,
-        ow.name,
-        ow.auditLevel,
-        ow.e2eThisAudit,
-        ow.acceptance,
-        ow.gap,
-      ]),
-    ];
-  } else {
-    rows = [
-      ['WORK_ID', 'TITLE', 'STATE', 'NEEDS_RON', 'PRIORITY', 'OWNER', 'WORKFLOW_ID', 'EVIDENCE_LEVEL', 'BLOCKER'],
-      ...snapshot.works.map((w) => [
-        w.id,
-        w.title,
-        w.state,
-        w.needsRon ? 'YES' : 'NO',
-        w.priority,
-        w.ownerActorId,
-        w.workflowId,
-        w.evidenceLevel,
-        w.blocker ?? 'NONE',
-      ]),
-    ];
-  }
-
-  const allLines = [...headerLines, ...rows].map((line) => line.map(escapeCsvCell).join(','));
-  return `${bom}${allLines.join('\n')}\n`;
+export function buildReportJson(
+  snapshot: ControlCenterSnapshot,
+  mode: ReportMode,
+  options?: ReportExportOptions
+): string {
+  return buildReportJsonV2(snapshot, mode, options);
 }
 
-export function buildReportJson(snapshot: ControlCenterSnapshot, mode: ReportMode): string {
-  const payload = {
-    report_mode: mode,
-    generated_at: new Date().toISOString(),
-    provenance: {
-      data_mode: snapshot.meta.dataMode,
-      freshness: snapshot.meta.freshness,
-      capture_at: snapshot.meta.captureAt,
-      host: snapshot.meta.host,
-      git_head: snapshot.meta.gitHead,
-      baseline: snapshot.meta.baseline,
-      authority: snapshot.meta.authorityStatus,
-      global_e2e_coverage: snapshot.meta.globalE2ECoverage,
-    },
-    counts: snapshot.counts,
-    gaps: snapshot.gaps,
-    blocks: snapshot.blocks,
-    works: snapshot.works,
-    decisions: snapshot.decisions,
-    sessions: snapshot.sessions,
-    verifications: snapshot.verifications,
-    assets: snapshot.assets,
-    workflows: snapshot.workflows,
-  };
-  return JSON.stringify(payload, null, 2);
-}
-
-export function buildReportHtml(snapshot: ControlCenterSnapshot, mode: ReportMode): string {
-  const esc = (s: string) =>
-    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-  const workMatrix = computeWorkStateMatrix(snapshot.counts);
-  const gapRows = snapshot.gaps
-    .map(
-      (g) =>
-        `<tr><td><strong>${esc(g.id)}</strong></td><td>${esc(g.severity)}</td><td>${esc(g.title)}</td><td>${esc(g.requiredAction)}</td></tr>`
-    )
-    .join('');
-
-  const blockRows = snapshot.blocks
-    .map(
-      (b) =>
-        `<tr><td><strong>${esc(b.id)}</strong></td><td>${esc(b.name)}</td><td>${esc(b.comparison)}</td><td>${b.pythonFiles}</td><td style="font-family:monospace;font-size:12px;">${esc(shortHash(b.sha256, 16))}</td></tr>`
-    )
-    .join('');
-
-  return `<!doctype html>
-<html lang="vi">
-<head>
-<meta charset="utf-8" />
-<title>RON-SHO Control Center · ${esc(mode)}</title>
-<style>
-  body { font-family: "Be Vietnam Pro", system-ui, sans-serif; color: #080A09; background: #FAF7EE; margin: 32px; line-height: 1.5; }
-  h1 { font-size: 28px; margin: 0 0 8px; }
-  h2 { font-size: 18px; margin: 28px 0 10px; border-bottom: 1px solid #D4CEBE; padding-bottom: 6px; }
-  .meta { font-family: "JetBrains Mono", monospace; font-size: 12px; color: #494E45; margin-bottom: 20px; }
-  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0; }
-  .card { background: #FFFFFF; border: 1px solid #D4CEBE; padding: 14px; }
-  .kpi { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  table { width: 100%; border-collapse: collapse; background: #FFFFFF; font-size: 13px; margin-top: 10px; }
-  th, td { border: 1px solid #D4CEBE; padding: 8px 10px; text-align: left; }
-  th { background: #EAE4D2; }
-</style>
-</head>
-<body>
-  <h1>RON-SHO System Control Center · ${esc(mode)}</h1>
-  <div class="meta">
-    Mode: ${esc(snapshot.meta.dataMode)} · Freshness: ${esc(snapshot.meta.freshness)} · Capture: ${esc(formatVietnamTime(snapshot.meta.captureAt))} · Git HEAD: ${esc(snapshot.meta.gitHead)} · E2E Coverage: ${esc(snapshot.meta.globalE2ECoverage)}
-  </div>
-  <div class="grid">
-    <div class="card"><div>Total Works</div><div class="kpi">${workMatrix.totalWorks}</div></div>
-    <div class="card"><div>Needs Ron</div><div class="kpi">${snapshot.counts.needsRon}</div></div>
-    <div class="card"><div>Verifier Queue (Riêng)</div><div class="kpi">${snapshot.counts.openVerifierQueue}</div></div>
-    <div class="card"><div>AI Sessions / Locks</div><div class="kpi">${snapshot.counts.sessions} / ${snapshot.counts.activeLocks}</div></div>
-  </div>
-  <h2>Gap Register (GAP01–GAP08)</h2>
-  <table><thead><tr><th>ID</th><th>Severity</th><th>Title</th><th>Required Action</th></tr></thead><tbody>${gapRows}</tbody></table>
-  <h2>10 Core Blocks Hash Audit</h2>
-  <table><thead><tr><th>Block</th><th>Name</th><th>Comparison</th><th>Py Files</th><th>SHA-256</th></tr></thead><tbody>${blockRows}</tbody></table>
-  <p style="margin-top:24px;font-size:12px;color:#494E45;">Lưu ý: Báo cáo sinh từ một mô hình dữ liệu thống nhất có provenance. Quyền nghiệm thu cuối cùng thuộc về Ron.</p>
-</body>
-</html>`;
+export function buildReportHtml(
+  snapshot: ControlCenterSnapshot,
+  mode: ReportMode,
+  options?: ReportExportOptions
+): string {
+  return buildReportHtmlV2(snapshot, mode, options);
 }

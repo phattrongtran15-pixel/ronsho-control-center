@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Moon, Sun } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronRight, FileText, Moon, Sun } from 'lucide-react';
 import { BrandLogo } from '../BrandLogo';
 import { getModuleMeta, useControlCenter } from '../../state/ControlCenterContext';
 import { getWorkspaceDomainMeta } from '../../data/moduleTaxonomy';
@@ -150,7 +150,7 @@ export const CommandBar: React.FC = () => {
   return (
     <header
       data-testid="top-header"
-      className="no-print sticky top-0 z-30 shrink-0 h-[52px] md:h-12 top-header-surface bg-[var(--bg-canvas)]/95 backdrop-blur-md border-b border-[var(--border-hairline)] flex items-center min-w-0"
+      className="no-print sticky top-0 z-30 shrink-0 h-[44px] md:h-12 top-header-surface bg-[var(--bg-canvas)]/95 backdrop-blur-md border-b border-[var(--border-hairline)] flex items-center min-w-0"
     >
       {/* MOBILE (< md): Airy Notion/Linear single-row header (only 2 clean actions) */}
       <div className="flex md:hidden items-center justify-between gap-3 px-4 w-full min-w-0">
@@ -167,7 +167,7 @@ export const CommandBar: React.FC = () => {
             <span className="font-mono-tech text-[11px] font-bold text-[var(--accent-kicker)] shrink-0">
               {currentMeta.domainId}
             </span>
-            <span className="font-display text-[15px] font-bold text-[var(--text-primary)] truncate">
+            <span className="font-display text-[13.5px] font-bold text-[var(--text-primary)] truncate">
               {t(`mod.${activeModule}.short`)}
             </span>
           </div>
@@ -178,7 +178,7 @@ export const CommandBar: React.FC = () => {
             type="button"
             onClick={() => setCommandPaletteOpen(true)}
             aria-label={bi('Tìm kiếm toàn cục', 'Global Search')}
-            className="w-10 h-10 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]"
+            data-compact-touch="true" className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]"
           >
             <SfMagnifyingGlass size={17} />
           </button>
@@ -186,7 +186,7 @@ export const CommandBar: React.FC = () => {
             type="button"
             onClick={() => openSettings('general')}
             aria-label={t('nav.settings')}
-            className="w-10 h-10 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]"
+            data-compact-touch="true" className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]"
           >
             <SfGearShape size={17} />
           </button>
@@ -653,6 +653,8 @@ export const CommandBar: React.FC = () => {
 
           <span aria-hidden="true" className="w-px h-4 bg-[var(--border-hairline)]" />
 
+          <button type="button" data-testid="commandbar-reports-shortcut" onClick={() => navigate('M11_REPORTS')} title={bi('Mở Studio Xuất bản Báo cáo toàn hệ thống', 'Open System Report Publishing Studio')} className={`inline-flex items-center justify-center h-7 px-2 rounded-[var(--ui-radius-xs)] text-[11.5px] font-medium transition-all duration-200 whitespace-nowrap cursor-pointer ${activeModule === 'M11_REPORTS' ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] font-semibold' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'}`}><FileText className="w-3.5 h-3.5 shrink-0" /><span className="ml-1.5 hidden lg:inline">{bi('Báo cáo', 'Reports')}</span></button>
+          <span aria-hidden="true" className="w-px h-4 bg-[var(--border-hairline)]" />
           <GlobalKillSwitchButton />
 
           <span aria-hidden="true" className="w-px h-4 bg-[var(--border-hairline)]" />

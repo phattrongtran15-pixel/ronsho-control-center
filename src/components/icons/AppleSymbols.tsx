@@ -659,6 +659,10 @@ export function renderAppleModuleIcon(moduleId: ModuleId, size = 16, className =
     case 'M08_ARCHITECTURE':
     case 'M09_ASSETS':
       return <SfStack3D size={size} className={className} />;
+    case 'M20_AUTOMATION_CONTROL':
+      return <SfPoint3Network size={size} className={className} />;
+    case 'M21_SYSTEM_ARSENAL':
+      return <SfAppleCpu size={size} className={className} />;
     case 'M10_KNOWLEDGE':
       return <SfBookClosed size={size} className={className} />;
     case 'M19_CHAT_TRUTH':

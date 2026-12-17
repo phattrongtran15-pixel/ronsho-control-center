@@ -101,6 +101,16 @@ export function registerChatTruthRoutes(app: Express, serverDir: string): void {
     }
   });
 
+  app.post('/api/chat-truth/ingest-homes', async (_req: Request, res: Response) => {
+    try {
+      const data = await runScript(serverDir, 'multi_home_ingestor.py', ['--sync'], 120_000);
+      QUERY_CACHE.clear();
+      res.json(data);
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
   app.get('/api/chat-truth/detail', async (req: Request, res: Response) => {
     try {
       const convId = req.query.conv_id ? String(req.query.conv_id) : '';

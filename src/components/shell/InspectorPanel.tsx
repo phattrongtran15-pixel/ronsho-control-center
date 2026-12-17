@@ -26,6 +26,8 @@ import { useSteward } from '../../state/StewardContext';
 import { useSettings } from '../../state/SettingsContext';
 import { useI18n } from '../../i18n/I18nContext';
 import { StatusIndicator } from '../ui/Primitives';
+import { callWorkBridge, WorkSovereignActionCard } from './WorkSovereignActionCard';
+import type { WorkExecutiveBrief, WorkItem } from '../../types/controlCenter';
 
 interface ParsedEvidenceItem {
   raw: string;
@@ -202,11 +204,33 @@ export const InspectorPanel: React.FC = () => {
   const [confirmVerdict, setConfirmVerdict] = useState<'ACCEPTED' | 'REJECTED' | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionMsg, setActionMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [remoteBrief, setRemoteBrief] = useState<WorkExecutiveBrief | null>(null);
+  const [remoteBriefLoading, setRemoteBriefLoading] = useState(false);
 
-  const detail = useMemo(
-    () => resolveInspectorDetail(snapshot, selection),
-    [snapshot, selection]
-  );
+  const localDetail = useMemo(() => resolveInspectorDetail(snapshot, selection), [snapshot, selection]);
+  const localWorkObj = useMemo(() => (selection?.type === 'WORK' ? snapshot.works.find((w) => w.id === selection.id) || null : null), [selection, snapshot.works]);
+  useEffect(() => {
+    let alive = true; setRemoteBrief(null);
+    if (!inspectorOpen || selection?.type !== 'WORK' || localWorkObj) { setRemoteBriefLoading(false); return; }
+    setRemoteBriefLoading(true);
+    void callWorkBridge(`/works/${encodeURIComponent(selection.id)}/brief`, 'GET').then((res) => {
+      if (!alive) return;
+      if (res.ok && res.data && typeof res.data === 'object') setRemoteBrief(res.data as WorkExecutiveBrief);
+      setRemoteBriefLoading(false);
+    });
+    return () => { alive = false; };
+  }, [inspectorOpen, selection?.type, selection?.id, localWorkObj]);
+  const activeWorkObj = useMemo<WorkItem | null>(() => {
+    if (localWorkObj) return localWorkObj;
+    if (selection?.type === 'WORK' && remoteBrief) return { id: remoteBrief.workId || selection.id, title: remoteBrief.problemTitle || selection.id, executiveBrief: remoteBrief, mission: remoteBrief.phenomenon || remoteBrief.problemTitle, domain: remoteBrief.categoryLabel || 'Vận hành hệ thống', state: 'HOLD_PENDING', rawState: remoteBrief.statusHuman || 'UNKNOWN', needsRon: true, priority: remoteBrief.quadrant === 'Q1_LAM_NGAY' ? 'P0' : 'P1', ownerActorId: 'AIOS_EXEC', sessionId: null, verifierId: remoteBrief.verifierId || null, workflowId: 'LIVE_DB', blockIds: [], expected: remoteBrief.phenomenon, actual: remoteBrief.deliveredSummary, blocker: remoteBrief.keyPoint, dependencies: [], checkpoint: remoteBrief.statusHuman, evidenceRefs: remoteBrief.evidenceFiles || [], evidenceLevel: remoteBrief.verificationId ? 'E3' : 'E1', authorityCeiling: 'T4 Sovereign', updatedAt: new Date().toISOString(), nextAction: remoteBrief.recommendedAction, provenance: { sourceLabel: 'AIOS.db (LIVE BRIEF)', sourceUrlOrPath: `/works/${selection.id}/brief`, capturedAt: new Date().toISOString(), mode: 'CONNECTED' } };
+    return null;
+  }, [localWorkObj, selection, remoteBrief]);
+  const activeBrief = activeWorkObj?.executiveBrief || remoteBrief || null;
+  const detail = useMemo(() => {
+    if (localDetail) return localDetail;
+    if (selection?.type === 'WORK' && remoteBrief) return { id: remoteBrief.workId || selection.id, entityType: 'WORK' as const, title: remoteBrief.problemTitle || selection.id, subtitle: `${remoteBrief.categoryLabel} · ${remoteBrief.quadrantLabel} (${remoteBrief.quadrantDesc})`, statusLabel: remoteBrief.statusHuman, statusLevel: remoteBrief.verificationId ? ('accent' as const) : ('warning' as const), summary: remoteBrief.phenomenon, expected: remoteBrief.phenomenon, actual: remoteBrief.deliveredSummary, owner: remoteBrief.verifierId ? `Verifier: ${remoteBrief.verifierId}` : 'AIOS_DB', authority: 'T4 Sovereign', blocker: remoteBrief.keyPoint, dependencies: [], evidence: remoteBrief.evidenceFiles || [], history: remoteBrief.handoffId ? `Handoff: ${remoteBrief.handoffId}` : 'Nạp trực tiếp từ AIOS.db', nextAction: remoteBrief.recommendedAction, provenance: 'AIOS.db (LIVE BRIEF)', crossLinks: [] };
+    return null;
+  }, [localDetail, selection, remoteBrief]);
 
   // Sibling navigation list for Prev / Next rapid executive review
   const siblingIds = useMemo(() => {
@@ -266,8 +290,8 @@ export const InspectorPanel: React.FC = () => {
         goSibling(1);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [inspectorOpen, selection, previewImage, canPrev, canNext, currentIdx]);
 
   const evidenceItems = useMemo(() => {
@@ -418,6 +442,8 @@ export const InspectorPanel: React.FC = () => {
     }
   };
 
+  const traceStats = activeBrief?.traceStats ?? null;
+
   const hasRealBlocker =
     detail &&
     detail.blocker &&
@@ -429,12 +455,12 @@ export const InspectorPanel: React.FC = () => {
       role="dialog"
       aria-modal="true"
       aria-label={detail?.title || 'Chi tiết hồ sơ'}
-      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4 md:p-6 bg-black/70 backdrop-blur-[3px] animate-fade-in"
+      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center pt-10 sm:p-4 md:p-6 bg-black/70 backdrop-blur-[3px] animate-fade-in"
       onClick={(e) => {
         if (e.target === e.currentTarget) setInspectorOpen(false);
       }}
     >
-      <div className="relative w-full sm:w-[95vw] max-w-6xl h-[92vh] sm:h-auto sm:max-h-[88vh] flex flex-col rounded-t-2xl sm:rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl overflow-hidden">
+      <div className="relative w-full sm:w-[95vw] max-w-6xl max-h-[86vh] sm:h-auto sm:max-h-[88vh] flex flex-col rounded-t-2xl sm:rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl overflow-hidden">
         {/* Top Executive Header Bar */}
         <header className="shrink-0 flex items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/90">
           <div className="flex items-center gap-2 min-w-0 flex-wrap">
@@ -448,6 +474,7 @@ export const InspectorPanel: React.FC = () => {
                 {DEMAND_ORIGIN_META[demandOrigin].label}
               </span>
             )}
+            {activeBrief && (<><span className={`px-2 py-0.5 rounded-md font-mono-tech text-[10.5px] font-bold border ${activeBrief.quadrant === 'Q1_LAM_NGAY' ? 'border-red-500/45 bg-red-500/15 text-red-300' : activeBrief.quadrant === 'Q2_LEN_LICH' ? 'border-amber-500/45 bg-amber-500/15 text-amber-300' : 'border-sky-500/40 bg-sky-500/15 text-sky-300'}`}>{activeBrief.quadrantLabel}</span><span className="px-2 py-0.5 rounded-md text-[10.5px] font-semibold border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)]">{activeBrief.categoryLabel}</span></>)}
             <button
               type="button"
               onClick={() => copyText('header-id', detail?.id ?? selection.id)}
@@ -506,10 +533,10 @@ export const InspectorPanel: React.FC = () => {
           <div className="flex-1 flex flex-col items-center justify-center p-10 text-center space-y-2">
             <Database className="w-8 h-8 text-[var(--text-muted)] opacity-60" />
             <div className="text-[14px] font-semibold">
-              {bi('Không tìm thấy hồ sơ chi tiết', 'Entity detail not found')}
+              {remoteBriefLoading ? 'Đang tải hồ sơ chi tiết từ AIOS.db...' : bi('Không tìm thấy hồ sơ chi tiết', 'Entity detail not found')}
             </div>
             <p className="text-[12.5px] text-[var(--text-muted)] max-w-md">
-              Mã <span className="font-mono-tech">{selection.id}</span> không còn nằm trong snapshot hiện tại.
+              {remoteBriefLoading ? `Đang tổng hợp dữ liệu bàn giao, kiểm định và nhật ký cho ${selection.id}...` : `Mã ${selection.id} không tồn tại trong AIOS.db hoặc kết nối Bridge tạm gián đoạn.`}
             </p>
           </div>
         ) : (
@@ -519,7 +546,7 @@ export const InspectorPanel: React.FC = () => {
               {/* Title & Status */}
               <div className="space-y-2">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <StatusIndicator level={detail.statusLevel} label={detail.statusLabel} />
+                  <span className="text-[11px] font-medium text-[var(--text-muted)]">Trạng thái:</span><StatusIndicator level={detail.statusLevel} label={detail.statusLabel} />
                   {detail.subtitle && (
                     <span className="font-mono-tech text-[11px] text-[var(--text-muted)] break-all">
                       {detail.subtitle}
@@ -529,18 +556,27 @@ export const InspectorPanel: React.FC = () => {
                 <h2 className="text-[18px] sm:text-[20px] font-semibold leading-snug tracking-tight text-[var(--text-primary)] break-words">
                   {detail.title}
                 </h2>
-                {detail.summary && (
+                {detail.summary && detail.summary !== detail.expected && (
                   <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
                     {detail.summary}
                   </p>
                 )}
               </div>
 
+              {traceStats && (traceStats.totalSteps > 0 || activeBrief?.verificationId || activeBrief?.handoffId) && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11.5px]">
+                  <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2"><div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Tiến trình thực thi</div><div className="mt-0.5 font-mono-tech text-[14px] font-bold text-[var(--text-primary)] tabular-nums">{traceStats.totalSteps} bước</div></div>
+                  <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2"><div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Tỷ lệ sạch</div><div className={`mt-0.5 font-mono-tech text-[14px] font-bold tabular-nums ${traceStats.cleanPct >= 90 ? 'text-emerald-400' : traceStats.cleanPct >= 75 ? 'text-amber-400' : 'text-[var(--data-coral)]'}`}>{traceStats.cleanPct}%</div></div>
+                  <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2"><div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Tệp thành phẩm</div><div className="mt-0.5 font-mono-tech text-[14px] font-bold text-sky-400 tabular-nums">{traceStats.touchedFilesCount} tệp</div></div>
+                  <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2"><div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Lỗi / Sự cố</div><div className={`mt-0.5 font-mono-tech text-[14px] font-bold tabular-nums ${traceStats.errSteps > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>{traceStats.errSteps} lỗi</div></div>
+                </div>
+              )}
+
               {/* 3-Line Executive Summary: Goal · Actual · Risk/Next */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div className="min-w-0 overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 space-y-1">
                   <div className="text-[10.5px] font-mono-tech uppercase tracking-wider text-[var(--text-muted)]">
-                    Mục tiêu (Expected)
+                    Khái quát & Mục tiêu:
                   </div>
                   <div className="text-[12.5px] text-[var(--text-primary)] leading-snug break-words [overflow-wrap:anywhere]">
                     {detail.expected || 'Chưa ghi nhận mục tiêu.'}
@@ -548,7 +584,7 @@ export const InspectorPanel: React.FC = () => {
                 </div>
                 <div className="min-w-0 overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 space-y-1">
                   <div className="text-[10.5px] font-mono-tech uppercase tracking-wider text-[var(--text-muted)]">
-                    Thực tế (Actual)
+                    Nội dung đã bàn giao:
                   </div>
                   <div className="text-[12.5px] text-[var(--text-primary)] leading-snug break-words [overflow-wrap:anywhere]">
                     {detail.actual || 'Chưa có kết quả thực tế.'}
@@ -567,9 +603,14 @@ export const InspectorPanel: React.FC = () => {
                     }`}
                   >
                     {hasRealBlocker && <AlertTriangle className="w-3 h-3 shrink-0" />}
-                    <span className="truncate">{hasRealBlocker ? 'Điểm nghẽn / Rủi ro' : 'Bước kế tiếp'}</span>
+                    <span className="truncate">{hasRealBlocker ? 'Điểm then chốt:' : 'Bước kế tiếp:'}</span>
                   </div>
-                  {hasRealBlocker ? (() => {
+                  {activeBrief ? (
+                    <div className="space-y-2 text-[12.5px] leading-snug min-w-0">
+                      <div className="text-[var(--text-primary)] break-words [overflow-wrap:anywhere]">{activeBrief.keyPoint}</div>
+                      {activeBrief.recommendedAction && (<div className="pt-1.5 border-t border-[var(--border-hairline)] text-[11.5px] text-[var(--accent-kicker)] font-medium break-words [overflow-wrap:anywhere]">Đề xuất: {activeBrief.recommendedAction}</div>)}
+                    </div>
+                  ) : hasRealBlocker ? (() => {
                     const whoParts = [
                       detail.owner && detail.owner !== 'UNKNOWN' ? detail.owner : '',
                       detail.authority && detail.authority !== '—' ? detail.authority : '',
@@ -823,6 +864,9 @@ export const InspectorPanel: React.FC = () => {
 
             {/* RIGHT COLUMN (35%): Sticky Action & Metadata Rail */}
             <aside className="lg:col-span-4 min-h-0 overflow-y-auto p-4 sm:p-5 bg-[var(--bg-canvas)]/55 space-y-4">
+              {/* Executive Sovereign Action Card for WORK (In-Place Approve/Hold/Resume + Q1-Q4) */}
+              {activeWorkObj && (<WorkSovereignActionCard work={activeWorkObj} onChanged={() => { void refreshSnapshot(); }} />)}
+
               {/* Sovereign Decision Action Card */}
               {detail.entityType === 'DECISION' && (
                 <div className="rounded-xl border border-[var(--accent-primary)]/35 bg-[var(--bg-surface)] p-3.5 space-y-3">
@@ -911,34 +955,34 @@ export const InspectorPanel: React.FC = () => {
                 </div>
                 <dl className="space-y-2">
                   <div className="flex items-start justify-between gap-2">
-                    <dt className="text-[var(--text-muted)] shrink-0">Phụ trách</dt>
+                    <dt className="text-[var(--text-muted)] shrink-0">Phụ trách:</dt>
                     <dd className="font-mono-tech text-[11.5px] text-[var(--text-primary)] text-right break-all">
                       {detail.owner || 'UNKNOWN'}
                     </dd>
                   </div>
                   <div className="flex items-start justify-between gap-2">
-                    <dt className="text-[var(--text-muted)] shrink-0">Thẩm quyền</dt>
+                    <dt className="text-[var(--text-muted)] shrink-0">Thẩm quyền:</dt>
                     <dd className="font-mono-tech text-[11.5px] text-[var(--text-primary)] text-right">
                       {detail.authority || '—'}
                     </dd>
                   </div>
                   {demandOrigin && (
                     <div className="flex items-start justify-between gap-2">
-                      <dt className="text-[var(--text-muted)] shrink-0">Phân loại</dt>
+                      <dt className="text-[var(--text-muted)] shrink-0">Phân loại:</dt>
                       <dd className="text-right font-medium text-[var(--text-primary)]">
                         {DEMAND_ORIGIN_META[demandOrigin].label}
                       </dd>
                     </div>
                   )}
                   <div className="flex items-start justify-between gap-2">
-                    <dt className="text-[var(--text-muted)] shrink-0">Nguồn</dt>
+                    <dt className="text-[var(--text-muted)] shrink-0">Nguồn dữ liệu:</dt>
                     <dd className="font-mono-tech text-[11px] text-[var(--text-secondary)] text-right break-all">
                       {detail.provenance || 'LIVE_AIOS_DB'}
                     </dd>
                   </div>
                   {detail.history && (
                     <div className="pt-1.5 border-t border-[var(--border-hairline)]">
-                      <dt className="text-[10.5px] text-[var(--text-muted)] mb-0.5">Nhật ký / Cập nhật</dt>
+                      <dt className="text-[10.5px] text-[var(--text-muted)] mb-0.5">Cập nhật:</dt>
                       <dd className="text-[11.5px] text-[var(--text-secondary)] leading-snug break-words">
                         {detail.history}
                       </dd>

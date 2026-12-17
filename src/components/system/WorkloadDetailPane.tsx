@@ -31,6 +31,7 @@ interface WorkloadDetailPaneProps {
   onOpenFeedForWork: (workId: string) => void;
   onExportMd: (b: WorkBundle) => void;
   onExportJson: (b: WorkBundle) => void;
+  onBackToList?: () => void;
 }
 
 export const WorkloadDetailPane: React.FC<WorkloadDetailPaneProps> = ({
@@ -47,10 +48,11 @@ export const WorkloadDetailPane: React.FC<WorkloadDetailPaneProps> = ({
   onOpenFeedForWork,
   onExportMd,
   onExportJson,
+  onBackToList,
 }) => {
   if (!bundle) {
     return (
-      <div className="lg:col-span-8 min-h-0 flex flex-col rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden">
+      <div className="flex-1 min-h-0 flex flex-col rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden">
         <div className="flex-1 flex items-center justify-center text-[12px] text-[var(--text-muted)]">
           Chọn 1 Job ở cột trái để xem chi tiết.
         </div>
@@ -59,13 +61,14 @@ export const WorkloadDetailPane: React.FC<WorkloadDetailPaneProps> = ({
   }
 
   return (
-    <div className="lg:col-span-8 min-h-0 flex flex-col rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden">
-      <div className="flex-1 min-h-0 flex flex-col p-3 gap-2.5 overflow-y-auto lg:overflow-hidden">
+    <div className="flex-1 min-h-0 flex flex-col rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] lg:overflow-hidden">
+      <div className="flex-1 min-h-0 flex flex-col p-2.5 sm:p-3 gap-2.5 lg:overflow-hidden">
         {/* COMPACT HEADER */}
-        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-hairline)]">
+        <div className="shrink-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2 border-b border-[var(--border-hairline)]">
           <div className="min-w-0 flex-1 space-y-1">
+            {onBackToList && (<button type="button" data-compact-touch="true" onClick={onBackToList} className="lg:hidden h-6 px-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[10.5px] font-semibold text-[var(--accent-kicker)] inline-flex items-center gap-1 cursor-pointer mb-0.5">← Danh sách Job</button>)}
             <div className="flex flex-wrap items-center gap-1.5 font-mono-tech text-[10px]">
-              <span className="px-1.5 py-0.5 rounded border border-sky-500/40 bg-sky-500/10 text-sky-400 font-bold">
+              <span className="px-1.5 py-0.5 rounded border border-sky-500/40 bg-sky-500/10 text-sky-400 font-bold whitespace-nowrap">
                 {bundle.isUnbound ? 'CHƯA GẮN JOB' : shortId(bundle.workId, 16)}
               </span>
               {bundle.compactTitle.tag && (
@@ -73,24 +76,24 @@ export const WorkloadDetailPane: React.FC<WorkloadDetailPaneProps> = ({
                   {bundle.compactTitle.tag}
                 </span>
               )}
-              <span className={`px-2 py-0.5 rounded border font-bold ${bundle.lifecycle.badgeClass}`}>
+              <span className={`px-2 py-0.5 rounded border font-bold whitespace-nowrap ${bundle.lifecycle.badgeClass}`}>
                 {bundle.lifecycle.labelVi}
               </span>
-              <span className="text-[var(--text-muted)]">
+              <span className="text-[var(--text-muted)] whitespace-nowrap">
                 {fmtTime(bundle.firstAt)} → {fmtTime(bundle.latestAt)} ({fmtDur(bundle.totalMs)})
               </span>
             </div>
-            <h3 className="text-[13.5px] font-bold text-[var(--text-primary)] truncate" title={bundle.compactTitle.fullTitle}>
+            <h3 className="text-[13px] sm:text-[13.5px] font-bold text-[var(--text-primary)] line-clamp-2 sm:truncate" title={bundle.compactTitle.fullTitle}>
               {bundle.compactTitle.shortTitle}
             </h3>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 font-mono-tech text-[10px] shrink-0">
+          <div className="grid grid-cols-4 sm:flex items-center gap-1.5 font-mono-tech text-[10px] w-full sm:w-auto shrink-0">
             {!bundle.isUnbound && (
               <button
                 type="button"
                 onClick={() => onInspectWork(bundle.workId)}
-                className="h-6 px-2 rounded border border-sky-500/40 bg-sky-500/10 text-sky-400 font-bold cursor-pointer"
+                data-compact-touch="true" className="h-7 sm:h-6 px-2 rounded border border-sky-500/40 bg-sky-500/10 text-sky-400 font-bold inline-flex items-center justify-center cursor-pointer"
               >
                 Inspector
               </button>
@@ -98,7 +101,7 @@ export const WorkloadDetailPane: React.FC<WorkloadDetailPaneProps> = ({
             <button
               type="button"
               onClick={() => onExportMd(bundle)}
-              className="h-6 px-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] font-bold inline-flex items-center gap-1 cursor-pointer"
+              data-compact-touch="true" className="h-7 sm:h-6 px-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
             >
               <Download className="w-3 h-3" />
               <span>.MD</span>
@@ -106,7 +109,7 @@ export const WorkloadDetailPane: React.FC<WorkloadDetailPaneProps> = ({
             <button
               type="button"
               onClick={() => onExportJson(bundle)}
-              className="h-6 px-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] font-bold inline-flex items-center gap-1 cursor-pointer"
+              data-compact-touch="true" className="h-7 sm:h-6 px-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--accent-primary)] text-[var(--text-primary)] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
             >
               <FileJson className="w-3 h-3" />
               <span>JSON</span>
@@ -115,7 +118,7 @@ export const WorkloadDetailPane: React.FC<WorkloadDetailPaneProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenFeedForWork(bundle.workId)}
-                className="h-6 px-2 rounded border border-[var(--accent-primary)]/45 bg-[var(--accent-primary)]/10 hover:bg-[var(--accent-primary)] hover:text-[var(--accent-primary-ink)] text-[var(--accent-kicker)] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                data-compact-touch="true" className="h-7 sm:h-6 px-2 rounded border border-[var(--accent-primary)]/45 bg-[var(--accent-primary)]/10 hover:bg-[var(--accent-primary)] hover:text-[var(--accent-primary-ink)] text-[var(--accent-kicker)] font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span>Log 14 cột</span>
                 <ArrowRight className="w-3 h-3" />
@@ -132,7 +135,7 @@ export const WorkloadDetailPane: React.FC<WorkloadDetailPaneProps> = ({
               Ca ({bundle.shifts.length}):
             </span>
             <button
-              type="button"
+              type="button" data-compact-touch="true"
               onClick={() => onChangeShiftFilter('ALL')}
               className={`px-2 py-0.5 rounded border font-mono-tech text-[10px] font-bold cursor-pointer ${
                 activeShiftFilter === 'ALL'
@@ -148,7 +151,7 @@ export const WorkloadDetailPane: React.FC<WorkloadDetailPaneProps> = ({
               return (
                 <button
                   key={`${s.platform}-${s.chatId}`}
-                  type="button"
+                  type="button" data-compact-touch="true"
                   onClick={() => onChangeShiftFilter(active ? 'ALL' : s.chatId)}
                   className={`px-2 py-0.5 rounded border font-mono-tech text-[10px] inline-flex items-center gap-1 cursor-pointer ${
                     active
@@ -208,7 +211,7 @@ export const WorkloadDetailPane: React.FC<WorkloadDetailPaneProps> = ({
         </div>
 
         {/* FULL-HEIGHT 2-COLUMN BODY */}
-        <div className="flex-1 min-h-[260px] lg:min-h-0 grid grid-cols-1 xl:grid-cols-12 gap-2.5 overflow-hidden">
+        <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-12 gap-2.5 lg:overflow-hidden">
           {/* LEFT 7: TIẾN TRÌNH (5-COL FIXED GRID) */}
           <div className="xl:col-span-7 min-h-0 flex flex-col rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] overflow-hidden">
             <div className="shrink-0 px-3 py-1.5 bg-[var(--bg-elevated)]/60 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-1.5">
@@ -219,7 +222,7 @@ export const WorkloadDetailPane: React.FC<WorkloadDetailPaneProps> = ({
               <div className="flex items-center gap-1">
                 <div className="inline-flex rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden font-mono-tech text-[9.5px] font-bold">
                   <button
-                    type="button"
+                    type="button" data-compact-touch="true"
                     onClick={() => onChangeAudienceMode('EXEC')}
                     className={`px-2 py-0.5 cursor-pointer ${
                       audienceMode === 'EXEC' ? 'bg-emerald-500/25 text-emerald-300' : 'text-[var(--text-secondary)]'
@@ -228,7 +231,7 @@ export const WorkloadDetailPane: React.FC<WorkloadDetailPaneProps> = ({
                     Tóm tắt
                   </button>
                   <button
-                    type="button"
+                    type="button" data-compact-touch="true"
                     onClick={() => onChangeAudienceMode('TECH')}
                     className={`px-2 py-0.5 cursor-pointer ${
                       audienceMode === 'TECH'
@@ -242,7 +245,7 @@ export const WorkloadDetailPane: React.FC<WorkloadDetailPaneProps> = ({
                 {audienceMode === 'TECH' && (
                   <div className="inline-flex rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden font-mono-tech text-[9.5px] font-bold">
                     <button
-                      type="button"
+                      type="button" data-compact-touch="true"
                       onClick={() => onChangeSeqMode('COMPRESSED')}
                       className={`px-1.5 py-0.5 cursor-pointer ${
                         seqMode === 'COMPRESSED'
@@ -253,7 +256,7 @@ export const WorkloadDetailPane: React.FC<WorkloadDetailPaneProps> = ({
                       Nén
                     </button>
                     <button
-                      type="button"
+                      type="button" data-compact-touch="true"
                       onClick={() => onChangeSeqMode('FULL')}
                       className={`px-1.5 py-0.5 cursor-pointer ${
                         seqMode === 'FULL'
@@ -482,7 +485,7 @@ export const WorkloadDetailPane: React.FC<WorkloadDetailPaneProps> = ({
             </div>
 
             {/* SỰ CỐ */}
-            <div className="shrink-0 max-h-[40%] flex flex-col rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] overflow-hidden">
+            <div className="shrink-0 xl:max-h-[40%] flex flex-col rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] overflow-hidden">
               <div className="shrink-0 px-3 py-1.5 bg-[var(--bg-elevated)]/60 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
                 <span className="font-mono-tech text-[10px] font-bold uppercase text-amber-400 inline-flex items-center gap-1.5">
                   <Wrench className="w-3.5 h-3.5" />

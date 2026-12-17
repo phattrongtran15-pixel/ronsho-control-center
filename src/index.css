@@ -69,6 +69,18 @@
   --space-gap: 16px;
   --row-height: 44px;
 
+  /* Unified --rs-* aliases mapped 100% to canonical semantic tokens */
+  --rs-canvas: var(--bg-canvas);
+  --rs-surface: var(--bg-surface);
+  --rs-elevated: var(--bg-elevated);
+  --rs-hover: var(--bg-hover);
+  --rs-text: var(--text-primary);
+  --rs-text-secondary: var(--text-secondary);
+  --rs-text-muted: var(--text-muted);
+  --rs-border: var(--border-hairline);
+  --rs-border-strong: var(--border-strong);
+  --rs-accent: var(--accent-primary);
+
   /* Unified System Vertical Grid Concept (1 : 2 : 2 : 6 : 6 : 6 · 1U = 48px) */
   --sys-grid-unit: 48px;
   --sys-band-1: 48px;
@@ -392,13 +404,23 @@
 
 @media (pointer: coarse), (max-width: 767px) {
   :root {
-    --min-touch-height: 44px;
+    --min-touch-height: 34px;
   }
   button:not([data-compact-touch="true"]),
-  select,
-  input[type="search"],
-  input[type="text"] {
+  select:not([data-compact-touch="true"]),
+  input[type="search"]:not([data-compact-touch="true"]),
+  input[type="text"]:not([data-compact-touch="true"]) {
     min-height: var(--min-touch-height);
+  }
+}
+
+@media (max-width: 639px) {
+  :root {
+    --ui-font-size: 12.5px;
+    --space-panel: 10px;
+    --space-card: 10px;
+    --space-gap: 8px;
+    --row-height: 34px;
   }
 }
 

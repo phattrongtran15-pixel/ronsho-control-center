@@ -137,6 +137,24 @@ export const M14NativeLiveTrace: React.FC = () => {
     return isMobile ? { z1: false, z2: false, z3: true } : { z1: true, z2: true, z3: true };
   });
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let wasMobile = window.innerWidth < 768;
+    const onResize = () => {
+      const isNowWide = window.innerWidth >= 768;
+      if (wasMobile && isNowWide) {
+        setZones((prev) => (!prev.z1 && !prev.z2 ? { z1: true, z2: true, z3: true } : prev));
+      }
+      wasMobile = !isNowWide;
+    };
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+    };
+  }, []);
+
   const flash = useCallback((msg: string) => {
     setNotice(msg);
     window.setTimeout(() => setNotice((c) => (c === msg ? null : c)), 3000);
@@ -486,70 +504,112 @@ export const M14NativeLiveTrace: React.FC = () => {
   return (
     <section
       data-testid="module-m14-native-live-trace"
-      className="flex flex-col w-full h-[calc(100dvh-5.2rem)] min-h-[600px] gap-2 overflow-hidden"
+      className="flex flex-col w-full min-h-[calc(100dvh-5.2rem)] lg:h-[calc(100dvh-5.2rem)] pb-20 lg:pb-0 gap-2 lg:overflow-hidden"
     >
       {/* COMPACT 2-ROW CONTROL BAR (UNIFIED 4 TABS + INLINE FILTERS + COLLAPSIBLE ADVANCED DRAWER) */}
-      <div className="shrink-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 space-y-1.5">
+      <div className="shrink-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 space-y-1.5">
         {/* ROW 1: SSE + 4 UNIFIED VIEW TABS + OPS ACTIONS */}
-        <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span
-              title="Trạng thái kết nối luồng sự kiện AIOS.db"
-              className="inline-flex items-center gap-1 px-1.5 h-6 rounded border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 text-[var(--accent-kicker)] font-mono-tech text-[10px] font-bold"
-            >
-              <Activity className={`w-3 h-3 ${sseState === 'LIVE' ? 'animate-pulse' : ''}`} />
-              <span>{sseState === 'LIVE' ? 'LIVE' : sseState === 'PAUSED' ? 'PAUSE' : 'RECON'}</span>
-            </span>
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1.5">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 min-w-0">
+            <div className="flex items-center justify-between gap-1.5 sm:contents">
+              <span
+                title="Trạng thái kết nối luồng sự kiện AIOS.db"
+                className="inline-flex items-center gap-1 px-1.5 h-6 rounded border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 text-[var(--accent-kicker)] font-mono-tech text-[10px] font-bold shrink-0"
+              >
+                <Activity className={`w-3 h-3 ${sseState === 'LIVE' ? 'animate-pulse' : ''}`} />
+                <span>{sseState === 'LIVE' ? 'LIVE' : sseState === 'PAUSED' ? 'PAUSE' : 'RECON'}</span>
+              </span>
 
-            {/* 4 UNIFIED TABS (SINGLE LEVEL) */}
-            <div className="inline-flex items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5 gap-0.5 font-mono-tech text-[10px] font-bold">
+              <div className="flex lg:hidden items-center gap-1">
+                <button
+                  type="button"
+                  data-compact-touch="true"
+                  onClick={() => void handleRunCanary()}
+                  disabled={canaryRunning}
+                  className="h-6 px-2 rounded border border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/15 text-[var(--accent-kicker)] text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                >
+                  <Activity className={`w-3 h-3 ${canaryRunning ? 'animate-spin' : ''}`} />
+                  <span>{canaryRunning ? 'Đang quét...' : 'Đăng kiểm 10 Khối'}</span>
+                </button>
+                <button
+                  type="button"
+                  data-compact-touch="true"
+                  onClick={() => void loadRecent()}
+                  disabled={loading}
+                  className="h-6 w-6 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] inline-flex items-center justify-center cursor-pointer"
+                  title="Tải lại"
+                >
+                  <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
+                </button>
+                <button
+                  type="button"
+                  data-compact-touch="true"
+                  onClick={() => setFiltersOpen((v) => !v)}
+                  className={`h-6 px-2 rounded border font-mono-tech text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+                    filtersOpen || envFilter !== 'ALL' || actFilter !== 'ALL' || sinceDays > 0
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--accent-kicker)]'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3 h-3" />
+                  <span>Lọc</span>
+                </button>
+              </div>
+            </div>
+
+            {/* 4 UNIFIED TABS (HIDDEN ON MOBILE — REPLACED BY COMPACT DROPDOWN; INLINE ON DESKTOP) */}
+            <div className="hidden sm:inline-flex items-center rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5 gap-0.5 font-mono-tech text-[10px] font-bold w-auto">
               <button
                 type="button"
+                data-compact-touch="true"
                 onClick={() => setTabMode('WORK_SPLIT')}
-                className={`h-6 px-2 rounded inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                className={`h-6 px-1.5 sm:px-2 rounded inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
                   tabMode === 'WORK_SPLIT'
                     ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <FolderKanban className="w-3 h-3" />
-                <span>Theo Job</span>
+                <FolderKanban className="w-3 h-3 hidden sm:inline shrink-0" />
+                <span className="truncate">Theo Job</span>
               </button>
               <button
                 type="button"
+                data-compact-touch="true"
                 onClick={() => setTabMode('WORK_GANTT')}
-                className={`h-6 px-2 rounded inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                className={`h-6 px-1.5 sm:px-2 rounded inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
                   tabMode === 'WORK_GANTT'
                     ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <CalendarRange className="w-3 h-3" />
-                <span>Gantt</span>
+                <CalendarRange className="w-3 h-3 hidden sm:inline shrink-0" />
+                <span className="truncate">Gantt</span>
               </button>
               <button
                 type="button"
+                data-compact-touch="true"
                 onClick={() => setTabMode('LAYERS_3')}
-                className={`h-6 px-2 rounded inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                className={`h-6 px-1.5 sm:px-2 rounded inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
                   tabMode === 'LAYERS_3'
                     ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <Layers className="w-3 h-3" />
-                <span>3 Lớp AI</span>
+                <Layers className="w-3 h-3 hidden sm:inline shrink-0" />
+                <span className="truncate">3 Lớp AI</span>
               </button>
               <button
                 type="button"
+                data-compact-touch="true"
                 onClick={() => setTabMode('FEED')}
-                className={`h-6 px-2 rounded inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                className={`h-6 px-1.5 sm:px-2 rounded inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
                   tabMode === 'FEED'
                     ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <List className="w-3 h-3" />
-                <span>Log 14 cột</span>
+                <List className="w-3 h-3 hidden sm:inline shrink-0" />
+                <span className="truncate">Log 14 cột</span>
               </button>
             </div>
 
@@ -558,10 +618,11 @@ export const M14NativeLiveTrace: React.FC = () => {
             </span>
           </div>
 
-          {/* RIGHT OPS CONTROLS */}
-          <div className="flex flex-wrap items-center gap-1">
+          {/* RIGHT OPS CONTROLS (DESKTOP INLINE; MOBILE TUCKED INTO COLLAPSIBLE DRAWER) */}
+          <div className="hidden lg:flex flex-wrap items-center gap-1">
             <button
               type="button"
+              data-compact-touch="true"
               onClick={() => void handleToggleGate()}
               className={`h-6 px-1.5 rounded border font-mono-tech text-[10px] font-bold cursor-pointer ${
                 gateMode === 'ARMED'
@@ -573,6 +634,7 @@ export const M14NativeLiveTrace: React.FC = () => {
             </button>
             <button
               type="button"
+              data-compact-touch="true"
               onClick={() => void handleToggleLessons()}
               className={`h-6 px-1.5 rounded border font-mono-tech text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${
                 lessonsOpen
@@ -592,6 +654,7 @@ export const M14NativeLiveTrace: React.FC = () => {
             </span>
             <button
               type="button"
+              data-compact-touch="true"
               onClick={() => {
                 const next = !paused;
                 setPaused(next);
@@ -605,6 +668,7 @@ export const M14NativeLiveTrace: React.FC = () => {
             </button>
             <button
               type="button"
+              data-compact-touch="true"
               onClick={() => void handleRunCanary()}
               disabled={canaryRunning}
               className="h-6 px-2 rounded border border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/15 hover:bg-[var(--accent-primary)]/25 text-[var(--accent-kicker)] text-[10.5px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
@@ -615,6 +679,7 @@ export const M14NativeLiveTrace: React.FC = () => {
             </button>
             <button
               type="button"
+              data-compact-touch="true"
               onClick={handleExportCsv}
               className="h-6 px-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-hover)] text-[10.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
               title="Xuất CSV"
@@ -624,6 +689,7 @@ export const M14NativeLiveTrace: React.FC = () => {
             </button>
             <button
               type="button"
+              data-compact-touch="true"
               onClick={() => void loadRecent()}
               disabled={loading}
               className="h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-hover)] text-[10.5px] inline-flex items-center cursor-pointer"
@@ -644,205 +710,49 @@ export const M14NativeLiveTrace: React.FC = () => {
         </div>
 
         {/* ROW 2: SEARCH + COMPACT AI SELECT + STATUS/ANOMALY KPI FILTERS + ADVANCED FILTER TOGGLE */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="relative flex-1 min-w-[160px] max-w-[260px]">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-1.5">
+          <div className="relative w-full sm:w-[220px]">
             <Search className="w-3 h-3 text-[var(--text-muted)] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm tool, file, Chat, WRK..."
-              className="w-full h-6 pl-6 pr-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-            />
+            <input type="search" data-compact-touch="true" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm tool, file, Chat, WRK..." className="w-full h-7 sm:h-6 pl-6 pr-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]" />
           </div>
-
-          <select
-            aria-label="Lọc theo AI"
-            value={platFilter}
-            onChange={(e) => setPlatFilter(e.target.value)}
-            className="h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] font-mono-tech text-[10px] font-bold text-[var(--text-primary)] cursor-pointer"
-          >
-            {PLATFORMS.map((p) => {
-              const cnt = stats.platCounts[p.key] || 0;
-              return (
-                <option key={p.key} value={p.key}>
-                  {p.key === 'ALL' ? `AI: Tất cả (${cnt})` : `${p.label} (${cnt})`}
-                </option>
-              );
-            })}
-          </select>
-
-          {/* CLICKABLE STATUS / KPI PILLS (NO DUPLICATION) */}
-          <div className="inline-flex items-center gap-1">
-            {(
-              [
-                ['ALL', 'OK/ALL', stats.ok],
-                ['RUNNING', 'RUN', stats.run],
-                ['ERROR', 'ERR', stats.errOnly],
-                ['BLOCKED', 'BLK', stats.blkOnly],
-              ] as const
-            ).map(([stKey, lbl, cnt]) => {
-              const active = statusFilter === stKey;
-              return (
-                <button
-                  key={stKey}
-                  type="button"
-                  onClick={() => setStatusFilter(stKey)}
-                  className={`h-6 px-1.5 rounded font-mono-tech text-[10px] font-bold cursor-pointer ${
-                    active
-                      ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
-                      : stKey === 'ALL'
-                        ? 'border border-emerald-500/35 bg-emerald-500/10 text-emerald-400'
-                        : cnt > 0
-                          ? stKey === 'RUNNING'
-                            ? 'border border-amber-500/40 bg-amber-500/10 text-amber-400'
-                            : 'border border-red-500/40 bg-red-500/10 text-red-400'
-                          : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-muted)]'
-                  }`}
-                >
-                  {lbl} {cnt}
-                </button>
-              );
-            })}
-
-            <button
-              type="button"
-              onClick={() => setOnlyAnomalies((v) => !v)}
-              className={`h-6 px-1.5 rounded font-mono-tech text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${
-                onlyAnomalies
-                  ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
-                  : stats.anomTotal > 0
-                    ? 'border border-red-500/45 bg-red-500/10 text-red-400'
-                    : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-muted)]'
-              }`}
-              title="Chỉ hiện các dòng có cảnh báo bất thường"
-            >
-              <AlertTriangle className="w-3 h-3" />
-              <span>!{stats.anomTotal}</span>
-            </button>
+          <div className="grid grid-cols-3 gap-1.5 w-full sm:hidden">
+            <select aria-label="Chọn góc nhìn" data-compact-touch="true" value={tabMode} onChange={(e) => setTabMode(e.target.value as 'WORK_SPLIT' | 'WORK_GANTT' | 'LAYERS_3' | 'FEED')} className="w-full h-7 px-1.5 rounded border border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/10 font-mono-tech text-[10px] font-bold text-[var(--accent-kicker)] cursor-pointer truncate"><option value="WORK_SPLIT">Xem: Theo Job</option><option value="WORK_GANTT">Xem: Gantt</option><option value="LAYERS_3">Xem: 3 Lớp AI</option><option value="FEED">Xem: Log 14 cột</option></select>
+            <select aria-label="Lọc theo AI" data-compact-touch="true" value={platFilter} onChange={(e) => setPlatFilter(e.target.value)} className={`w-full h-7 px-1.5 rounded border font-mono-tech text-[10px] font-bold cursor-pointer truncate ${platFilter !== 'ALL' ? 'border-[var(--accent-primary)]/60 bg-[var(--accent-primary)]/12 text-[var(--accent-kicker)]' : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]'}`}>{PLATFORMS.map((p) => { const cnt = stats.platCounts[p.key] || 0; return (<option key={p.key} value={p.key}>{p.key === 'ALL' ? `AI: Tất cả (${cnt})` : `${p.label} (${cnt})`}</option>); })}</select>
+            <select aria-label="Lọc theo trạng thái" data-compact-touch="true" value={onlyAnomalies ? 'ANOMALIES' : statusFilter} onChange={(e) => { const v = e.target.value; if (v === 'ANOMALIES') { setStatusFilter('ALL'); setOnlyAnomalies(true); } else { setOnlyAnomalies(false); setStatusFilter(v as 'ALL' | 'RUNNING' | 'ERROR' | 'BLOCKED'); } }} className={`w-full h-7 px-1.5 rounded border font-mono-tech text-[10px] font-bold cursor-pointer truncate ${onlyAnomalies || statusFilter !== 'ALL' ? 'border-red-500/50 bg-red-500/12 text-red-300' : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]'}`}><option value="ALL">TT: Tất cả ({stats.ok})</option><option value="RUNNING">TT: Chạy ({stats.run})</option><option value="ERROR">TT: Lỗi ({stats.errOnly})</option><option value="BLOCKED">TT: Chặn ({stats.blkOnly})</option><option value="ANOMALIES">TT: Cảnh báo (!{stats.anomTotal})</option></select>
           </div>
-
-          {workFilter !== 'ALL' && (
-            <button
-              type="button"
-              onClick={() => setWorkFilter('ALL')}
-              className="h-6 px-2 rounded bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] font-mono-tech text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
-            >
-              <span>JOB: {shortId(workFilter, 12)}</span>
-              <X className="w-3 h-3" />
-            </button>
-          )}
-
-          {chatFilter !== 'ALL' && (
-            <button
-              type="button"
-              onClick={() => setChatFilter('ALL')}
-              className="h-6 px-2 rounded bg-sky-500/20 border border-sky-500/50 text-sky-400 font-mono-tech text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
-            >
-              <span>CHAT: {shortId(chatFilter, 14)}</span>
-              <X className="w-3 h-3" />
-            </button>
-          )}
-
-          {/* RIGHT SIDE: 3-ZONE TOGGLES (ONLY IN 14-COL FEED) + ADVANCED FILTER BUTTON */}
-          <div className="inline-flex items-center gap-1 ml-auto">
-            {tabMode === 'FEED' &&
-              (
-                [
-                  ['z1', '1.AI'],
-                  ['z2', '2.RON'],
-                  ['z3', '3.Vận hành'],
-                ] as const
-              ).map(([zk, lbl]) => (
-                <button
-                  key={zk}
-                  type="button"
-                  onClick={() => setZones((prev) => ({ ...prev, [zk]: !prev[zk] }))}
-                  className={`h-6 px-1.5 rounded border text-[10px] font-bold cursor-pointer ${
-                    zones[zk]
-                      ? 'border-sky-500/45 bg-sky-500/15 text-sky-400'
-                      : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-muted)]'
-                  }`}
-                >
-                  {lbl}
-                </button>
-              ))}
-
-            <button
-              type="button"
-              onClick={() => setFiltersOpen((v) => !v)}
-              className={`h-6 px-2 rounded border font-mono-tech text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${
-                filtersOpen || envFilter !== 'ALL' || actFilter !== 'ALL' || sinceDays > 0
-                  ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--accent-kicker)]'
-                  : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-              title="Mở bộ lọc nâng cao (ENV, ACT, Thời gian, 10-AI)"
-            >
-              <SlidersHorizontal className="w-3 h-3" />
-              <span>Bộ lọc</span>
-              {(envFilter !== 'ALL' ? 1 : 0) + (actFilter !== 'ALL' ? 1 : 0) + (sinceDays > 0 ? 1 : 0) > 0 && (
-                <span className="px-1 rounded bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] text-[9px]">
-                  {(envFilter !== 'ALL' ? 1 : 0) + (actFilter !== 'ALL' ? 1 : 0) + (sinceDays > 0 ? 1 : 0)}
-                </span>
-              )}
-            </button>
+          <select aria-label="Lọc theo AI (Desktop)" data-compact-touch="true" value={platFilter} onChange={(e) => setPlatFilter(e.target.value)} className="hidden sm:inline-block h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] font-mono-tech text-[10px] font-bold text-[var(--text-primary)] cursor-pointer" >{PLATFORMS.map((p) => { const cnt = stats.platCounts[p.key] || 0; return (<option key={p.key} value={p.key}>{p.key === 'ALL' ? `AI: Tất cả (${cnt})` : `${p.label} (${cnt})`}</option>); })}</select>
+          <div className="hidden sm:inline-flex items-center gap-1">
+            {([['ALL','Tất cả',stats.ok],['RUNNING','Chạy',stats.run],['ERROR','Lỗi',stats.errOnly],['BLOCKED','Chặn',stats.blkOnly]] as const).map(([stKey, lbl, cnt]) => { const active = statusFilter === stKey && !onlyAnomalies; return (<button key={stKey} type="button" data-compact-touch="true" onClick={() => { setOnlyAnomalies(false); setStatusFilter(stKey); }} className={`h-6 px-1.5 rounded font-mono-tech text-[10px] font-bold cursor-pointer whitespace-nowrap text-center ${active ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]' : stKey === 'ALL' ? 'border border-emerald-500/35 bg-emerald-500/10 text-emerald-400' : cnt > 0 ? (stKey === 'RUNNING' ? 'border border-amber-500/40 bg-amber-500/10 text-amber-400' : 'border border-red-500/40 bg-red-500/10 text-red-400') : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-muted)]'}`}>{lbl} {cnt}</button>); })}
+            <button type="button" data-compact-touch="true" onClick={() => setOnlyAnomalies((v) => !v)} className={`h-6 px-1.5 rounded font-mono-tech text-[10px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${onlyAnomalies ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]' : stats.anomTotal > 0 ? 'border border-red-500/45 bg-red-500/10 text-red-400' : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-muted)]'}`} title="Chỉ hiện các dòng có cảnh báo bất thường"><AlertTriangle className="w-3 h-3 shrink-0" /><span>!{stats.anomTotal}</span></button>
+          </div>
+          {workFilter !== 'ALL' && (<button type="button" data-compact-touch="true" onClick={() => setWorkFilter('ALL')} className="h-6 px-2 rounded bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] font-mono-tech text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer self-start sm:self-auto"><span>JOB: {shortId(workFilter, 12)}</span><X className="w-3 h-3" /></button>)}
+          {chatFilter !== 'ALL' && (<button type="button" data-compact-touch="true" onClick={() => setChatFilter('ALL')} className="h-6 px-2 rounded bg-sky-500/20 border border-sky-500/50 text-sky-400 font-mono-tech text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer self-start sm:self-auto"><span>CHAT: {shortId(chatFilter, 14)}</span><X className="w-3 h-3" /></button>)}
+          <div className="inline-flex items-center gap-1 sm:ml-auto">
+            {tabMode === 'FEED' && ([['z1','1.AI'],['z2','2.RON'],['z3','3.Vận hành']] as const).map(([zk, lbl]) => (<button key={zk} type="button" data-compact-touch="true" onClick={() => setZones((prev) => ({ ...prev, [zk]: !prev[zk] }))} className={`h-6 px-1.5 rounded border text-[10px] font-bold cursor-pointer ${zones[zk] ? 'border-sky-500/45 bg-sky-500/15 text-sky-400' : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-muted)]'}`}>{lbl}</button>))}
+            <button type="button" data-compact-touch="true" onClick={() => setFiltersOpen((v) => !v)} className={`hidden lg:inline-flex h-6 px-2 rounded border font-mono-tech text-[10px] font-bold items-center gap-1 cursor-pointer ${filtersOpen || envFilter !== 'ALL' || actFilter !== 'ALL' || sinceDays > 0 ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--accent-kicker)]' : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`} title="Mở bộ lọc nâng cao (ENV, ACT, Thời gian, 10-AI)"><SlidersHorizontal className="w-3 h-3" /><span>Bộ lọc</span>{(envFilter !== 'ALL' ? 1 : 0) + (actFilter !== 'ALL' ? 1 : 0) + (sinceDays > 0 ? 1 : 0) > 0 && (<span className="px-1 rounded bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] text-[9px]">{(envFilter !== 'ALL' ? 1 : 0) + (actFilter !== 'ALL' ? 1 : 0) + (sinceDays > 0 ? 1 : 0)}</span>)}</button>
           </div>
         </div>
 
         {/* COLLAPSIBLE ADVANCED FILTERS DRAWER (ONLY WHEN EXPANDED) */}
         {filtersOpen && (
-          <div className="pt-1.5 border-t border-[var(--border-hairline)] flex flex-wrap items-center gap-1.5">
-            <div className="flex flex-nowrap md:flex-wrap items-center gap-1 overflow-x-auto snap-rail">
-              {PLATFORMS.map((p) => {
-                const cnt = stats.platCounts[p.key] || 0;
-                const active = platFilter === p.key;
-                return (
-                  <button
-                    key={p.key}
-                    type="button"
-                    onClick={() => setPlatFilter(p.key)}
-                    className={`h-6 px-2 rounded font-mono-tech text-[10px] font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
-                      active
-                        ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
-                        : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {p.label} <span className="opacity-75">{cnt}</span>
-                  </button>
-                );
-              })}
+          <div className="pt-2 border-t border-[var(--border-hairline)] space-y-2">
+            <div className="grid grid-cols-3 lg:hidden gap-1.5">
+              <button type="button" data-compact-touch="true" onClick={() => void handleToggleGate()} className={`h-6 px-2 rounded border font-mono-tech text-[10px] font-bold cursor-pointer ${gateMode === 'ARMED' ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/20 text-[var(--accent-kicker)]' : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'}`}>GATE: {gateMode}</button>
+              <button type="button" data-compact-touch="true" onClick={() => void handleToggleLessons()} className={`h-6 px-2 rounded border font-mono-tech text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${lessonsOpen ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--accent-kicker)]' : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'}`}><BookOpen className="w-3 h-3" /><span>Bài học</span></button>
+              <span className="h-6 px-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] font-mono-tech text-[10px] text-[var(--text-secondary)] inline-flex items-center gap-1"><Lock className="w-3 h-3" /><span>Khóa: {locksCount}</span></span>
+              <button type="button" data-compact-touch="true" onClick={() => { const next = !paused; setPaused(next); setSseState(next ? 'PAUSED' : 'LIVE'); }} className="h-6 px-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer">{paused ? <Play className="w-3 h-3 text-emerald-400" /> : <Pause className="w-3 h-3 text-amber-400" />}<span>{paused ? 'Tiếp tục' : 'Tạm dừng'}</span></button>
+              <button type="button" data-compact-touch="true" onClick={handleExportCsv} className="h-6 px-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer"><Download className="w-3 h-3" /><span>Xuất CSV</span></button>
+              <a href="/traces/ui" target="_blank" rel="noopener noreferrer" className="h-6 px-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[10px] font-semibold inline-flex items-center gap-1"><ExternalLink className="w-3 h-3" /><span>Bản gốc</span></a>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5 ml-auto">
-              <select
-                value={envFilter}
-                onChange={(e) => setEnvFilter(e.target.value)}
-                className="h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[10.5px] text-[var(--text-primary)]"
-              >
-                <option value="ALL">ENV: Tất cả</option>
-                {envOptions.map((e) => (
-                  <option key={e} value={e}>{e}</option>
-                ))}
-              </select>
-              <select
-                value={actFilter}
-                onChange={(e) => setActFilter(e.target.value)}
-                className="h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[10.5px] text-[var(--text-primary)]"
-              >
-                <option value="ALL">ACT: Tất cả</option>
-                {actOptions.map((a) => (
-                  <option key={a} value={a}>{a}</option>
-                ))}
-              </select>
-              <select
-                value={sinceDays}
-                onChange={(e) => setSinceDays(Number(e.target.value))}
-                className="h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[10.5px] text-[var(--text-primary)]"
-              >
-                <option value={0}>Thời gian: Tất cả</option>
-                <option value={1}>24 giờ qua</option>
-                <option value={3}>3 ngày</option>
-                <option value={7}>7 ngày</option>
-              </select>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <div className="hidden md:flex md:flex-wrap items-center gap-1 w-auto">
+                {PLATFORMS.map((p) => { const cnt = stats.platCounts[p.key] || 0; const active = platFilter === p.key; return (<button key={p.key} type="button" data-compact-touch="true" onClick={() => setPlatFilter(p.key)} className={`h-6 px-2 rounded font-mono-tech text-[10px] font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap ${active ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]' : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}>{p.label} <span className="opacity-75">{cnt}</span></button>); })}
+              </div>
+              <div className="grid grid-cols-3 sm:flex items-center gap-1.5 w-full sm:w-auto sm:ml-auto">
+                <select data-compact-touch="true" value={envFilter} onChange={(e) => setEnvFilter(e.target.value)} className="h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[10.5px] text-[var(--text-primary)]"><option value="ALL">ENV: Tất cả</option>{envOptions.map((e) => (<option key={e} value={e}>{e}</option>))}</select>
+                <select data-compact-touch="true" value={actFilter} onChange={(e) => setActFilter(e.target.value)} className="h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[10.5px] text-[var(--text-primary)]"><option value="ALL">ACT: Tất cả</option>{actOptions.map((a) => (<option key={a} value={a}>{a}</option>))}</select>
+                <select data-compact-touch="true" value={sinceDays} onChange={(e) => setSinceDays(Number(e.target.value))} className="h-6 px-1.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[10.5px] text-[var(--text-primary)]"><option value={0}>Thời gian: Tất cả</option><option value={1}>24 giờ qua</option><option value={3}>3 ngày</option><option value={7}>7 ngày</option></select>
+              </div>
             </div>
           </div>
         )}
@@ -1194,7 +1104,7 @@ export const M14NativeLiveTrace: React.FC = () => {
                           <td colSpan={Math.max(1, colSpanTotal)} className="p-3">
                             <LiveTraceDetailDrawer
                               item={it}
-                              zones={zones}
+                              zones={{ z1: true, z2: true, z3: true }}
                               onCopy={handleCopy}
                               onFilterWork={(wid) => setWorkFilter((cur) => (cur === wid ? 'ALL' : wid))}
                               onInspectWork={(wid) => selectEntity({ type: 'WORK', id: wid }, true)}

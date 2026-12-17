@@ -1,64 +1,159 @@
 {
-  "version": "0.1-candidate",
-  "baselineReference": "RS-DESIGN-0.4.1",
-  "acceptance": "PENDING",
+  "version": "3.0",
+  "schema": "RONSHO_DESIGN_TOKENS_V3",
+  "brand": "RON AIOS · MISSION-GOVERNED CAPABILITY OPERATING SYSTEM",
+  "concept": "PRECISION IN MOTION",
+  "aesthetic": "Swiss High-Contrast × Industrial Editorial × Sovereign Command",
+  "singleSourceOfTruth": "Settings Center -> Appearance (SettingsWorkspace.tsx -> DesignContractShowcase.tsx)",
+  "zeroIframe": true,
   "colors": {
     "dark": {
-      "obsidianBlack": "#080A09",
-      "surface": "#101211",
-      "elevatedSurface": "#1A1C1A",
-      "subtleSurface": "#141715",
-      "ivoryPaperText": "#F3EEDF",
-      "secondaryText": "#A8ACA3",
-      "mutedText": "#82877D",
-      "signalOrange": "#FF790F",
-      "forestGreen": "#164E3F",
-      "softMint": "#87C9AB",
-      "borderHairline": "#30332E",
-      "borderStrong": "#464B43"
+      "--bg-canvas": "#08080A",
+      "--bg-surface": "#111115",
+      "--bg-hover": "#161820",
+      "--bg-elevated": "#19191F",
+      "--bg-subtle": "#14141A",
+      "--text-primary": "#FAFAF8",
+      "--text-secondary": "#D0D0C8",
+      "--text-muted": "#9A9A92",
+      "--border-hairline": "#26262E",
+      "--border-strong": "#3E3E4A",
+      "--accent-primary": "#F97316",
+      "--accent-kicker": "#FB923C",
+      "--accent-primary-ink": "#08080A"
     },
     "light": {
-      "ivoryPaperCanvas": "#F3EEDF",
-      "surface": "#FAF7EE",
-      "elevatedSurface": "#FFFFFF",
-      "subtleSurface": "#EAE4D2",
-      "obsidianText": "#080A09",
-      "secondaryText": "#494E45",
-      "mutedText": "#666B61",
-      "signalOrangeContrast": "#D95F02",
-      "forestGreen": "#164E3F",
-      "borderHairline": "#D4CEBE",
-      "borderStrong": "#B5AE9B"
+      "--bg-canvas": "#F6F6F2",
+      "--bg-surface": "#FFFFFF",
+      "--bg-hover": "#FAFAFA",
+      "--bg-elevated": "#ECECE6",
+      "--bg-subtle": "#EAEAE4",
+      "--text-primary": "#111114",
+      "--text-secondary": "#3F3F46",
+      "--text-muted": "#63636D",
+      "--border-hairline": "#D4D4CE",
+      "--border-strong": "#A6A69E",
+      "--accent-primary": "#C2410C",
+      "--accent-kicker": "#9A3412",
+      "--accent-primary-ink": "#FFFFFF"
+    },
+    "semantic": {
+      "--status-ok": {
+        "dark": "#34D399",
+        "light": "#059669"
+      },
+      "--status-warn": {
+        "dark": "#FBBF24",
+        "light": "#D97706"
+      },
+      "--status-danger": {
+        "dark": "#F87171",
+        "light": "#DC2626"
+      },
+      "--status-unknown": {
+        "dark": "#9A9A92",
+        "light": "#52525B"
+      },
+      "--data-emerald": {
+        "dark": "#34D399",
+        "light": "#10B981"
+      },
+      "--data-cyan": {
+        "dark": "#38BDF8",
+        "light": "#0284C7"
+      },
+      "--data-volt": {
+        "dark": "#EAE936",
+        "light": "#CA8A04"
+      },
+      "--data-coral": {
+        "dark": "#F87171",
+        "light": "#DC2626"
+      }
     }
   },
   "typography": {
     "families": {
-      "display": "Barlow Condensed, Plus Jakarta Sans, system-ui, sans-serif",
-      "sans": "Plus Jakarta Sans, system-ui, sans-serif",
-      "mono": "JetBrains Mono, ui-monospace, monospace"
+      "display": "\"Plus Jakarta Sans\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "sans": "\"Plus Jakarta Sans\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "mono": "\"JetBrains Mono\", ui-monospace, \"Cascadia Code\", Consolas, monospace"
     },
+    "weights": [
+      400,
+      500,
+      600,
+      700
+    ],
     "scalePx": {
-      "heroEditorial": "36px–68px (clamp(2.25rem, 4.2vw, 4.25rem))",
-      "pageTitle": "24px–32px",
-      "sectionTitle": "20px–24px",
-      "cardTitle": "15px–18px",
-      "body": "14px–16px",
-      "dataGrid": "13px–14px",
-      "navigation": "13px–14px",
-      "inspector": "13px–14px",
-      "metadata": "12px–13px",
-      "kpi": "32px–46px",
-      "technicalIdHash": "12px–13px"
+      "pageTitle": "20px-28px",
+      "sectionTitle": "15px-20px",
+      "cardTitle": "13.5px-16px",
+      "body": "13.5px-15px",
+      "metadata": "11px-12.5px",
+      "kpi": "22px-36px",
+      "technicalIdHash": "11px-12.5px"
     },
     "lineHeightBody": 1.5,
     "tabularNumerals": true
   },
-  "spacingPx": [4, 8, 12, 16, 20, 24, 32, 48],
-  "density": {
-    "compact": { "panelPx": 12, "cardPx": 12, "gapPx": 10, "rowHeightPx": 36 },
-    "comfortable": { "panelPx": 20, "cardPx": 16, "gapPx": 16, "rowHeightPx": 44 },
-    "presentation": { "panelPx": 28, "cardPx": 24, "gapPx": 24, "rowHeightPx": 52 }
+  "responsive": {
+    "desktopCanonicalViewport": "1440x900",
+    "mobileCanonicalViewport": "390x844",
+    "minTouchHeightPx": 44,
+    "breakpoints": {
+      "sm": 640,
+      "md": 768,
+      "lg": 1024,
+      "xl": 1280,
+      "2xl": 1536
+    }
   },
+  "density": {
+    "compact": {
+      "panelPx": 14,
+      "cardPx": 12,
+      "gapPx": 10,
+      "rowHeightPx": 36
+    },
+    "comfortable": {
+      "panelPx": 24,
+      "cardPx": 18,
+      "gapPx": 16,
+      "rowHeightPx": 44
+    },
+    "presentation": {
+      "panelPx": 30,
+      "cardPx": 24,
+      "gapPx": 24,
+      "rowHeightPx": 52
+    }
+  },
+  "forbiddenRules": [
+    {
+      "id": "BAN-01",
+      "rule": "0% iframe across all 3 Domains (pure React + CSS variables)."
+    },
+    {
+      "id": "BAN-02",
+      "rule": "No hardcoded dark/light hex backgrounds (bg-[#0...], bg-[#1...], bg-white/[0.0x])."
+    },
+    {
+      "id": "BAN-03",
+      "rule": "No hardcoded zinc dark-mode text classes (text-zinc-100..500, placeholder-zinc-400..500)."
+    },
+    {
+      "id": "BAN-04",
+      "rule": "No hardcoded translucent white borders (border-white/[0.0x], border-white/10)."
+    },
+    {
+      "id": "BAN-05",
+      "rule": "No arbitrary font-family overrides (font-['...']) bypassing --font-sans / --font-mono."
+    },
+    {
+      "id": "BAN-06",
+      "rule": "No duplicate nested navigation sidebars inside feature modules; use Tier-2 Domain Sidebar + Pinning."
+    }
+  ],
   "printA4": {
     "size": "210mm x 297mm (A4 portrait)",
     "marginMm": 14

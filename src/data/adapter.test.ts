@@ -5,6 +5,7 @@ import {
   buildReportCsv,
   buildReportHtml,
   buildReportJson,
+  buildReportMarkdown,
   computeWorkStateMatrix,
   formatAuditWindowVN,
   formatNullableMetric,
@@ -123,4 +124,25 @@ test('Vietnam UTC+7 timestamp formatters convert ISO and audit windows determini
   assert.equal(formatAuditWindowVN('2026-11-28T12:31Z–12:34Z'), '28/11/2026 · 19:31–19:34 (+07)');
   assert.equal(formatVietnamTime(null), 'UNKNOWN');
   assert.equal(DEMO_SNAPSHOT.meta.host, 'RON-LOCAL-NODE');
+});
+
+test('Report exporters v2 support domain scope, automation tasks, all 7 modes and Markdown', () => {
+  const mockAuto = {
+    summary: { total_routes: 14, active_routes: 14, partial_routes: 0, hooks_total: 6, hooks_verified: 6, windows_tasks_total: 2, windows_tasks_ready: 1, windows_tasks_disabled: 0, windows_tasks_error: 1, daemons_online: 4, daemons_total: 4 },
+    windows_tasks: [{ TaskName: 'RON_AIOS_B08_3AM_Evolution', State: 'Ready', LastRun: '2026-12-15', NextRun: '2026-12-16', LastResult: 1 }],
+    routes: [{ route_code: 'AUTO-01', name_vi: 'Morning Brief', owner_block: 'B02', trigger_code: 'CRON', lifecycle_state: 'ACTIVE' }],
+  };
+  const md = buildReportMarkdown(DEMO_SNAPSHOT, 'OPERATIONAL', { scope: 'SYS', automation: mockAuto });
+  assert.ok(md.includes('RON_AIOS_B08_3AM_Evolution'));
+  assert.ok(md.includes('System Control'));
+  const aiJson = JSON.parse(buildReportJson(DEMO_SNAPSHOT, 'WORK_AI', { scope: 'AI' }));
+  assert.equal(aiJson.domain_scope, 'AI');
+  assert.equal(aiJson.blocks.length, 0);
+  assert.ok(aiJson.sessions.length > 0);
+  const opCsv = buildReportCsv(DEMO_SNAPSHOT, 'OPERATIONAL', { scope: 'SYS', automation: mockAuto });
+  assert.ok(opCsv.includes('WINDOWS_TASK'));
+  assert.ok(opCsv.includes('RON_AIOS_B08_3AM_Evolution'));
+  const htmlDark = buildReportHtml(DEMO_SNAPSHOT, 'OPERATIONAL', { scope: 'SYS', theme: 'dark', automation: mockAuto });
+  assert.ok(htmlDark.includes('#0B0D11'));
+  assert.ok(htmlDark.includes('RON_AIOS_B08_3AM_Evolution'));
 });

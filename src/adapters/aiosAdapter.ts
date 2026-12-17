@@ -283,6 +283,12 @@ export interface SelfHealthDiagnosticReport {
   sick_count: number;
   degraded_count: number;
   healthy_count: number;
+  overall_state?: 'OK' | 'DEGRADED' | 'SICK' | 'NO_DATA';
+  connectivity_state?: 'ONLINE' | 'OFFLINE' | 'SIMULATED';
+  permission_state?: 'ALLOWED' | 'READ_ONLY_LOCKED' | 'SOVEREIGN_RON_REQUIRED';
+  outcome_state?: 'VERIFIED_OK' | 'DEGRADED' | 'FAILED' | 'NO_DATA';
+  real_sample_count?: number;
+  mock_simulated_count?: number;
 }
 
 /* ============================================================================
@@ -890,19 +896,26 @@ export function buildSelfHealthReport(params: {
     domain: 'SYS' | 'AI' | 'PRJ',
     steps: WorkflowStepHealth[]
   ): WorkflowPipelineHealth => {
-    const firstSick = steps.find((s) => s.health === 'SICK');
-    const firstDegraded = steps.find((s) => s.health === 'DEGRADED');
-    const firstUnknown = steps.find((s) => s.health === 'UNKNOWN');
+    const normalizedSteps: WorkflowStepHealth[] =
+      params.mode === 'MOCK'
+        ? steps.map((s) => ({ ...s, health: 'MOCK_SIMULATED' as DiagnosticStageHealth, truth_state: 'MOCK' as TruthState }))
+        : steps;
+    const firstSick = normalizedSteps.find((s) => s.health === 'SICK');
+    const firstDegraded = normalizedSteps.find((s) => s.health === 'DEGRADED');
+    const firstUnknown = normalizedSteps.find((s) => s.health === 'UNKNOWN');
 
-    const overall_health: DiagnosticStageHealth = firstSick
-      ? 'SICK'
-      : firstDegraded
-        ? 'DEGRADED'
-        : firstUnknown
-          ? 'UNKNOWN'
-          : steps.every((s) => s.health === 'HEALTHY')
-            ? 'HEALTHY'
-            : 'MOCK_SIMULATED';
+    const overall_health: DiagnosticStageHealth =
+      params.mode === 'MOCK'
+        ? 'MOCK_SIMULATED'
+        : firstSick
+          ? 'SICK'
+          : firstDegraded
+            ? 'DEGRADED'
+            : firstUnknown
+              ? 'UNKNOWN'
+              : normalizedSteps.every((s) => s.health === 'HEALTHY')
+                ? 'HEALTHY'
+                : 'MOCK_SIMULATED';
 
     const failing = firstSick ?? firstDegraded ?? firstUnknown ?? null;
     const summary_vi = failing
@@ -918,7 +931,7 @@ export function buildSelfHealthReport(params: {
       overall_health,
       failing_step_index: failing ? failing.step_index : null,
       summary_vi,
-      steps,
+      steps: normalizedSteps,
     };
   };
 
@@ -982,7 +995,7 @@ export function buildSelfHealthReport(params: {
       {
         step_index: 1,
         pillar_name: 'Input',
-        endpoint_or_target: 'Probe :8001 / :8788 / :8814 / :5174',
+        endpoint_or_target: 'Probe :8001 / :8791 / :3000 / :5174',
         health: 'HEALTHY',
         truth_state: dbStepTruth,
         detail_vi: 'Danh mục 10 cổng chuẩn hóa đã sẵn sàng kiểm tra.',
@@ -1183,6 +1196,20 @@ export function buildSelfHealthReport(params: {
     ...button_probes.map((b) => b.health),
     ...workflow_pipelines.map((w) => w.overall_health),
   ];
+  const mock_simulated_count = allStatuses.filter((s) => s === 'MOCK_SIMULATED').length;
+  const realStatuses = params.mode === 'MOCK' ? [] : allStatuses.filter((s) => s !== 'MOCK_SIMULATED');
+  const real_sample_count = realStatuses.length;
+  const sick_count = realStatuses.filter((s) => s === 'SICK').length;
+  const degraded_count = realStatuses.filter((s) => s === 'DEGRADED').length;
+  const healthy_count = realStatuses.filter((s) => s === 'HEALTHY').length;
+  const overall_state: SelfHealthDiagnosticReport['overall_state'] =
+    real_sample_count === 0 ? 'NO_DATA' : sick_count > 0 ? 'SICK' : degraded_count > 0 ? 'DEGRADED' : 'OK';
+  const connectivity_state: SelfHealthDiagnosticReport['connectivity_state'] =
+    params.mode === 'MOCK' ? 'SIMULATED' : params.bridgeReachable ? 'ONLINE' : 'OFFLINE';
+  const permission_state: SelfHealthDiagnosticReport['permission_state'] =
+    isLiveBlocked ? 'READ_ONLY_LOCKED' : 'SOVEREIGN_RON_REQUIRED';
+  const outcome_state: SelfHealthDiagnosticReport['outcome_state'] =
+    real_sample_count === 0 ? 'NO_DATA' : sick_count > 0 ? 'FAILED' : degraded_count > 0 ? 'DEGRADED' : 'VERIFIED_OK';
 
   return {
     checked_at_utc: checkedAt,
@@ -1195,9 +1222,15 @@ export function buildSelfHealthReport(params: {
     truth_guard_checks,
     button_probes,
     workflow_pipelines,
-    sick_count: allStatuses.filter((s) => s === 'SICK').length,
-    degraded_count: allStatuses.filter((s) => s === 'DEGRADED').length,
-    healthy_count: allStatuses.filter((s) => s === 'HEALTHY' || s === 'MOCK_SIMULATED').length,
+    sick_count,
+    degraded_count,
+    healthy_count,
+    overall_state,
+    connectivity_state,
+    permission_state,
+    outcome_state,
+    real_sample_count,
+    mock_simulated_count,
   };
 }
 
@@ -2056,7 +2089,7 @@ export class LiveBridgeAiosAdapter implements AiosDataAdapter {
     ] = await Promise.all([
       this.requestBridge<unknown>('GET', '/overview'),
       this.requestBridge<unknown[]>('GET', '/decisions'),
-      this.requestBridge<unknown[]>('GET', '/works'),
+      this.requestBridge<unknown[]>('GET', '/works?limit=300&exclude_cancelled=true'),
       this.requestBridge<unknown[]>('GET', '/verifications'),
       this.requestBridge<unknown[]>('GET', '/assets'),
       this.requestBridge<unknown[]>('GET', '/knowledge-docs'),

@@ -30,6 +30,7 @@ import { registerCanaryRoutes } from './src/server/canaryRoutes.ts';
 import { registerAutomationControlRoutes } from './src/server/automationControlRoutes.ts';
 import { registerBinGuardianRoutes } from './server/routes/binGuardianRoutes.ts';
 import { registerFunnelAccessGate } from './src/server/funnelAccessGate.ts';
+import { registerWorkspaceProxyRoutes } from './src/server/workspaceProxyRoutes.ts';
 import {
   createDefaultAiPlatformConfig,
   isValidCredentialRef,
@@ -248,6 +249,8 @@ async function startServer() {
     res.status(204).end();
   });
   registerFunnelAccessGate(app);
+  // Wave 4 Stage 1: forward /api/v1/workspace/* (JSON + SSE) to Workspace :8791 + loopback-only Ollama probe
+  registerWorkspaceProxyRoutes(app);
 
   // =========================================================================
   // 1. DECISIONS API (gemini-decision-1 — zero output tokens)

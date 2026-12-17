@@ -69,7 +69,7 @@ test('parseFreeProvidersStatusPayload parses live B05_FREE_PROVIDERS_4LIGHTS_V1 
         key_present: true,
         key_count: 5,
         cooldown_remaining_sec: 18.5,
-        last_model: 'gemini-2.5-flash',
+        last_model: 'gemini-3.8-flash',
         success_count: 120,
         error_count: 3,
         total_saved_tokens: 90000,

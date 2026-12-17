@@ -5,7 +5,7 @@ export interface KpiCardItem {
   label: string;
   value: string | number;
   hint?: string;
-  tone?: 'neutral' | 'nominal' | 'warning' | 'critical';
+  tone?: 'neutral' | 'info' | 'success' | 'nominal' | 'warning' | 'critical';
   onClick?: () => void;
   active?: boolean;
 }
@@ -32,15 +32,19 @@ interface SystemThreeBandPageProps {
 
 const TONE_VALUE_CLASS: Record<NonNullable<KpiCardItem['tone']>, string> = {
   neutral: 'text-[var(--text-primary)]',
+  info: 'text-sky-400',
+  success: 'text-emerald-400',
   nominal: 'text-[var(--accent-kicker)]',
-  warning: 'text-amber-500',
+  warning: 'text-amber-400',
   critical: 'text-[var(--data-coral)]',
 };
 
 const TONE_BORDER_CLASS: Record<NonNullable<KpiCardItem['tone']>, string> = {
-  neutral: 'border-[var(--border-hairline)]',
-  nominal: 'border-[var(--accent-primary)]/30',
-  warning: 'border-amber-500/40',
+  neutral: 'border-[var(--border-strong)]',
+  info: 'border-sky-500/45',
+  success: 'border-emerald-500/45',
+  nominal: 'border-[var(--accent-primary)]/40',
+  warning: 'border-amber-500/45',
   critical: 'border-[var(--data-coral)]/50',
 };
 
@@ -73,7 +77,7 @@ export const SystemThreeBandPage: React.FC<SystemThreeBandPageProps> = ({
   detailContent,
 }) => {
   return (
-    <div data-testid={testId} className="w-full pb-16 md:pb-0">
+    <div data-testid={testId} className="w-full pb-20 md:pb-0">
       {/* BAND 2 (STICKY PAGE HEADLINE — stays locked below CommandBar when scrolling) */}
       <header
         data-testid="system-page-header"
@@ -81,15 +85,15 @@ export const SystemThreeBandPage: React.FC<SystemThreeBandPageProps> = ({
         data-grid-units="2"
         className="w-full md:sticky md:top-12 md:z-20 md:h-[76px] md:min-h-[76px] md:max-h-[76px] border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/95 backdrop-blur-md flex items-center"
       >
-        <div className="w-full max-w-[1440px] mx-auto px-0 md:px-6 lg:px-8 py-2.5 md:py-0 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+        <div className="w-full max-w-[1440px] mx-auto px-0 md:px-6 lg:px-8 py-2 md:py-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 text-[10.5px] sm:text-[11px] font-mono-tech uppercase tracking-[0.08em] text-[var(--text-muted)]">
-              <span className="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--accent-kicker)] font-bold">
+              <span className="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--accent-kicker)] font-bold whitespace-nowrap shrink-0">
                 {code}
               </span>
               <span className="truncate">{topModel}</span>
             </div>
-            <h1 className="mt-0.5 text-[18px] sm:text-[20px] font-semibold tracking-tight text-[var(--text-primary)] leading-tight truncate">
+            <h1 className="mt-0.5 text-[15px] sm:text-[20px] font-semibold tracking-tight text-[var(--text-primary)] leading-tight truncate">
               {title}
             </h1>
             <p className="mt-0.5 text-[11.5px] sm:text-[12px] text-[var(--text-secondary)] leading-snug line-clamp-1">
@@ -137,7 +141,7 @@ export const SystemThreeBandPage: React.FC<SystemThreeBandPageProps> = ({
                     )}
                   </div>
                   <div
-                    className={`mt-0.5 text-[20px] sm:text-[22px] font-semibold tabular-nums leading-tight ${TONE_VALUE_CLASS[tone]}`}
+                    className={`mt-0.5 text-[17px] sm:text-[22px] font-semibold tabular-nums leading-tight ${TONE_VALUE_CLASS[tone]}`}
                   >
                     {kpi.value}
                   </div>
@@ -185,7 +189,7 @@ export const SystemThreeBandPage: React.FC<SystemThreeBandPageProps> = ({
           className="w-full lg:h-[288px] lg:min-h-[288px] lg:max-h-[288px] border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] flex flex-col"
         >
           <div className="w-full max-w-[1440px] mx-auto px-0 md:px-6 lg:px-8 py-2.5 flex-1 min-h-0 flex flex-col">
-            <div className="border-glow-surface relative flex-1 min-h-0 overflow-y-auto rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3">
+            <div className="border-glow-surface relative flex-1 min-h-0 overflow-visible lg:overflow-y-auto rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5 sm:p-3">
               {radarChart}
             </div>
           </div>
@@ -253,7 +257,7 @@ export const SystemThreeBandPage: React.FC<SystemThreeBandPageProps> = ({
                   <h2 className="text-[13.5px] font-semibold text-[var(--text-primary)] truncate">
                     {detailTitle}
                   </h2>
-                  {detailActions && <div className="flex items-center gap-2">{detailActions}</div>}
+                  {detailActions && <div className="w-full sm:w-auto flex items-center gap-2">{detailActions}</div>}
                 </div>
               )}
               <div className="flex-1 min-h-0 overflow-y-auto px-3 py-2 flex flex-col">

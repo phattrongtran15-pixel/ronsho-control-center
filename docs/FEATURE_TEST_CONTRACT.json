@@ -1,0 +1,172 @@
+{
+  "schema": "RONSHO_FEATURE_TEST_CONTRACT_V1",
+  "version": "3.0",
+  "brand": "RON AIOS · MISSION-GOVERNED CAPABILITY OPERATING SYSTEM",
+  "target_app": {
+    "path": "products/ronsho-control-center",
+    "primary_port": 3000,
+    "workspace_proxy_port": 8791,
+    "bridge_port": 8001,
+    "zero_iframe": true,
+    "max_new_file_sloc": 300
+  },
+  "domains": [
+    {
+      "domain_id": "DOMAIN_1_SYSTEM_MANAGEMENT",
+      "code": "SYS",
+      "title": "System Management",
+      "modules": [
+        "SYS-01..SYS-08",
+        "SC-03B System Arsenal"
+      ],
+      "upstream": [
+        "Bridge :8001 (/api/v2/aios-adapter/*)",
+        "Workspace :8791 (/api/v1/workspace/capabilities*)"
+      ]
+    },
+    {
+      "domain_id": "DOMAIN_2_AI_WORKSPACE",
+      "code": "AI",
+      "title": "AI Workspace (3 Tabs + Flexible Sidebar Pin)",
+      "tabs": [
+        "Tab 1 · AI Communication",
+        "Tab 2 · Note (M18 + 5-Layer Soul/Memory + 8 Modes)",
+        "Tab 3 · More (9 Cards + Pin to Sidebar)"
+      ],
+      "upstream": [
+        "Workspace :8791 (/api/v1/workspace/* SSE & JSON)"
+      ]
+    },
+    {
+      "domain_id": "DOMAIN_3_PROJECT_AND_ASSETS",
+      "code": "PRJ",
+      "title": "Project & Assets (MR-01)",
+      "features": [
+        "Live Projects Kanban",
+        "Hộp Chưa phân loại (Uncategorized)",
+        "Linked Assets & Versions",
+        "GP-07 Receipts",
+        "Lessons Learned",
+        "Cross-Domain Work/Session Reopen"
+      ],
+      "upstream": [
+        "AIOS.db via Bridge :8001",
+        "Workspace :8791 sessions"
+      ]
+    }
+  ],
+  "unified_settings_mr02": {
+    "code": "MR-02",
+    "single_entry": true,
+    "total_items": 22,
+    "groups_count": 5,
+    "scope_precedence": [
+      "Policy",
+      "Session",
+      "Project",
+      "User",
+      "Default"
+    ],
+    "precedence_expression": "Policy > Session > Project > User > Default",
+    "operations_supported": [
+      "read",
+      "write",
+      "reload",
+      "restore"
+    ]
+  },
+  "v01_audit_fixes": [
+    {
+      "id": "AUD-01",
+      "area": "M16 Self-Health",
+      "requirement": "Tách riêng probe thật và MOCK_SIMULATED; không cộng MOCK_SIMULATED vào mẫu khỏe thật; 0 mẫu thật -> NO_DATA và để trống tỷ lệ (—); tách rõ kết nối, quyền và kết quả."
+    },
+    {
+      "id": "AUD-02",
+      "area": "System Arsenal (SC-03B)",
+      "requirement": "Bỏ nhãn LIVE cố định; khi tải lỗi hoặc mất nguồn phải đổi sang STALE (kèm mốc đọc tốt cuối) hoặc QUERY_ERROR và khóa nút chạy thử công cụ."
+    },
+    {
+      "id": "AUD-03",
+      "area": "Quyền nghiệm thu (GP-07 & Sovereign T4)",
+      "requirement": "UI và API tách rõ receipt (Executed) / readback / GP-07 (VERIFIED bởi CODEX_EXEC) / quyết định ACCEPTED duy nhất của anh Ron; cấm luồng tự chốt ACCEPTED."
+    },
+    {
+      "id": "AUD-04",
+      "area": "Adapter Contract Unified v3.0",
+      "requirement": "Đồng bộ governance/contracts/aios_adapter_contract.json và products/ronsho-control-center/aios_adapter_contract.json thành 1 chuẩn khớp Bridge :8001 và bảng thật AIOS.db."
+    },
+    {
+      "id": "AUD-05",
+      "area": "Settings 22 & Runbook Hygiene",
+      "requirement": "Xóa toàn bộ tham chiếu cổng sandbox cũ :8814 trong RUNBOOK.md và hồ sơ truyền thừa; kiểm chứng đủ 22 mục Settings (đọc, ghi, tải lại, khôi phục)."
+    }
+  ],
+  "acceptance_cases": [
+    {
+      "id": "TC-01",
+      "name": "Nguồn mô phỏng",
+      "rule": "Chế độ MOCK gắn nhãn MOCK_SIMULATED, healthy_count thật = 0, trạng thái tổng NO_DATA và tỷ lệ hiển thị '—'."
+    },
+    {
+      "id": "TC-02",
+      "name": "Mất nguồn Arsenal",
+      "rule": "Khi :8791 mất kết nối, System Arsenal chuyển sang STALE (nếu có mốc đọc tốt cuối) hoặc QUERY_ERROR và khóa toàn bộ nút chạy thử."
+    },
+    {
+      "id": "TC-03",
+      "name": "Bridge còn công cụ lỗi",
+      "rule": "Khi Bridge/Workspace còn sống nhưng 1 tool trả lỗi, cô lập lỗi tại thẻ tool (TOOL_EXEC_ERROR), giữ nguồn LIVE cho các tool khác."
+    },
+    {
+      "id": "TC-04",
+      "name": "Không AI",
+      "rule": "Khi tất cả provider AI tắt hoặc thiếu key, Tab AI Communication báo trạng thái NO_AI_AVAILABLE rõ ràng, không treo UI hoặc giả lập câu trả lời."
+    },
+    {
+      "id": "TC-05",
+      "name": "Cô lập lỗi",
+      "rule": "Mỗi miền và AI Workspace bọc ErrorBoundary riêng; lỗi 1 mô-đun không làm sập thanh điều hướng 3 Miền hoặc Settings."
+    },
+    {
+      "id": "TC-06",
+      "name": "Khóa ghi",
+      "rule": "Khi bật Kill-Switch HTTP 423 hoặc Bridge LIVE offline (READ_ONLY_FALLBACK), mọi thao tác ghi/chạy lệnh đều bị chặn Fail-Closed."
+    },
+    {
+      "id": "TC-07",
+      "name": "Giao lại",
+      "rule": "Hỗ trợ hủy lượt chạy (cancel run_id/client_run_id) và giao lại (retry/redispatch) trên AI Communication, A2A DLQ và Parallel Branch."
+    },
+    {
+      "id": "TC-08",
+      "name": "Hàng đợi",
+      "rule": "Tách riêng openVerifierQueue khỏi tổng Work; hiển thị hàng đợi GP-07, Deferred Queue và A2A DLQ không gộp nhầm số đếm."
+    },
+    {
+      "id": "TC-09",
+      "name": "Đổi phiên",
+      "rule": "Chuyển đổi mượt giữa các phiên AI và dự án/nhánh Git mà không rò rỉ lịch sử; mở lại trực tiếp phiên từ Miền 3 sang Miền 2."
+    },
+    {
+      "id": "TC-10",
+      "name": "Thêm và gỡ module",
+      "rule": "Ghim (Pin) thẻ công cụ từ Tab More lên Sidebar Miền 2 và gỡ ghim thu về More; lưu bền vững qua reload (localStorage + ui-preferences)."
+    },
+    {
+      "id": "TC-11",
+      "name": "Settings và phục hồi",
+      "rule": "22 mục Settings tuân thủ thứ tự ưu tiên Policy > Session > Project > User > Default; đọc, ghi, tải lại và khôi phục mặc định toàn vẹn."
+    },
+    {
+      "id": "TC-12",
+      "name": "Quyền nghiệm thu",
+      "rule": "AI tối đa chốt DONE; Verifier độc lập khác họ (CODEX_EXEC) chốt VERIFIED; chỉ anh Ron (sovereign_confirmed=true) mới chốt ACCEPTED."
+    },
+    {
+      "id": "TC-13",
+      "name": "Dấu vết xuyên miền",
+      "rule": "Mã WRK-*, session_id và biên lai VRF-* liên thông xuyên suốt Miền 1 (Work/Trace) <-> Miền 2 (AI Session) <-> Miền 3 (Project & Assets)."
+    }
+  ]
+}

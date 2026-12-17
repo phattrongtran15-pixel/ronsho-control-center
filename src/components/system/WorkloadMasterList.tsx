@@ -14,7 +14,7 @@ export const WorkloadMasterList: React.FC<WorkloadMasterListProps> = ({
   onSelectWork,
 }) => {
   return (
-    <div className="lg:col-span-4 min-h-0 flex flex-col rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden">
+    <div className="flex-1 min-h-0 flex flex-col rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden">
       <div className="shrink-0 px-3 py-1.5 bg-[var(--bg-elevated)]/60 border-b border-[var(--border-hairline)] flex items-center justify-between font-mono-tech text-[10px] font-bold uppercase text-[var(--text-muted)]">
         <span>Danh sách Job ({bundles.length})</span>
         <span>Sạch % · Bước</span>

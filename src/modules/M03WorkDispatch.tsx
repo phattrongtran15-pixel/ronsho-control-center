@@ -1,159 +1,82 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Lock, Radio, RefreshCw, RotateCcw, Search } from 'lucide-react';
-import {
-  fetchShiftBoard,
-  postPushVerifier,
-  postSovereignWorkAction,
-  type ShiftBoardResponse,
-} from '../adapters/bridgeOpsClient';
+import { Lock } from 'lucide-react';
+import { fetchShiftBoard, postPushVerifier, postSovereignWorkAction, type ShiftBoardResponse } from '../adapters/bridgeOpsClient';
 import { useControlCenter } from '../state/ControlCenterContext';
-import {
-  STATIONS,
-  enrichWorkItems,
-  shortWid,
-  type EnrichedWorkItem,
-  type StationKey,
-  type WorkViewMode,
-} from '../components/work/workBoardModel';
+import { callWorkBridge } from '../components/shell/WorkSovereignActionCard';
+import type { WorkItem } from '../types/controlCenter';
+import { QUADRANT_META, STATIONS, VIEW_CATALOG, enrichWorkItems, mergeWorkSources, shortWid, sortWorkItems, type CardDensity, type EnrichedWorkItem, type QuadrantCode, type StationKey, type WorkPresetKey, type WorkSortKey, type WorkViewMode } from '../components/work/workBoardModel';
 import { LeadtimeBar, TimelineBadge, WorkMultiViews } from '../components/work/WorkMultiViews';
-
-const MORE_MODES: Array<{ value: WorkViewMode; label: string }> = [
-  { value: 'todo', label: 'To-do Checklist' },
-  { value: 'timeline', label: 'Timeline Mốc' },
-  { value: 'raci', label: 'Ma trận RACI' },
-  { value: 'kpi', label: 'KPI Hiệu suất' },
-];
-
-function loadWipLimits(): Record<StationKey, number | null> {
-  const base = {} as Record<StationKey, number | null>;
-  STATIONS.forEach((s) => {
-    base[s.key] = s.defaultWip;
-  });
-  try {
-    const raw = window.localStorage.getItem('ron_kanban_wip_v2');
-    if (raw) {
-      const parsed = JSON.parse(raw) as Record<string, number | null>;
-      STATIONS.forEach((s) => {
-        if (s.key in parsed) base[s.key] = parsed[s.key];
-      });
-    }
-  } catch {
-    // ignore
-  }
-  return base;
-}
-
+import { DispatchToolbar, type DispatchChecklistFilters, type SmartInsightPill } from '../components/work/DispatchToolbar';
+const ALL_VIEW_IDS: WorkViewMode[] = VIEW_CATALOG.map((v) => v.id);
+const DEFAULT_PINNED: WorkViewMode[] = VIEW_CATALOG.filter((v) => v.defaultPinned).map((v) => v.id);
+function loadPinnedViews(): WorkViewMode[] { try { const raw = window.localStorage.getItem('ron_dispatch_pinned_views_v4'); if (raw) { const arr = (JSON.parse(raw) as WorkViewMode[]).filter((v) => ALL_VIEW_IDS.includes(v)); if (arr.length > 0) return arr; } } catch {} return DEFAULT_PINNED; }
+function loadDefaultView(): WorkViewMode { const d = window.localStorage.getItem('ron_dispatch_default_view_v4') as WorkViewMode | null; return d && ALL_VIEW_IDS.includes(d) ? d : 'kanban'; }
+const ACTION_TO_STATUS: Record<string, string> = { ACCEPT: 'ACCEPTED', HOLD: 'HOLD', RESUME: 'IN_PROCESS', REWORK: 'IN_PROCESS', CANCEL_ARCHIVE: 'CANCELLED' };
+function loadWipLimits(): Record<StationKey, number | null> { const base = {} as Record<StationKey, number | null>; STATIONS.forEach((s) => { base[s.key] = s.defaultWip; }); try { const raw = window.localStorage.getItem('ron_kanban_wip_v2'); if (raw) { const parsed = JSON.parse(raw) as Record<string, number | null>; STATIONS.forEach((s) => { if (s.key in parsed) base[s.key] = parsed[s.key]; }); } } catch {} return base; }
+function loadBoolMap(key: string, defaults: Partial<Record<StationKey, boolean>> = {}): Record<StationKey, boolean> { const base = {} as Record<StationKey, boolean>; STATIONS.forEach((s) => { base[s.key] = Boolean(defaults[s.key]); }); try { const raw = window.localStorage.getItem(key); if (raw) { const parsed = JSON.parse(raw) as Record<string, boolean>; STATIONS.forEach((s) => { if (s.key in parsed) base[s.key] = Boolean(parsed[s.key]); }); } } catch {} return base; }
 export const M03WorkDispatch: React.FC = () => {
-  const { selectEntity, refreshSnapshot, navigate } = useControlCenter();
+  const { snapshot, selectEntity, refreshSnapshot, navigate } = useControlCenter();
   const [board, setBoard] = useState<ShiftBoardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
-
-  const [viewMode, setViewMode] = useState<WorkViewMode>(() => {
-    const saved = window.localStorage.getItem('ron_work_view_mode_v2') as WorkViewMode | null;
-    return saved && ['kanban', 'table', 'gantt', 'issues', 'todo', 'timeline', 'raci', 'kpi'].includes(saved)
-      ? saved
-      : 'kanban';
-  });
+  const [defaultView, setDefaultViewState] = useState<WorkViewMode>(loadDefaultView);
+  const [pinnedViews, setPinnedViews] = useState<WorkViewMode[]>(loadPinnedViews);
+  const [viewMode, setViewMode] = useState<WorkViewMode>(() => { const saved = window.localStorage.getItem('ron_work_view_mode_v2') as WorkViewMode | null; return saved && ALL_VIEW_IDS.includes(saved) ? saved : loadDefaultView(); });
   const [liveSync, setLiveSync] = useState<boolean>(() => window.localStorage.getItem('ron_live_15s_v2') === '1');
-  const [shipCollapsed, setShipCollapsed] = useState<boolean>(
-    () => window.localStorage.getItem('ron_ship_col_v2') !== '0'
-  );
   const [wipLimits, setWipLimits] = useState<Record<StationKey, number | null>>(loadWipLimits);
-
-  // Filters
+  const [collapsedCols, setCollapsedCols] = useState<Record<StationKey, boolean>>(() => loadBoolMap('ron_kanban_collapsed_v3', { ship: true }));
+  const [hiddenCols, setHiddenCols] = useState<Record<StationKey, boolean>>(() => loadBoolMap('ron_kanban_hidden_v3'));
+  const [autoHideEmpty, setAutoHideEmpty] = useState<boolean>(() => window.localStorage.getItem('ron_kanban_autohide_empty_v3') === '1');
+  const [cardDensity, setCardDensity] = useState<CardDensity>(() => { const d = window.localStorage.getItem('ron_kanban_density_v3'); return d === 'compact' || d === 'full' ? d : 'standard'; });
   const [q, setQ] = useState('');
-  const [fDomain, setFDomain] = useState('ALL');
-  const [fOwner, setFOwner] = useState('ALL');
-  const [fTimeline, setFTimeline] = useState('ALL');
-  const [fBlocker, setFBlocker] = useState('ALL');
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-
-  // Column selection + Shift range
-  const [selectedByCol, setSelectedByCol] = useState<Record<StationKey, Set<string>>>(() => ({
-    demand: new Set(),
-    in_process: new Set(),
-    block: new Set(),
-    hold: new Set(),
-    done: new Set(),
-    verify: new Set(),
-    accept: new Set(),
-    ship: new Set(),
-  }));
+  const [preset, setPreset] = useState<WorkPresetKey>('ALL');
+  const [sortBy, setSortBy] = useState<WorkSortKey>('UPDATED_DESC');
+  const [filters, setFilters] = useState<DispatchChecklistFilters>({ domains: [], quadrants: [], owners: [], timelines: [], blockerMode: 'ALL' });
+  const [hideAutoBind, setHideAutoBind] = useState<boolean>(() => window.localStorage.getItem('ron_dispatch_hide_autobind_v1') !== '0');
+  const [mobileStation, setMobileStation] = useState<StationKey>('in_process');
+  const [selectedByCol, setSelectedByCol] = useState<Record<StationKey, Set<string>>>(() => ({ demand: new Set(), in_process: new Set(), block: new Set(), hold: new Set(), done: new Set(), verify: new Set(), accept: new Set(), ship: new Set() }));
   const lastClickedRef = useRef<Partial<Record<StationKey, string>>>({});
   const [dragState, setDragState] = useState<{ wid: string; from: StationKey } | null>(null);
   const [dropTarget, setDropTarget] = useState<StationKey | null>(null);
-
-  const notify = useCallback((msg: string) => {
-    setToastMsg(msg);
-    window.setTimeout(() => setToastMsg((cur) => (cur === msg ? null : cur)), 3200);
-  }, []);
-
-  const loadBoard = useCallback(
-    async (silent = false) => {
-      if (!silent) setLoading(true);
-      try {
-        const res = await fetchShiftBoard();
-        setBoard(res);
-        setError(null);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Không kết nối được Bridge :8001');
-      } finally {
-        if (!silent) setLoading(false);
-      }
-    },
-    []
-  );
-
-  useEffect(() => {
-    void loadBoard(false);
-  }, [loadBoard]);
-
-  useEffect(() => {
-    if (!liveSync) return;
-    const t = window.setInterval(() => void loadBoard(true), 15000);
-    return () => window.clearInterval(t);
-  }, [liveSync, loadBoard]);
-
-  const enrichedAll = useMemo<EnrichedWorkItem[]>(
-    () => enrichWorkItems(board?.work_items ?? []),
-    [board]
-  );
-
-  const domainOptions = useMemo(
-    () => Array.from(new Set(enrichedAll.map((w) => w.topicTag))).sort(),
-    [enrichedAll]
-  );
-  const ownerOptions = useMemo(
-    () => Array.from(new Set(enrichedAll.map((w) => w.agent_id || '-'))).sort(),
-    [enrichedAll]
-  );
-
+  const notify = useCallback((msg: string) => { setToastMsg(msg); window.setTimeout(() => setToastMsg((cur) => (cur === msg ? null : cur)), 3200); }, []);
+  const loadBoard = useCallback(async (silent = false) => { if (!silent) setLoading(true); try { const res = await fetchShiftBoard(); setBoard(res); setError(null); } catch (err) { setError(err instanceof Error ? err.message : 'Không kết nối được Bridge :8001'); } finally { if (!silent) setLoading(false); } }, []);
+  useEffect(() => { void loadBoard(false); }, [loadBoard]);
+  useEffect(() => { if (!liveSync) return; const t = window.setInterval(() => void loadBoard(true), 15000); return () => window.clearInterval(t); }, [liveSync, loadBoard]);
+  const workBriefMap = useMemo(() => { const m = new Map<string, WorkItem>(); (snapshot.works ?? []).forEach((w) => m.set(w.id, w)); return m; }, [snapshot.works]);
+  const mergedRaw = useMemo(() => mergeWorkSources(board?.work_items ?? [], snapshot.works ?? []), [board, snapshot.works]);
+  const enrichedAll = useMemo<EnrichedWorkItem[]>(() => enrichWorkItems(mergedRaw, workBriefMap), [mergedRaw, workBriefMap]);
+  const autoBindCount = useMemo(() => enrichedAll.filter((w) => w.isAutoBind).length, [enrichedAll]);
+  const domainOptions = useMemo(() => Array.from(new Set(enrichedAll.map((w) => w.categoryLabel))).sort(), [enrichedAll]);
+  const ownerOptions = useMemo(() => Array.from(new Set(enrichedAll.map((w) => w.ownerNormalized))).sort(), [enrichedAll]);
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
-    return enrichedAll.filter((w) => {
-      if (fDomain !== 'ALL' && w.topicTag !== fDomain) return false;
-      if (fOwner !== 'ALL' && (w.agent_id || '-') !== fOwner) return false;
-      if (fTimeline !== 'ALL' && w.timelineState !== fTimeline) return false;
-      if (fBlocker === 'YES' && !w.cleanBlocker && !w.fault_flag) return false;
-      if (fBlocker === 'NO' && (w.cleanBlocker || w.fault_flag)) return false;
-      if (query) {
-        const hay = `${w.work_id} ${w.jobId} ${w.title} ${w.topicTag} ${w.agent_id} ${w.cleanBlocker} ${w.next_action}`.toLowerCase();
-        if (!hay.includes(query)) return false;
-      }
+    const list = enrichedAll.filter((w) => {
+      if (hideAutoBind && w.isAutoBind) return false;
+      if (preset === 'NEED_RON' && w.station !== 'accept' && !w.needs_ron) return false;
+      if (preset === 'HOT_Q1' && w.quadrantCode !== 'Q1' && w.station !== 'block') return false;
+      if (preset === 'ACTIVE' && !['in_process','verify','block'].includes(w.station)) return false;
+      if (filters.domains.length > 0 && !filters.domains.includes(w.categoryLabel)) return false;
+      if (filters.quadrants.length > 0 && !filters.quadrants.includes(w.quadrantCode)) return false;
+      if (filters.owners.length > 0 && !filters.owners.includes(w.ownerNormalized)) return false;
+      if (filters.timelines.length > 0 && !filters.timelines.includes(w.timelineState)) return false;
+      if (filters.blockerMode === 'BLOCKER' && !w.cleanBlocker && w.station !== 'block') return false;
+      if (filters.blockerMode === 'OVERDUE' && !w.isOverdueWarning) return false;
+      if (filters.blockerMode === 'CLEAN' && (w.cleanBlocker || w.isOverdueWarning || w.station === 'block')) return false;
+      if (query) { const hay = `${w.work_id} ${w.jobId} ${w.displayTitle} ${w.title} ${w.categoryLabel} ${w.quadrantLabel} ${w.ownerNormalized} ${w.cleanBlocker} ${w.keyPointNote} ${w.next_action}`.toLowerCase(); if (!hay.includes(query)) return false; }
       return true;
     });
-  }, [enrichedAll, q, fDomain, fOwner, fTimeline, fBlocker]);
-
-  const grouped = useMemo(() => {
-    const g: Record<StationKey, EnrichedWorkItem[]> = {
-      demand: [], in_process: [], block: [], hold: [], done: [], verify: [], accept: [], ship: [],
-    };
-    filtered.forEach((w) => g[w.station].push(w));
-    return g;
-  }, [filtered]);
-
+    return sortWorkItems(list, sortBy);
+  }, [enrichedAll, hideAutoBind, preset, filters, q, sortBy]);
+  const grouped = useMemo(() => { const g: Record<StationKey, EnrichedWorkItem[]> = { demand: [], in_process: [], block: [], hold: [], done: [], verify: [], accept: [], ship: [] }; filtered.forEach((w) => g[w.station].push(w)); return g; }, [filtered]);
+  const stationCounts = useMemo(() => { const c = {} as Record<StationKey, number>; STATIONS.forEach((s) => { c[s.key] = grouped[s.key].length; }); return c; }, [grouped]);
+  const toggleCollapseCol = useCallback((k: StationKey) => { setCollapsedCols((prev) => { const next = { ...prev, [k]: !prev[k] }; window.localStorage.setItem('ron_kanban_collapsed_v3', JSON.stringify(next)); return next; }); }, []);
+  const toggleHideCol = useCallback((k: StationKey) => { setHiddenCols((prev) => { const next = { ...prev, [k]: !prev[k] }; window.localStorage.setItem('ron_kanban_hidden_v3', JSON.stringify(next)); return next; }); }, []);
+  const toggleAutoHideEmpty = useCallback(() => { setAutoHideEmpty((prev) => { const next = !prev; window.localStorage.setItem('ron_kanban_autohide_empty_v3', next ? '1' : '0'); return next; }); }, []);
+  const changeCardDensity = useCallback((d: CardDensity) => { setCardDensity(d); window.localStorage.setItem('ron_kanban_density_v3', d); }, []);
+  const resetColumns = useCallback(() => { const empty = loadBoolMap('__none__'); setCollapsedCols(empty); setHiddenCols(empty); setAutoHideEmpty(false); window.localStorage.setItem('ron_kanban_collapsed_v3', JSON.stringify(empty)); window.localStorage.setItem('ron_kanban_hidden_v3', JSON.stringify(empty)); window.localStorage.setItem('ron_kanban_autohide_empty_v3', '0'); }, []);
+  const collapseEmptyCols = useCallback(() => { setCollapsedCols((prev) => { const next = { ...prev }; STATIONS.forEach((s) => { if (stationCounts[s.key] === 0) next[s.key] = true; }); window.localStorage.setItem('ron_kanban_collapsed_v3', JSON.stringify(next)); return next; }); }, [stationCounts]);
+  const toggleHideAutoBind = useCallback(() => { setHideAutoBind((prev) => { const next = !prev; window.localStorage.setItem('ron_dispatch_hide_autobind_v1', next ? '1' : '0'); return next; }); }, []);
   const handleSetViewMode = (m: WorkViewMode) => {
     setViewMode(m);
     window.localStorage.setItem('ron_work_view_mode_v2', m);
@@ -214,17 +137,27 @@ export const M03WorkDispatch: React.FC = () => {
     await Promise.all([loadBoard(true), refreshSnapshot()]);
   }, [loadBoard, refreshSnapshot]);
 
+  const runDispatchAction = useCallback(async (wid: string, act: string, reason: string): Promise<{ ok: boolean; detail: string }> => {
+    const target = ACTION_TO_STATUS[act];
+    if (target) {
+      const viaProxy = await callWorkBridge(`/works/${encodeURIComponent(wid)}/status`, 'PATCH', { target_status: target, sovereign_confirmed: true, note: reason || `Ron: ${act}` });
+      if (viaProxy.ok) return { ok: true, detail: target };
+    }
+    const fb = await postSovereignWorkAction({ work_id: wid, action: act, reason });
+    return { ok: fb.ok, detail: fb.detail || fb.status || 'ACTION_FAILED' };
+  }, []);
+
   const handleQuickAction = useCallback(
     async (wid: string, act: string, reason: string) => {
-      const res = await postSovereignWorkAction({ work_id: wid, action: act, reason });
+      const res = await runDispatchAction(wid, act, reason);
       if (!res.ok) {
-        notify(`Bị chặn (${act}): ${res.detail || res.status}`);
+        notify(`Không thực hiện được (${act}): ${res.detail}`);
         return;
       }
-      notify(`Đã thực thi ${act} trên ${shortWid(wid)}`);
+      notify(`Đã cập nhật ${shortWid(wid)} → ${res.detail}`);
       await syncAfterMutation();
     },
-    [notify, syncAfterMutation]
+    [notify, runDispatchAction, syncAfterMutation]
   );
 
   const handlePushVerifier = useCallback(
@@ -246,7 +179,7 @@ export const M03WorkDispatch: React.FC = () => {
             }
           : prev
       );
-      notify(`Đã đưa ${shortWid(wid)} vào cột 6. Verify (${res.status})`);
+      notify(`Đã đẩy ${shortWid(wid)} sang trạm 6. Đang kiểm định`);
       await syncAfterMutation();
     },
     [notify, syncAfterMutation]
@@ -260,11 +193,11 @@ export const M03WorkDispatch: React.FC = () => {
         return;
       }
       let act = rawAct;
-      if (act === 'CANCEL_ARCHIVE' && !window.confirm(`Xác nhận Hủy / Lưu trữ ${ids.length} việc ở trạm ${col.toUpperCase()}?`)) {
+      if (act === 'CANCEL_ARCHIVE' && !window.confirm(`Xác nhận Đóng / Hủy ${ids.length} việc ở trạm này?`)) {
         return;
       }
       if (act === 'ACCEPT_OVERRIDE') {
-        if (!window.confirm(`SOVEREIGN OVERRIDE (GP-07): ${ids.length} việc ở DONE chưa qua Verify. Xác nhận Ship thẳng?`)) {
+        if (!window.confirm(`Xác nhận Phê duyệt thẳng ${ids.length} việc chưa qua kiểm định GP-07?`)) {
           return;
         }
         act = 'ACCEPT';
@@ -293,16 +226,12 @@ export const M03WorkDispatch: React.FC = () => {
                 lastErr = r.detail || 'PUSH_VERIFIER_FAILED';
               }
             } else {
-              const r = await postSovereignWorkAction({
-                work_id: wid,
-                action: act,
-                reason: `REACT_BULK_${col.toUpperCase()}`,
-              });
+              const r = await runDispatchAction(wid, act, `SYS03_BULK_${col.toUpperCase()}`);
               if (r.ok) ok += 1;
               else {
                 fail += 1;
                 failedIds.add(wid);
-                lastErr = r.detail || r.status || 'ACTION_FAILED';
+                lastErr = r.detail || 'ACTION_FAILED';
               }
             }
             done += 1;
@@ -333,7 +262,7 @@ export const M03WorkDispatch: React.FC = () => {
       );
       await syncAfterMutation();
     },
-    [notify, selectedByCol, syncAfterMutation]
+    [notify, runDispatchAction, selectedByCol, syncAfterMutation]
   );
 
   const handleEditWip = (col: StationKey, e: React.MouseEvent) => {
@@ -398,179 +327,65 @@ export const M03WorkDispatch: React.FC = () => {
     notify(`Không hỗ trợ kéo từ ${from.toUpperCase()} sang ${target.toUpperCase()}.`);
   };
 
-  const isMoreActive = MORE_MODES.some((m) => m.value === viewMode);
-
+  const dbSummary = useMemo(() => ({ totalWorks: snapshot.counts.totalWorks ?? enrichedAll.length, accepted: snapshot.counts.accepted ?? enrichedAll.filter((w) => w.station === 'ship').length }), [snapshot.counts, enrichedAll]);
+  const acceptedTotal = useMemo(() => enrichedAll.filter((w) => w.station === 'ship').length, [enrichedAll]);
+  const togglePinView = useCallback((v: WorkViewMode) => { setPinnedViews((prev) => { const next = prev.includes(v) ? (prev.length > 1 ? prev.filter((x) => x !== v) : prev) : [...prev, v]; window.localStorage.setItem('ron_dispatch_pinned_views_v4', JSON.stringify(next)); return next; }); }, []);
+  const movePinnedView = useCallback((v: WorkViewMode, dir: -1 | 1) => { setPinnedViews((prev) => { const i = prev.indexOf(v); const j = i + dir; if (i < 0 || j < 0 || j >= prev.length) return prev; const next = [...prev]; [next[i], next[j]] = [next[j], next[i]]; window.localStorage.setItem('ron_dispatch_pinned_views_v4', JSON.stringify(next)); return next; }); }, []);
+  const handleSetDefaultView = useCallback((v: WorkViewMode) => { setDefaultViewState(v); window.localStorage.setItem('ron_dispatch_default_view_v4', v); notify(`Đã đặt ${v.toUpperCase()} làm góc nhìn mặc định khi mở SYS-03.`); }, [notify]);
+  const resetViews = useCallback(() => { setPinnedViews(DEFAULT_PINNED); setDefaultViewState('kanban'); window.localStorage.setItem('ron_dispatch_pinned_views_v4', JSON.stringify(DEFAULT_PINNED)); window.localStorage.setItem('ron_dispatch_default_view_v4', 'kanban'); notify('Đã khôi phục thanh góc nhìn mặc định.'); }, [notify]);
+  const handleUpdateQuadrant = useCallback(async (w: EnrichedWorkItem, nextQuad: QuadrantCode) => { const qm = QUADRANT_META[nextQuad]; const r = await callWorkBridge(`/works/${encodeURIComponent(w.work_id)}/brief`, 'POST', { problemTitle: w.displayTitle, categoryCode: w.categoryCode, categoryLabel: w.categoryLabel, importance: qm.imp, urgency: qm.urg, quadrant: qm.id, phenomenon: w.displayTitle, keyPoint: w.keyPointNote || w.cleanBlocker || '', deliveredSummary: '', recommendedAction: w.next_action || '', updatedBy: 'RON_HUMAN_SOVEREIGN' }); if (!r.ok) { notify(`Lỗi đổi ưu tiên ${nextQuad}: ${r.error || 'Bridge lỗi'}`); return; } notify(`Đã chuyển ${shortWid(w.work_id)} sang ${qm.label}`); await syncAfterMutation(); }, [notify, syncAfterMutation]);
+  const handleDrillDomain = useCallback((dom: string) => { setFilters((prev) => ({ ...prev, domains: [dom] })); handleSetViewMode('table'); notify(`Đang lọc lĩnh vực: ${dom}`); }, [notify]);
+  const handleDrillOwner = useCallback((ow: string) => { setFilters((prev) => ({ ...prev, owners: [ow] })); handleSetViewMode('table'); notify(`Đang lọc nhân sự AI: ${ow}`); }, [notify]);
+  const handleDrillStation = useCallback((st: StationKey) => { setMobileStation(st); setCollapsedCols((prev) => ({ ...prev, [st]: false })); setHiddenCols((prev) => ({ ...prev, [st]: false })); handleSetViewMode('kanban'); }, []);
+  const viewCounts = useMemo<Partial<Record<WorkViewMode, number>>>(() => ({ issues: filtered.filter((w) => w.station === 'block' || Boolean(w.cleanBlocker)).length, todo: filtered.filter((w) => w.station === 'accept' || w.station === 'block').length }), [filtered]);
+  const insights = useMemo<SmartInsightPill[]>(() => { const out: SmartInsightPill[] = []; if (stationCounts.accept > 0) out.push({ id: 'acc', label: `${stationCounts.accept} việc đạt GP-07 chờ Ron duyệt`, tone: 'emerald', onClick: () => { setPreset('NEED_RON'); handleSetViewMode('todo'); } }); if (stationCounts.block > 0) out.push({ id: 'blk', label: `${stationCounts.block} việc bị chặn thật`, tone: 'red', onClick: () => handleSetViewMode('issues') }); if (stationCounts.done >= 10) out.push({ id: 'dn', label: `Cổ chai Trạm 5: ${stationCounts.done} chờ KĐ`, tone: 'amber', onClick: () => handleDrillStation('done') }); return out; }, [stationCounts, handleDrillStation]);
   return (
-    <section
-      data-testid="module-cmd-work-native"
-      className="flex flex-col w-full h-[calc(100dvh-5.2rem)] min-h-[600px] gap-2 overflow-hidden"
-    >
-      {/* LOCKED ROW 1: COMPACT FILTER + 8-VIEW SWITCHER + LIVE SYNC */}
-      <div className="shrink-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 flex flex-wrap items-center gap-1.5">
-        <div className="relative flex-1 min-w-[150px]">
-          <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Tìm Work ID, Job, tiêu đề..."
-            className="w-full h-7 pl-8 pr-2.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)]"
-          />
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setMobileFiltersOpen((v) => !v)}
-          className={`md:hidden h-7 px-2.5 rounded-md border text-[11px] font-semibold cursor-pointer ${
-            mobileFiltersOpen || fDomain !== 'ALL' || fOwner !== 'ALL' || fTimeline !== 'ALL' || fBlocker !== 'ALL'
-              ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--accent-kicker)]'
-              : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
-          }`}
-        >
-          Bộ lọc{mobileFiltersOpen ? ' ▴' : ' ▾'}
-        </button>
-
-        <div className={`${mobileFiltersOpen ? 'flex flex-wrap w-full gap-1.5 pt-1' : 'hidden'} md:contents`}>
-          <select
-            value={fDomain}
-            onChange={(e) => setFDomain(e.target.value)}
-            className="h-7 px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11px] text-[var(--text-primary)]"
-          >
-            <option value="ALL">Nhóm: Tất cả</option>
-            {domainOptions.map((d) => (
-              <option key={d} value={d}>{d}</option>
-            ))}
-          </select>
-
-          <select
-            value={fOwner}
-            onChange={(e) => setFOwner(e.target.value)}
-            className="h-7 px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11px] text-[var(--text-primary)]"
-          >
-            <option value="ALL">Owner: Tất cả</option>
-            {ownerOptions.map((o) => (
-              <option key={o} value={o}>{o}</option>
-            ))}
-          </select>
-
-          <select
-            value={fTimeline}
-            onChange={(e) => setFTimeline(e.target.value)}
-            className="h-7 px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11px] text-[var(--text-primary)]"
-          >
-            <option value="ALL">Timeline: Tất cả</option>
-            <option value="REALTIME">REALTIME</option>
-            <option value="ONTIME">ONTIME</option>
-            <option value="LATE">LATE</option>
-            <option value="SHIPPED">SHIPPED</option>
-          </select>
-
-          <select
-            value={fBlocker}
-            onChange={(e) => setFBlocker(e.target.value)}
-            className="h-7 px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[11px] text-[var(--text-primary)]"
-          >
-            <option value="ALL">Blocker: Tất cả</option>
-            <option value="YES">Có Blocker</option>
-            <option value="NO">Không Blocker</option>
-          </select>
-        </div>
-
-        {(q || fDomain !== 'ALL' || fOwner !== 'ALL' || fTimeline !== 'ALL' || fBlocker !== 'ALL') && (
-          <button
-            type="button"
-            onClick={() => {
-              setQ('');
-              setFDomain('ALL');
-              setFOwner('ALL');
-              setFTimeline('ALL');
-              setFBlocker('ALL');
-            }}
-            className="h-7 px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-hover)] text-[11px] text-[var(--text-secondary)] inline-flex items-center gap-1 cursor-pointer"
-          >
-            <RotateCcw className="w-3 h-3" />
-            <span>Xóa lọc</span>
-          </button>
-        )}
-
-        <div className="flex items-center gap-1.5 ml-auto flex-wrap">
-          <button
-            type="button"
-            onClick={() => navigate('M03_WORK')}
-            className="h-7 px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--accent-primary)] text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer whitespace-nowrap"
-          >
-            ← Tổng quan
-          </button>
-          <span className="font-mono-tech text-[10.5px] font-bold text-[var(--text-muted)] px-1.5">
-            {filtered.length}/{enrichedAll.length} việc
-          </span>
-
-          <div className="inline-flex rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] overflow-hidden text-[11px] font-semibold">
-            {(
-              [
-                ['kanban', 'Kanban'],
-                ['table', 'Tracker'],
-                ['gantt', 'Gantt'],
-                ['issues', 'Issue'],
-              ] as const
-            ).map(([k, lbl]) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => handleSetViewMode(k)}
-                className={`h-7 px-2.5 cursor-pointer transition-colors ${
-                  viewMode === k
-                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] font-bold'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {lbl}
-              </button>
-            ))}
-          </div>
-
-          <select
-            aria-label="4 góc nhìn mở rộng"
-            value={isMoreActive ? viewMode : ''}
-            onChange={(e) => {
-              if (e.target.value) handleSetViewMode(e.target.value as WorkViewMode);
-            }}
-            className={`h-7 px-2 rounded-md border text-[11px] font-semibold cursor-pointer ${
-              isMoreActive
-                ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]'
-                : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]'
-            }`}
-          >
-            <option value="">Góc nhìn khác ▾</option>
-            {MORE_MODES.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-
-          <button
-            type="button"
-            onClick={handleToggleLive}
-            className={`h-7 px-2 rounded-md border text-[10.5px] font-mono-tech font-bold inline-flex items-center gap-1 cursor-pointer ${
-              liveSync
-                ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-400'
-                : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
-            }`}
-          >
-            <Radio className={`w-3 h-3 ${liveSync ? 'animate-pulse' : ''}`} />
-            <span>{liveSync ? 'LIVE 15s' : '15s: TẮT'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void syncAfterMutation()}
-            className="h-7 px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-hover)] text-[11px] text-[var(--text-secondary)] inline-flex items-center gap-1 cursor-pointer"
-          >
-            <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
-          </button>
-        </div>
-      </div>
+    <section data-testid="module-cmd-work-native" className="flex flex-col w-full min-h-[calc(100dvh-5.2rem)] md:h-[calc(100dvh-5.2rem)] pb-20 md:pb-0 gap-2 md:overflow-hidden">
+      <DispatchToolbar
+        totalFiltered={filtered.length}
+        totalLoaded={enrichedAll.length}
+        totalInDb={dbSummary.totalWorks}
+        acceptedTotal={acceptedTotal}
+        autoBindCount={autoBindCount}
+        viewMode={viewMode}
+        pinnedViews={pinnedViews}
+        defaultView={defaultView}
+        viewCounts={viewCounts}
+        insights={insights}
+        onChangeViewMode={handleSetViewMode}
+        onTogglePinView={togglePinView}
+        onMovePinnedView={movePinnedView}
+        onSetDefaultView={handleSetDefaultView}
+        onResetViews={resetViews}
+        query={q}
+        onChangeQuery={setQ}
+        preset={preset}
+        onChangePreset={setPreset}
+        filters={filters}
+        onChangeFilters={setFilters}
+        hideAutoBind={hideAutoBind}
+        onToggleHideAutoBind={toggleHideAutoBind}
+        sortBy={sortBy}
+        onChangeSortBy={setSortBy}
+        domainOptions={domainOptions}
+        ownerOptions={ownerOptions}
+        stationCounts={stationCounts}
+        collapsedCols={collapsedCols}
+        hiddenCols={hiddenCols}
+        autoHideEmpty={autoHideEmpty}
+        cardDensity={cardDensity}
+        onToggleCollapseCol={toggleCollapseCol}
+        onToggleHideCol={toggleHideCol}
+        onToggleAutoHideEmpty={toggleAutoHideEmpty}
+        onChangeCardDensity={changeCardDensity}
+        onResetColumns={resetColumns}
+        onCollapseEmptyCols={collapseEmptyCols}
+        liveSync={liveSync}
+        onToggleLive={handleToggleLive}
+        loading={loading}
+        onRefresh={() => void syncAfterMutation()}
+        onNavigateBack={() => navigate('M03_WORK')}
+      />
 
       {/* TOAST / ERROR */}
       {(toastMsg || error) && (
@@ -597,45 +412,41 @@ export const M03WorkDispatch: React.FC = () => {
           onQuickAction={handleQuickAction}
           onPushVerifier={handlePushVerifier}
           onColBulk={handleColBulk}
+          onUpdateQuadrant={(w, q) => void handleUpdateQuadrant(w, q)}
+          onDrillDomain={handleDrillDomain}
+          onDrillOwner={handleDrillOwner}
+          onDrillStation={handleDrillStation}
+          dbSummary={dbSummary}
         />
       ) : (
-        <div className="flex-1 min-h-0 flex gap-2.5 overflow-x-auto overflow-y-hidden pb-1">
+        <div className="flex-1 min-h-0 flex flex-col gap-2 md:overflow-hidden">
+          {/* MOBILE 8-STATION QUICK JUMP (4x2 ALIGNED GRID) */}
+          <div className="md:hidden grid grid-cols-4 gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5">
+            {STATIONS.map((st) => {
+              const cnt = grouped[st.key].length;
+              const active = mobileStation === st.key;
+              return (
+                <button key={st.key} type="button" data-compact-touch="true" onClick={() => setMobileStation(st.key)} className={`px-1.5 py-1 rounded-lg border text-left transition-colors cursor-pointer ${active ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--text-primary)]' : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'}`}>
+                  <div className="flex items-center justify-between gap-1"><span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: st.accentHex }} /><span className="font-mono-tech text-[11px] font-extrabold tabular-nums" style={{ color: st.accentHex }}>{cnt}</span></div>
+                  <div className="text-[9.5px] font-semibold truncate mt-0.5" >{st.shortLabel}</div>
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex-1 min-h-0 flex gap-2.5 md:overflow-x-auto md:overflow-y-hidden pb-1">
           {STATIONS.map((st) => {
             const colItems = grouped[st.key];
+            if ((hiddenCols[st.key] || (autoHideEmpty && colItems.length === 0)) && mobileStation !== st.key) return null;
             const lim = wipLimits[st.key];
             const overWip = lim !== null && colItems.length > lim;
-            const isCollapsed = st.key === 'ship' && shipCollapsed;
+            const isCollapsed = Boolean(collapsedCols[st.key]) && mobileStation !== st.key;
             const selSet = selectedByCol[st.key];
             const isDropOver = dropTarget === st.key;
-
             if (isCollapsed) {
               return (
-                <div
-                  key={st.key}
-                  onClick={() => {
-                    setShipCollapsed(false);
-                    window.localStorage.setItem('ron_ship_col_v2', '0');
-                  }}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setDropTarget(st.key);
-                  }}
-                  onDragLeave={() => setDropTarget(null)}
-                  onDrop={() => void handleDropOnCol(st.key)}
-                  className={`flex-none w-12 h-full rounded-xl border bg-[var(--bg-surface)] cursor-pointer flex flex-col items-center py-3 gap-3 hover:border-[var(--accent-primary)] transition-colors ${
-                    isDropOver ? 'border-2 border-dashed border-[var(--accent-primary)]' : 'border-[var(--border-hairline)]'
-                  }`}
-                  style={{ borderTopWidth: 3, borderTopColor: st.accentHex }}
-                >
-                  <span className="font-mono-tech text-[15px] font-extrabold text-emerald-400">
-                    {colItems.length}
-                  </span>
-                  <span
-                    className="text-[11px] font-bold text-[var(--text-secondary)] tracking-wider"
-                    style={{ writingMode: 'vertical-rl' }}
-                  >
-                    {st.label} (Mở)
-                  </span>
+                <div key={st.key} onClick={() => toggleCollapseCol(st.key)} onDragOver={(e) => { e.preventDefault(); setDropTarget(st.key); }} onDragLeave={() => setDropTarget(null)} onDrop={() => void handleDropOnCol(st.key)} title={`Bấm để mở cột ${st.label}`} className={`hidden md:flex flex-none w-11 h-full rounded-xl border bg-[var(--bg-surface)] cursor-pointer flex-col items-center py-3 gap-3 hover:border-[var(--accent-primary)] transition-colors ${isDropOver ? 'border-2 border-dashed border-[var(--accent-primary)]' : 'border-[var(--border-hairline)]'}`} style={{ borderTopWidth: 3, borderTopColor: st.accentHex }}>
+                  <span className="font-mono-tech text-[15px] font-extrabold" style={{ color: st.accentHex }}>{colItems.length}</span>
+                  <span className="text-[11px] font-bold text-[var(--text-secondary)] tracking-wider" style={{ writingMode: 'vertical-rl' }}>{st.label} (Mở)</span>
                 </div>
               );
             }
@@ -649,7 +460,7 @@ export const M03WorkDispatch: React.FC = () => {
                 }}
                 onDragLeave={() => setDropTarget(null)}
                 onDrop={() => void handleDropOnCol(st.key)}
-                className={`flex-none w-[280px] h-full rounded-xl border bg-[var(--bg-surface)] flex flex-col overflow-hidden transition-colors ${
+                className={`${mobileStation === st.key ? 'flex w-full' : 'hidden'} md:flex flex-none md:w-[280px] md:h-full rounded-xl border bg-[var(--bg-surface)] flex-col overflow-hidden transition-colors ${
                   isDropOver
                     ? dragState?.from === 'block'
                       ? 'border-2 border-dashed border-red-500'
@@ -679,7 +490,7 @@ export const M03WorkDispatch: React.FC = () => {
                     <button
                       type="button"
                       onClick={(e) => handleEditWip(st.key, e)}
-                      title="Bấm để chỉnh WIP Limit"
+                      data-compact-touch="true" title="Bấm để chỉnh giới hạn WIP"
                       className={`px-1.5 py-0.5 rounded-full font-mono-tech text-[10px] font-bold border cursor-pointer ${
                         overWip
                           ? 'bg-red-600 text-white border-red-600'
@@ -688,18 +499,7 @@ export const M03WorkDispatch: React.FC = () => {
                     >
                       {lim !== null ? `${colItems.length}/${lim}` : `WIP ${colItems.length}`}
                     </button>
-                    {st.key === 'ship' && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShipCollapsed(true);
-                          window.localStorage.setItem('ron_ship_col_v2', '1');
-                        }}
-                        className="px-1.5 py-0.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[10px] text-[var(--text-muted)] cursor-pointer"
-                      >
-                        Thu
-                      </button>
-                    )}
+                    <button type="button" data-compact-touch="true" onClick={() => toggleCollapseCol(st.key)} title="Thu gọn cột này thành thanh dọc" className="hidden md:inline-flex px-1.5 py-0.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--accent-primary)] text-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer">Thu</button>
                   </div>
                 </div>
 
@@ -721,74 +521,74 @@ export const M03WorkDispatch: React.FC = () => {
                   <div className="flex flex-wrap gap-1">
                     {st.key === 'demand' && (
                       <button
-                        type="button"
+                        type="button" data-compact-touch="true"
                         onClick={() => void handleColBulk('demand', 'RESUME')}
                         className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/35 text-[10px] font-bold cursor-pointer"
                       >
-                        Lên chuyền
+                        Bắt đầu
                       </button>
                     )}
                     {st.key === 'in_process' && (
                       <button
-                        type="button"
+                        type="button" data-compact-touch="true"
                         onClick={() => void handleColBulk('in_process', 'HOLD')}
                         className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/35 text-[10px] font-bold cursor-pointer"
                       >
-                        Hold
+                        Tạm hoãn
                       </button>
                     )}
                     {(st.key === 'block' || st.key === 'hold') && (
                       <button
-                        type="button"
+                        type="button" data-compact-touch="true"
                         onClick={() => void handleColBulk(st.key, 'RESUME')}
                         className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/35 text-[10px] font-bold cursor-pointer"
                       >
-                        {st.key === 'block' ? 'Gỡ & Chạy tiếp' : 'Resume'}
+                        {st.key === 'block' ? 'Gỡ & Chạy tiếp' : 'Chạy tiếp'}
                       </button>
                     )}
                     {st.key === 'done' && (
                       <>
                         <button
-                          type="button"
+                          type="button" data-compact-touch="true"
                           onClick={() => void handleColBulk('done', 'PUSH_VERIFIER')}
                           className="px-2 py-0.5 rounded bg-sky-500/15 text-sky-400 border border-sky-500/35 text-[10px] font-bold cursor-pointer"
                         >
-                          Đẩy Verifier
+                          Đẩy kiểm định
                         </button>
                         <button
-                          type="button"
+                          type="button" data-compact-touch="true"
                           onClick={() => void handleColBulk('done', 'ACCEPT_OVERRIDE')}
                           className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/35 text-[10px] font-bold cursor-pointer"
                         >
-                          Ship (Override)
+                          Duyệt nhanh
                         </button>
                       </>
                     )}
                     {(st.key === 'verify' || st.key === 'accept') && (
                       <>
                         <button
-                          type="button"
+                          type="button" data-compact-touch="true"
                           onClick={() => void handleColBulk(st.key, 'ACCEPT')}
                           className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/35 text-[10px] font-bold cursor-pointer"
                         >
-                          Ship (ACCEPT)
+                          Phê duyệt
                         </button>
                         <button
-                          type="button"
+                          type="button" data-compact-touch="true"
                           onClick={() => void handleColBulk(st.key, 'REWORK')}
                           className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/35 text-[10px] font-bold cursor-pointer"
                         >
-                          Rework
+                          Làm lại
                         </button>
                       </>
                     )}
                     {st.key !== 'ship' && st.key !== 'done' && st.key !== 'verify' && st.key !== 'accept' && (
                       <button
-                        type="button"
+                        type="button" data-compact-touch="true"
                         onClick={() => void handleColBulk(st.key, 'CANCEL_ARCHIVE')}
                         className="px-2 py-0.5 rounded bg-red-500/10 text-red-400 border border-red-500/30 text-[10px] font-bold cursor-pointer"
                       >
-                        Hủy rác
+                        Đóng / Hủy
                       </button>
                     )}
                   </div>
@@ -839,31 +639,33 @@ export const M03WorkDispatch: React.FC = () => {
                                 )
                               }
                             />
-                            <div className="text-[11.5px] font-semibold text-[var(--text-primary)] leading-snug line-clamp-2">
-                              {w.title}
+                            <div className="text-[11.5px] font-semibold text-[var(--text-primary)] leading-snug line-clamp-2" title={w.displayTitle}>
+                              {w.displayTitle}
                             </div>
                           </div>
 
                           <div className="flex flex-wrap items-center gap-1">
+                            <span className={`px-1.5 py-0.5 rounded border font-mono-tech text-[9px] font-bold ${w.quadrantCode === 'Q1' ? 'border-red-500/45 bg-red-500/15 text-red-300' : w.quadrantCode === 'Q2' ? 'border-amber-500/45 bg-amber-500/15 text-amber-300' : w.quadrantCode === 'Q3' ? 'border-sky-500/40 bg-sky-500/15 text-sky-300' : 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300'}`}>{w.quadrantLabel}</span>
                             <TimelineBadge item={w} />
-                            <span className="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-hairline)] font-mono-tech text-[9.5px] text-[var(--text-secondary)]">
-                              {w.jobId}
-                            </span>
+                            {w.isOverdueWarning && !w.cleanBlocker && (<span className="px-1.5 py-0.5 rounded border border-red-500/40 bg-red-500/12 font-mono-tech text-[9px] font-bold text-red-400">Quá hạn &gt;24h</span>)}
                           </div>
 
-                          <LeadtimeBar item={w} />
-
-                          <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-[var(--text-muted)] font-mono-tech">
-                            <span className="px-1.5 py-0.5 rounded bg-[var(--bg-elevated)] text-[var(--text-secondary)]">
-                              {w.topicTag}
-                            </span>
-                            <span className="truncate">{w.agent_id || '-'}</span>
-                            <span>· {w.age_label}</span>
-                          </div>
-
+                          {cardDensity !== 'compact' && <LeadtimeBar item={w} />}
+                          {cardDensity !== 'compact' && (
+                            <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-[var(--text-muted)] font-mono-tech">
+                              <span className="px-1.5 py-0.5 rounded bg-[var(--bg-elevated)] text-[var(--text-secondary)]">{w.categoryLabel}</span>
+                              <span className="truncate">{w.ownerNormalized}</span>
+                              <span>· {w.age_label}</span>
+                            </div>
+                          )}
                           {w.cleanBlocker && (
-                            <div className="px-2 py-1 rounded bg-red-500/12 border border-red-500/30 text-[10px] font-mono-tech font-semibold text-red-400 break-words">
-                              {w.cleanBlocker.slice(0, 90)}
+                            <div className="px-2 py-1 rounded bg-red-500/12 border border-red-500/35 text-[10px] font-mono-tech font-semibold text-red-400 break-words" title={w.cleanBlocker}>
+                              {w.cleanBlocker.slice(0, cardDensity === 'full' ? 180 : 90)}
+                            </div>
+                          )}
+                          {cardDensity !== 'compact' && w.keyPointNote && (
+                            <div className="px-2 py-1 rounded bg-emerald-500/8 border border-emerald-500/25 text-[10px] text-[var(--text-secondary)] leading-snug break-words" title={w.keyPointNote}>
+                              {w.keyPointNote.slice(0, cardDensity === 'full' ? 220 : 100)}
                             </div>
                           )}
 
@@ -885,6 +687,7 @@ export const M03WorkDispatch: React.FC = () => {
               </div>
             );
           })}
+          </div>
         </div>
       )}
     </section>

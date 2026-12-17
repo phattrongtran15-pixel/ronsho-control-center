@@ -1,71 +1,105 @@
 {
-  "version": "0.1-candidate",
+  "version": "3.0",
+  "brand": "RON AIOS · MISSION-GOVERNED CAPABILITY OPERATING SYSTEM",
+  "zeroIframe": true,
+  "maxSlocPerNewFile": 300,
   "components": [
     {
-      "name": "BrandLogo",
-      "file": "src/components/BrandLogo.tsx",
-      "variants": ["default", "compact"],
-      "accessibility": "Decorative SVG aria-hidden + crisp text wordmark"
+      "name": "Unified3DomainShellBar",
+      "file": "src/components/shell/Unified3DomainShellBar.tsx",
+      "domain": "GLOBAL_SHELL",
+      "behaviors": [
+        "3-Domain switcher",
+        "11 canonical tab shortcuts",
+        "MR-02 Unified Settings entry"
+      ]
     },
     {
-      "name": "CommandBar",
-      "file": "src/components/shell/CommandBar.tsx",
-      "heightPx": 56,
-      "behaviors": ["Ctrl+K search trigger", "Source modal trigger", "Refresh snapshot", "Density select", "Theme toggle", "Focus/Presentation toggle", "Inspector toggle"]
+      "name": "DesignContractShowcase",
+      "file": "src/components/shell/settings/DesignContractShowcase.tsx",
+      "domain": "MR-02_SETTINGS",
+      "behaviors": [
+        "Live CSS variables reader",
+        "Copy AI Contract",
+        "13 Test Contract table",
+        "Wraps DesignGatePanel"
+      ]
     },
     {
-      "name": "SidebarNav",
-      "file": "src/components/shell/SidebarNav.tsx",
-      "variants": ["expanded (228-244px)", "collapsed (56px)", "mobile-drawer (290px)"],
-      "behaviors": ["Grouped modules", "Favorites pinning", "Active aria-current=page"]
+      "name": "M16SelfHealthContract",
+      "file": "src/modules/M16SelfHealthContract.tsx",
+      "domain": "DOMAIN_1_SYS",
+      "behaviors": [
+        "Separates real probes vs MOCK_SIMULATED",
+        "NO_DATA on 0 real probes",
+        "Connectivity/Permission/Outcome split"
+      ]
     },
     {
-      "name": "InspectorPanel",
-      "file": "src/components/shell/InspectorPanel.tsx",
-      "variants": ["docked-panel (>=1536px, 304/360/440px)", "drawer-overlay (<1536px)"],
-      "behaviors": ["Expected vs Actual", "Cross-module jump preserving entity ID", "Authority & Evidence list"]
+      "name": "M21SystemArsenal",
+      "file": "src/modules/M21SystemArsenal.tsx",
+      "domain": "DOMAIN_1_SYS_SC03B",
+      "behaviors": [
+        "Dynamic LIVE/STALE/QUERY_ERROR badge",
+        "Locks Playground Run when not LIVE",
+        "Isolates single-tool errors"
+      ]
     },
     {
-      "name": "StatusBar",
-      "file": "src/components/shell/StatusBar.tsx",
-      "heightPx": 32,
-      "behaviors": ["Snapshot time", "Data mode", "Git HEAD", "Baseline", "Freshness/Error indicator"]
+      "name": "M17AiSteward",
+      "file": "src/modules/M17AiSteward.tsx",
+      "domain": "DOMAIN_2_AI",
+      "behaviors": [
+        "3-Tab AI Workspace (AI Communication, Note & Soul 5-Layer, More 9 cards)",
+        "ErrorBoundary isolation"
+      ]
     },
     {
-      "name": "CommandPaletteModal",
-      "file": "src/components/shell/CommandPaletteModal.tsx",
-      "behaviors": ["Ctrl+K open", "Escape close", "Cross-domain entity & module search"]
+      "name": "AiCommTab",
+      "file": "src/components/ai-workspace/AiCommTab.tsx",
+      "domain": "DOMAIN_2_AI",
+      "behaviors": [
+        "SSE multi-provider chat",
+        "1 AI / Council 3 / Council 5 / Arena GP-07 / Pipeline",
+        "Run cancel & retry"
+      ]
     },
     {
-      "name": "SnapshotImportModal",
-      "file": "src/components/shell/SnapshotImportModal.tsx",
-      "behaviors": ["Demo Fixture restore", "Local JSON upload/paste", "Connected Mode :8814 GET /report.json"]
+      "name": "AiNoteSoulTab",
+      "file": "src/components/ai-workspace/AiNoteSoulTab.tsx",
+      "domain": "DOMAIN_2_AI",
+      "behaviors": [
+        "M18AiNotes + 5-Layer Soul/Memory + 8 Thinking Modes"
+      ]
     },
     {
-      "name": "StatusIndicator",
-      "file": "src/components/ui/Primitives.tsx",
-      "variants": ["nominal", "warning", "critical", "accent", "unknown"],
-      "accessibility": "Always combines icon + semantic color + explicit text label"
+      "name": "AiMoreToolsTab",
+      "file": "src/components/ai-workspace/AiMoreToolsTab.tsx",
+      "domain": "DOMAIN_2_AI",
+      "behaviors": [
+        "9 expansion cards",
+        "Pin/Unpin directly to Domain 2 Sidebar across reload"
+      ]
     },
     {
-      "name": "KpiTile",
-      "file": "src/components/ui/Primitives.tsx",
-      "behaviors": ["Tabular numerals", "Explicit provenance caption", "Interactive click drill-down"]
+      "name": "UncategorizedInboxCard",
+      "file": "src/components/projects/UncategorizedInboxCard.tsx",
+      "domain": "DOMAIN_3_PRJ",
+      "behaviors": [
+        "Zero-Orphan Uncategorized Works & Sessions",
+        "1-click reopen into Domain 2"
+      ]
     },
     {
-      "name": "HashChip",
-      "file": "src/components/ui/Primitives.tsx",
-      "behaviors": ["Truncated monospace display", "Click-to-copy full SHA-256", "Honest UNKNOWN fallback"]
-    },
-    {
-      "name": "AuthorityGateBanner",
-      "file": "src/components/ui/Primitives.tsx",
-      "behaviors": ["Explicit fail-closed read-only disclosure", "Contract route reference"]
-    },
-    {
-      "name": "StaleBanner / EmptyState / LoadingState",
-      "file": "src/components/ui/Primitives.tsx",
-      "behaviors": ["Retains last-good data labeled STALE on error", "Honest 0-lock caution in EmptyState"]
+      "name": "ProjectAssetsDossierPanel",
+      "file": "src/components/projects/ProjectAssetsDossierPanel.tsx",
+      "domain": "DOMAIN_3_PRJ",
+      "behaviors": [
+        "Linked Assets & Versions",
+        "GP-07 Receipts",
+        "Lessons Learned",
+        "Cross-Domain Work/Session Reopen"
+      ]
     }
   ]
 }

@@ -18,6 +18,8 @@ const MORE_SYSTEM_MODULES: { id: ModuleId; code: string; vi: string; en: string 
   { id: 'M16_SELF_HEALTH', code: 'SYS-05', vi: 'Giám sát Hệ thống', en: 'System Monitor' },
   { id: 'M14_AGENT_LIVE_TRACE', code: 'SYS-06', vi: 'Nhật ký Thực thi', en: 'Execution Trace' },
   { id: 'M08_ARCHITECTURE', code: 'SYS-07', vi: 'Kiến trúc Hệ thống', en: 'System Architecture' },
+  { id: 'M20_AUTOMATION_CONTROL', code: 'SYS-08', vi: 'Điều khiển Automation', en: 'Automation Control' },
+  { id: 'M21_SYSTEM_ARSENAL', code: 'SC-03B', vi: 'System Arsenal', en: 'System Arsenal' },
 ];
 
 const MORE_MODULE_IDS: ModuleId[] = MORE_SYSTEM_MODULES.map((m) => m.id);

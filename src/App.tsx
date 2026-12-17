@@ -13,6 +13,7 @@ import {
   type TransitionDirection,
 } from './state/pageTransitions';
 import { CommandBar } from './components/shell/CommandBar';
+import { Unified3DomainShellBar } from './components/shell/Unified3DomainShellBar';
 import { SidebarNav } from './components/shell/SidebarNav';
 import { InspectorPanel } from './components/shell/InspectorPanel';
 import { StatusBar } from './components/shell/StatusBar';
@@ -60,6 +61,12 @@ const M16SelfHealthContract = lazy(() =>
 const M19ChatTruthDomino = lazy(() =>
   import('./modules/M19ChatTruthDomino').then((m) => ({ default: m.M19ChatTruthDomino }))
 );
+const M20AutomationControl = lazy(() =>
+  import('./modules/M20AutomationControl').then((m) => ({ default: m.M20AutomationControl }))
+);
+const M21SystemArsenal = lazy(() =>
+  import('./modules/M21SystemArsenal').then((m) => ({ default: m.M21SystemArsenal }))
+);
 const M17AiSteward = lazy(() =>
   import('./modules/M17AiSteward').then((m) => ({ default: m.M17AiSteward }))
 );
@@ -93,7 +100,9 @@ const ControlCenterShell: React.FC = () => {
     activeModule === 'M12_A2A_INSPECTOR' ||
     activeModule === 'M13_A2A_FLEET_COMMAND' ||
     activeModule === 'M16_SELF_HEALTH' ||
-    activeModule === 'M08_ARCHITECTURE';
+    activeModule === 'M08_ARCHITECTURE' ||
+    activeModule === 'M20_AUTOMATION_CONTROL' ||
+    activeModule === 'M21_SYSTEM_ARSENAL';
 
   const prevIndexRef = useRef<number>(getCanonicalModuleIndex(activeModule));
   const currentIndex = getCanonicalModuleIndex(activeModule);
@@ -144,6 +153,10 @@ const ControlCenterShell: React.FC = () => {
         return <M08LivingArchitecture />;
       case 'M08_ARCHITECTURE':
         return <M08LivingArchitecture />;
+      case 'M20_AUTOMATION_CONTROL':
+        return <M20AutomationControl />;
+      case 'M21_SYSTEM_ARSENAL':
+        return <M21SystemArsenal />;
       case 'M10_KNOWLEDGE':
         return <M10KnowledgeWorkspace />;
       case 'M11_REPORTS':
@@ -209,6 +222,7 @@ const ControlCenterShell: React.FC = () => {
         {/* Zone B: Workspace Column (Top Command Bar + Breadcrumb + Main Workspace + Inspector + Status Bar) */}
         <div className="flex-1 flex flex-col min-w-0">
           {!deepFocusMode && <CommandBar />}
+          {!deepFocusMode && <Unified3DomainShellBar />}
 
           <div className="flex-1 flex min-w-0">
             {/* Main Workspace (expands to full-screen width in Deep Focus mode) */}
