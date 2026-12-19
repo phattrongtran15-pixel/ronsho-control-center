@@ -8,3 +8,8 @@ coverage/
 !.env.example
 .playwright-cli/
 tests/e2e/__pycache__/
+# DLP and Runtime Hygiene
+firebase-applet-config.json
+*.db
+*.sqlite*
+test-results/
